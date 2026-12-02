@@ -52,6 +52,22 @@ class NotaCreditoParcialIntegracionTest {
  }
  @Autowired com.bomerp.postventa.mantenimiento.service.MantenimientoService servicioMantenimientos;
  @Autowired jakarta.persistence.EntityManager entityManager;
+ @Test void kardexConsultaNotasConBinariosSinDuplicarSusLineas() {
+  var c=factura(Venta.TipoPago.CREDITO);var d=c.getVenta().getDetalles().getFirst();
+  facturacion.emitirNotaParcial(c.getId(),request(d.getId(),1,true),"prueba");
+  var nota=notas.findAllByComprobanteReferencia_IdOrderByIdAsc(c.getId()).getFirst();
+  var copia=new com.bomerp.facturacion.notacredito.entity.LineaNotaCredito();
+  var linea=nota.getLineas().getFirst();
+  copia.setDetalleVentaId(linea.getDetalleVentaId());copia.setDescripcion(linea.getDescripcion());
+  copia.setUnidadMedida(linea.getUnidadMedida());copia.setCantidad(1);
+  copia.setBase(linea.getBase());copia.setReingresarStock(true);nota.getLineas().add(copia);
+  nota.getEnvio().setXmlFirmado(new byte[]{1,2,3});nota.getEnvio().setCdr(new byte[]{4,5,6});
+  var productoId=d.getProducto().getId();var notaId=nota.getId();
+  entityManager.flush();entityManager.clear();
+  assertThat(notas.conReingresoDeProducto(productoId)).extracting(n->n.getId()).containsExactly(notaId);
+  assertThat(notas.conReingresoDeProducto(-1L)).isEmpty();
+  assertThat(kardex.kardex(productoId,null,null).totalDevoluciones()).isEqualTo(2);
+ }
  @Test void detalleDeVentaIncluyeVisitasLejanasCanceladasYDeSusEquiposSinMezclarOtrasVentas() {
   var venta=factura(Venta.TipoPago.CREDITO).getVenta();
   var otraVenta=factura(Venta.TipoPago.CREDITO).getVenta();

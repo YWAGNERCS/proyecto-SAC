@@ -13,7 +13,7 @@
 param(
     [string]$Hora = '18:30',
     [string]$Destino = '',
-    [int]$Conservar = 14,
+    [ValidateRange(1, 365)][int]$Conservar = 14,
     [ValidateSet('sge-jd-oracle-prod', 'SGE-JD', 'auto')][string]$Contenedor = 'sge-jd-oracle-prod',
     [switch]$Quitar
 )
@@ -37,13 +37,13 @@ $accion = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $argumento
 $cuando = New-ScheduledTaskTrigger -Daily -At $Hora
 # StartWhenAvailable: si la PC estaba apagada a la hora, corre al encenderla
 $ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-    -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+    -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 10)
 Register-ScheduledTask -TaskName $nombre -Action $accion -Trigger $cuando -Settings $ajustes `
-    -Description 'Respaldo diario de la base de SGE-JD (Oracle Data Pump) y copia fuera de la PC. Registro en C:\SGE-JD\respaldos\respaldo_automatico.log' `
+    -Description 'Respaldo diario de la base de SGE-JD (Oracle Data Pump) y copia fuera de la PC. Registro y estado en C:\SGE-JD\respaldos' `
     -Force | Out-Null
 
 Write-Host "✔ Tarea '$nombre' programada todos los días a las $Hora." -ForegroundColor Green
-if ($Destino) { Write-Host "  Copia fuera de la PC en: $Destino" } else {
+if ($Destino) { Write-Host "  Segunda copia en: $Destino" } else {
     Write-Host '  ⚠ Sin -Destino: el respaldo queda solo en esta PC. Indique una carpeta de USB, OneDrive o red.' -ForegroundColor Yellow
 }
 Write-Host "  Se conservan los últimos $Conservar respaldos. Registro: C:\SGE-JD\respaldos\respaldo_automatico.log"

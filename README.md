@@ -232,3 +232,8 @@ La identidad no es un paquete: vive en **Keycloak** (`keycloak/`), y el backend 
 <div align="center">
 <sub>Proyecto Integrador ADS · BD2 · LP2 — Universidad Peruana Unión · Cliente: JD Refrigeración S.A.C.</sub>
 </div>
+
+
+## Validación local del 02/12/2026
+
+Se corrigieron los hallazgos H01–H17 de la auditoría local. La matriz de antes/después, comandos y límites está en [Correcciones de auditoría](docs/CORRECCIONES_AUDITORIA_2026-12-02.md). Los resultados son de la copia de trabajo; no implican publicación ni despliegue remoto.

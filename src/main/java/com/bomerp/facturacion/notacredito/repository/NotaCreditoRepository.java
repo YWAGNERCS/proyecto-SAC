@@ -16,7 +16,14 @@ public interface NotaCreditoRepository extends JpaRepository<NotaCredito, Long> 
     Optional<NotaCredito> findByComprobanteReferencia_Id(@Param("comprobanteId") Long comprobanteId);
 
     List<NotaCredito> findAllByComprobanteReferencia_IdOrderByIdAsc(Long comprobanteId);
-    @Query("SELECT DISTINCT n FROM NotaCredito n JOIN n.lineas l, DetalleVenta d WHERE d.id = l.detalleVentaId AND d.producto.id = :productoId AND l.reingresarStock = true")
+    // EXISTS devuelve cada nota una sola vez sin comparar los BLOB de XML/CDR (Oracle ORA-22848).
+    @Query("""
+            SELECT n FROM NotaCredito n WHERE EXISTS (
+                SELECT d.id FROM DetalleVenta d, NotaCredito nc JOIN nc.lineas l
+                WHERE nc.id = n.id AND d.id = l.detalleVentaId
+                  AND d.producto.id = :productoId AND l.reingresarStock = true
+            )
+            """)
     List<NotaCredito> conReingresoDeProducto(@Param("productoId") Long productoId);
 
     Optional<NotaCredito> findBySolicitudId(String solicitudId);

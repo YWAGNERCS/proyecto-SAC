@@ -489,8 +489,8 @@ public class FacturacionService implements ComprobantesDeVenta {
                     .stream().map(Comprobante::getId).toList();
             if(ids.isEmpty()) continue;
             for(var n:notaCreditoRepository.conLineasDeComprobantes(ids)) for(var l:n.getLineas()) {
-                resultado.merge(l.getDetalleVentaId(),new ComprobantesDeVenta.DevolucionLinea(l.getCantidad(),l.getBase()),
-                    (a,b)->new ComprobantesDeVenta.DevolucionLinea(a.cantidad()+b.cantidad(),a.base().add(b.base())));
+                resultado.merge(l.getDetalleVentaId(),new ComprobantesDeVenta.DevolucionLinea(l.getCantidad(),l.getBase(),l.isReingresarStock()?l.getCantidad():0),
+                    (a,b)->new ComprobantesDeVenta.DevolucionLinea(a.cantidad()+b.cantidad(),a.base().add(b.base()),a.cantidadReingresada()+b.cantidadReingresada()));
             }
         }
         return resultado;

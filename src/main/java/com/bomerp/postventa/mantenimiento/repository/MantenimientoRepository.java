@@ -36,6 +36,9 @@ public interface MantenimientoRepository extends JpaRepository<Mantenimiento, Lo
     @Query("SELECT m.id FROM Mantenimiento m WHERE m.contrato.id = :contratoId AND m.estado = :estado ORDER BY m.id")
     List<Long> idsDeContrato(Long contratoId, Mantenimiento.EstadoMantenimiento estado);
 
+    long countByEstadoAndFechaProgramadaBefore(Mantenimiento.EstadoMantenimiento estado, LocalDate fecha);
+    long countByEstadoAndFechaProgramadaBetween(Mantenimiento.EstadoMantenimiento estado, LocalDate desde, LocalDate hasta);
+
     long countByContrato_IdAndEstado(Long contratoId, Mantenimiento.EstadoMantenimiento estado);
 
     /** Fecha de la última visita del equipo con ese estado (para seguir su plan desde ahí). */

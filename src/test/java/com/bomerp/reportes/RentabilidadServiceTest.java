@@ -34,6 +34,7 @@ import static org.mockito.Mockito.when;
 class RentabilidadServiceTest {
 
     @Mock VentaService ventaService;
+    @Mock com.bomerp.ventas.venta.service.ComprobantesDeVenta documentos;
     @Mock OrdenTrabajoService ordenService;
     @Mock TipoCambioService tipoCambioService;
     @InjectMocks RentabilidadService service;
@@ -133,5 +134,36 @@ class RentabilidadServiceTest {
     void lasFechasAlRevesSeRechazan() {
         assertThatThrownBy(() -> service.calcular(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 1, 1)))
                 .hasMessageContaining("posterior");
+    }
+    @Test
+    void descuentaLaDevolucionYRevierteSoloElCostoReingresado() {
+        Producto p = producto(1, "Material", Producto.Sector.MATERIAL_SERVICIO, Producto.Moneda.SOLES, "25");
+        Venta v = venta(758, Venta.Moneda.SOLES, null, "Cliente");
+        v.agregarDetalle(new DetalleVenta(p, 69, new BigDecimal("30")));
+        var d = v.getDetalles().getFirst(); d.setId(10L);
+        when(ventaService.lineasVendidas(any(), any())).thenReturn(List.of(d));
+        when(documentos.devolucionesDeVentas(any())).thenReturn(java.util.Map.of(10L,
+                new com.bomerp.ventas.venta.service.ComprobantesDeVenta.DevolucionLinea(9,new BigDecimal("270"),9)));
+        var r = service.calcular(LocalDate.of(2026,10,1), LocalDate.of(2026,10,31));
+        assertThat(r.resumen().ingresos()).isEqualByComparingTo("1800");
+        assertThat(r.resumen().costos()).isEqualByComparingTo("1500");
+        assertThat(r.resumen().margen()).isEqualByComparingTo("300");
+        assertThat(r.porProducto().getFirst().cantidad()).isEqualTo(60);
+        when(documentos.devolucionesDeVentas(any())).thenReturn(java.util.Map.of(10L,
+                new com.bomerp.ventas.venta.service.ComprobantesDeVenta.DevolucionLinea(9,new BigDecimal("270"),0)));
+        assertThat(service.calcular(null,null).resumen().costos()).isEqualByComparingTo("1725");
+    }
+    @Test
+    void convierteLaVentaNetaEnDolaresConSuTipoHistorico() {
+        Producto p = producto(1, "Material", Producto.Sector.MATERIAL_SERVICIO, Producto.Moneda.DOLARES, "10");
+        Venta v = venta(1, Venta.Moneda.DOLARES, "3.5", "Cliente");
+        v.agregarDetalle(new DetalleVenta(p, 4, new BigDecimal("20")));
+        var d=v.getDetalles().getFirst();d.setId(11L);
+        when(ventaService.lineasVendidas(any(),any())).thenReturn(List.of(d));
+        when(documentos.devolucionesDeVentas(any())).thenReturn(java.util.Map.of(11L,
+                new com.bomerp.ventas.venta.service.ComprobantesDeVenta.DevolucionLinea(3,new BigDecimal("60"),3)));
+        var r=service.calcular(null,null);
+        assertThat(r.resumen().ingresos()).isEqualByComparingTo("70");
+        assertThat(r.resumen().costos()).isEqualByComparingTo("35");
     }
 }

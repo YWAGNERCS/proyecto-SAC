@@ -25,12 +25,12 @@ public class ProductoController {
     /** Lista productos; con ?categoriaId= filtra por categoría (404 si la categoría no existe). */
     @GetMapping
     public List<ProductoResponseDTO> listar(@RequestParam(required = false) Long categoriaId) {
-        return productoService.listar(categoriaId).stream().map(ProductoResponseDTO::desdeEntidad).toList();
+        return productoService.listar(categoriaId).stream().map(this::respuesta).toList();
     }
 
     @GetMapping("/{id}")
     public ProductoResponseDTO obtener(@PathVariable Long id) {
-        return ProductoResponseDTO.desdeEntidad(productoService.obtenerPorId(id));
+        return respuesta(productoService.obtenerPorId(id));
     }
 
     @PostMapping
@@ -51,5 +51,13 @@ public class ProductoController {
     public void eliminar(@PathVariable Long id) {
         log.info("Eliminando producto {}", id);
         productoService.eliminar(id);
+    }
+    /** Editar catálogo incluye consultar sus costos; el resto exige VER_RENTABILIDAD. */
+    private ProductoResponseDTO respuesta(com.bomerp.catalogo.producto.entity.Producto producto) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        boolean costos = auth != null && auth.getAuthorities().stream().anyMatch(a ->
+                java.util.Set.of("ROLE_ADMIN","ROLE_PERM_VER_RENTABILIDAD","ROLE_PERM_CATALOGO").contains(a.getAuthority()));
+        var dto=ProductoResponseDTO.desdeEntidad(producto);
+        return costos ? dto : dto.sinCostos();
     }
 }

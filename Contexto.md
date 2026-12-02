@@ -5,7 +5,7 @@
 **Curso:** Proyecto Integrador — ADS / BD2 / LP2, Universidad Peruana Unión (base académica: BomERP)
 **Repositorio:** `https://github.com/YWAGNERCS/proyecto-SAC` (backend: rama `master` · frontend: rama `frontend`)
 **Equipo:** CherryTree
-**Última revisión contra el código:** 08/11/2026 (entrega de comprobantes por correo, ambiente de SUNAT declarado, prueba de integración real)
+**Última validación local:** 02/12/2026. Ver [correcciones y comparación de auditoría](docs/CORRECCIONES_AUDITORIA_2026-12-02.md). El resto del contexto conserva decisiones históricas; no sustituye la evidencia fechada.
 **Documentación publicada:** https://ywagnercs.github.io/proyecto-SAC/
 
 ---
@@ -144,7 +144,7 @@ El sistema tiene **12 módulos**, agrupados en 4 tipos:
 | Credenciales | ✅ Externalizadas en `.env`, `.env.prod` y `application-local.properties` (ninguno se sube a git). La contraseña de Gmail del historial se revocó (05/11/2026); falta regenerar el token de Decolecta si alguna vez se subió uno real |
 | Control de versiones | ✅ GitHub compartido (`YWAGNERCS/proyecto-SAC`, con topics); documentación publicada en https://ywagnercs.github.io/proyecto-SAC/ |
 | Operación | ✅ `scripts/`: arranque, apagado, respaldo, restauración y base limpia de un clic. ✅ Producción en contenedores (`compose-prod.yml`, puerto 4300): `docs/PRODUCCION_LOCAL.md` |
-| Pruebas automatizadas | ✅ 215 pruebas JUnit (171 sin Oracle, en GitHub Actions), 33 del frontend (Vitest) y una prueba de integración real del 08/11/2026 (`docs/PRUEBA_INTEGRACION_CORREO.md`) |
+| Pruebas automatizadas | ✅ Corte 02/12/2026: backend 386 contabilizadas (385 aprobadas, una omitida; cero fallos/errores), frontend 122 aprobadas. Los totales corresponden al corte, no a una garantía permanente. Ver `docs/CORRECCIONES_AUDITORIA_2026-12-02.md`. |
 
 La lista completa de inconsistencias y pendientes está en la documentación completa (`docs/README.md`, publicada en https://ywagnercs.github.io/proyecto-SAC/), sección **5. Por verificar**.
 

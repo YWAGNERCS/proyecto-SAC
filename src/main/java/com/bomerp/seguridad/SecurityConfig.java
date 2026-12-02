@@ -119,7 +119,7 @@ public class SecurityConfig {
                 // Operaciones del dueño (auditoría C2). Cada una acepta además su permiso delegable
                 // (Permiso.rol(), p. ej. PERM_ANULAR_VENTAS): Lisandro puede dárselo a un asistente sin hacerlo ADMIN.
                 // Catálogo (módulo no transaccional): consultar = cualquier usuario; modificar = ADMIN o PERM_CATALOGO
-                .requestMatchers(HttpMethod.GET, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**", "/api/v1/admin/areas-producto/**").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**", "/api/v1/admin/areas-producto/**").hasAnyRole("ADMIN", "ASISTENTE")
                 .requestMatchers(HttpMethod.POST, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**", "/api/v1/admin/areas-producto/**").hasAnyRole(conPermiso(Permiso.CATALOGO))
                 .requestMatchers(HttpMethod.PUT, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**", "/api/v1/admin/areas-producto/**").hasAnyRole(conPermiso(Permiso.CATALOGO))
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**", "/api/v1/admin/areas-producto/**").hasAnyRole(conPermiso(Permiso.CATALOGO))

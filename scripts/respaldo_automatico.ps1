@@ -13,7 +13,7 @@
 # la rotación solo toca esos: los respaldos manuales (sgejd_antes_de_..., etc.) nunca se borran solos.
 param(
     [string]$Destino = '',
-    [int]$Conservar = 14,
+    [ValidateRange(1, 365)][int]$Conservar = 14,
     [ValidateSet('auto', 'sge-jd-oracle-prod', 'SGE-JD')][string]$Contenedor = 'auto'
 )
 $ErrorActionPreference = 'Stop'
@@ -26,6 +26,12 @@ function Anotar([string]$texto) {
     $linea = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $texto"
     Add-Content -Path $log -Value $linea -Encoding UTF8
     Write-Host $linea
+}
+
+# Estado comprobable por el operador, sin contraseñas ni contenido de la base.
+function EstadoRespaldo([string]$estado, [string]$mensaje, [string]$archivo = '') {
+    [ordered]@{ fecha = (Get-Date).ToString('o'); estado = $estado; mensaje = $mensaje; archivo = $archivo; segundaCopia = $Destino } |
+        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $carpeta 'respaldo_estado.json') -Encoding UTF8
 }
 
 # Deja solo los $Conservar respaldos diarios más recientes (.dmp y su .log) de ese entorno en una carpeta
@@ -44,7 +50,8 @@ try {
     if (-not $encendidos) {
         $cual = if ($Contenedor -eq 'auto') { 'ni producción (sge-jd-oracle-prod) ni desarrollo (SGE-JD)' } else { $Contenedor }
         Anotar "AVISO: Oracle está apagado ($cual); hoy no se respaldó. Si el sistema se usó, encienda y respalde a mano."
-        exit 0
+        EstadoRespaldo 'NO_EJECUTADO' 'Oracle no está disponible; se requiere reintento.'
+        exit 2
     }
     $base = @($encendidos)[0]
     $entorno = if ($base -eq 'sge-jd-oracle-prod') { 'prod' } else { 'dev' }
@@ -64,13 +71,19 @@ try {
         if (Test-Path $Destino) {
             Copy-Item $dmp $Destino -Force
             Copy-Item ($dmp -replace '\.dmp$', '.log') $Destino -Force -ErrorAction SilentlyContinue
-            Anotar "Copia fuera de la PC: $(Join-Path $Destino "$nombre.dmp")"
+            $copia = Join-Path $Destino "$nombre.dmp"
+            if ((Get-FileHash -LiteralPath $dmp).Hash -ne (Get-FileHash -LiteralPath $copia).Hash) {
+                throw 'La segunda copia no coincide con el respaldo original.'
+            }
+            Anotar "Segunda copia verificada: $copia"
             Rotar $Destino $prefijo
         } else {
-            Anotar "AVISO: la carpeta de copia $Destino no está disponible (¿USB desconectado?). El respaldo quedó solo en la PC."
+            throw "La segunda copia no está disponible: $Destino. El respaldo local se conserva."
         }
     }
+    EstadoRespaldo 'OK' 'Respaldo finalizado y segunda copia verificada cuando está configurada.' $dmp
 } catch {
     Anotar "ERROR: $($_.Exception.Message)"
+    EstadoRespaldo 'ERROR' $_.Exception.Message
     exit 1
 }

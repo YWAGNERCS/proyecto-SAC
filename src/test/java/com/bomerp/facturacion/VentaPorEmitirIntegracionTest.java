@@ -49,6 +49,7 @@ class VentaPorEmitirIntegracionTest {
     @Autowired private FacturacionService facturacion;
     @Autowired private ComprobanteRepository comprobantes;
     @Autowired private ProductoRepository productoRepository;
+    @Autowired private com.bomerp.clientes.cliente.repository.ClienteRepository clientes;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManager em;
 
@@ -67,6 +68,12 @@ class VentaPorEmitirIntegracionTest {
         });
         clienteId = jdbc.queryForObject(
                 "SELECT MIN(id) FROM clientes WHERE agente_retencion = 0 AND ruc IS NOT NULL", Long.class);
+        var cliente = new com.bomerp.clientes.general.integration.Cliente();
+        cliente.setTipo(com.bomerp.clientes.general.integration.Cliente.TipoCliente.EMPRESA);
+        cliente.setNombreORazonSocial("Cliente aislado para emisión pendiente");
+        cliente.setRuc("20100066603");
+        clienteId = clientes.save(cliente).getId();
+
         Producto servicio = new Producto();
         servicio.setNombre("Instalación de prueba (detracción)");
         servicio.setSector(Producto.Sector.SERVICIO);

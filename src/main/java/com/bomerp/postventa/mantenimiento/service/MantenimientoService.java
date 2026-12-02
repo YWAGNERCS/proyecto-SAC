@@ -79,6 +79,16 @@ public class MantenimientoService {
         return lista.stream().map(MantenimientoResponseDTO::desdeEntidad).toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<MantenimientoResponseDTO> agendaRango(LocalDate desde, LocalDate hasta, Long clienteId) {
+        if (desde == null || hasta == null || desde.isAfter(hasta)
+                || java.time.temporal.ChronoUnit.DAYS.between(desde,hasta) > 62) {
+            throw new IllegalArgumentException("Indique un rango de calendario válido de hasta 63 días.");
+        }
+        return mantenimientoRepository.buscar(null,desde,hasta,clienteId).stream()
+                .map(MantenimientoResponseDTO::desdeEntidad).toList();
+    }
+
     /** No limita el calendario a próximos días: conserva también el historial realizado/cancelado. */
     @Transactional(readOnly = true)
     public List<MantenimientoResponseDTO> deVenta(Long ventaId) {
@@ -93,9 +103,9 @@ public class MantenimientoService {
         LocalDate hoy = LocalDate.now();
         Mantenimiento.EstadoMantenimiento pendiente = Mantenimiento.EstadoMantenimiento.PENDIENTE;
         return Map.of(
-                "vencidos", mantenimientoRepository.buscar(pendiente, null, hoy.minusDays(1), null).size(),
-                "proximos7", mantenimientoRepository.buscar(pendiente, hoy, hoy.plusDays(7), null).size(),
-                "proximos30", mantenimientoRepository.buscar(pendiente, hoy, hoy.plusDays(30), null).size());
+                "vencidos", Math.toIntExact(mantenimientoRepository.countByEstadoAndFechaProgramadaBefore(pendiente,hoy)),
+                "proximos7", Math.toIntExact(mantenimientoRepository.countByEstadoAndFechaProgramadaBetween(pendiente,hoy,hoy.plusDays(7))),
+                "proximos30", Math.toIntExact(mantenimientoRepository.countByEstadoAndFechaProgramadaBetween(pendiente,hoy,hoy.plusDays(30))));
     }
 
     /** La visita se hizo. Fecha por defecto hoy; no puede ser futura. */

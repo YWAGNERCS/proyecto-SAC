@@ -301,4 +301,22 @@ class FlujoHttpAisladoTest {
         org.mockito.Mockito.verify(sunat, org.mockito.Mockito.never()).emitirNotaCredito(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void catalogoExigeRolYNoFiltraCostosAlAsistenteSinPermiso() throws Exception {
+        Long id=crearProducto("Producto seguridad costos", "MATERIAL",10);
+        mvc.perform(get(API+"/productos").with(como("offline_access"))).andExpect(status().isForbidden());
+        mvc.perform(get(API+"/categorias").with(como("offline_access"))).andExpect(status().isForbidden());
+        mvc.perform(get(API+"/areas-producto").with(como("offline_access"))).andExpect(status().isForbidden());
+        var detalle=mvc.perform(get(API+"/productos/"+id).with(como("ASISTENTE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(detalle).doesNotContain("costoBase","margenPorcentaje","ultimoCostoCompra").contains("precioVenta");
+        var listado=mvc.perform(get(API+"/productos").with(como("ASISTENTE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(listado).doesNotContain("costoBase","margenPorcentaje","ultimoCostoCompra");
+        var autorizado=mvc.perform(get(API+"/productos/"+id).with(jwt().authorities(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ASISTENTE"),
+                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_PERM_VER_RENTABILIDAD"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(autorizado).contains("costoBase","margenPorcentaje");
+    }
 }

@@ -30,6 +30,13 @@ public class MantenimientoController {
         return mantenimientoService.agenda(vista, dias, clienteId);
     }
 
+    /** Consulta acotada del calendario, incluidos sus días adyacentes. */
+    @GetMapping("/rango")
+    public List<MantenimientoResponseDTO> rango(@RequestParam LocalDate desde, @RequestParam LocalDate hasta,
+                                               @RequestParam(required = false) Long clienteId) {
+        return mantenimientoService.agendaRango(desde,hasta,clienteId);
+    }
+
     @GetMapping("/venta/{ventaId}")
     public List<MantenimientoResponseDTO> deVenta(@PathVariable Long ventaId) {
         return mantenimientoService.deVenta(ventaId);

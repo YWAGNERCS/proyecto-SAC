@@ -33,11 +33,13 @@ public class RentabilidadService {
     private static final BigDecimal CIEN = BigDecimal.valueOf(100);
 
     private final VentaService ventaService;
+    private final com.bomerp.ventas.venta.service.ComprobantesDeVenta documentos;
     private final OrdenTrabajoService ordenService;
     private final TipoCambioService tipoCambioService;
 
     public RentabilidadService(VentaService ventaService, OrdenTrabajoService ordenService,
-                               TipoCambioService tipoCambioService) {
+                               TipoCambioService tipoCambioService, com.bomerp.ventas.venta.service.ComprobantesDeVenta documentos) {
+        this.documentos = documentos;
         this.ventaService = ventaService;
         this.ordenService = ordenService;
         this.tipoCambioService = tipoCambioService;
@@ -80,6 +82,9 @@ public class RentabilidadService {
             throw new IllegalArgumentException("La fecha 'desde' no puede ser posterior a 'hasta'.");
         }
         List<DetalleVenta> lineas = ventaService.lineasVendidas(desde, hasta);
+        // Vista neta de la cohorte vendida en el periodo: incluye todas sus devoluciones registradas,
+        // incluso notas de un mes posterior. El cierre mensual conserva la imputación documental por fecha.
+        var devoluciones = documentos.devolucionesDeVentas(lineas.stream().map(d -> d.getVenta().getId()).distinct().toList());
 
         Map<Long, Suma> porVenta = new LinkedHashMap<>();
         Map<Long, Boolean> incompleta = new HashMap<>();
@@ -91,9 +96,12 @@ public class RentabilidadService {
         for (DetalleVenta d : lineas) {
             Venta v = d.getVenta();
             Suma sv = porVenta.computeIfAbsent(v.getId(), k -> new Suma());
-            BigDecimal ingreso = aSoles(d.calcularSubtotalDetalle(), v);
+            var dev = devoluciones.get(d.getId());
+            int cantidadNeta = Math.max(0, d.getCantidad() - (dev == null ? 0 : dev.cantidad()));
+            BigDecimal ingreso = aSoles(d.calcularSubtotalDetalle().subtract(dev == null ? BigDecimal.ZERO : dev.base()).max(BigDecimal.ZERO), v);
+            int unidadesConCosto = Math.max(0, d.getCantidad() - (dev == null ? 0 : dev.cantidadReingresada()));
             BigDecimal costo = d.getCostoUnitario() == null ? null
-                    : aSoles(d.getCostoUnitario().multiply(BigDecimal.valueOf(d.getCantidad())), v);
+                    : aSoles(d.getCostoUnitario().multiply(BigDecimal.valueOf(unidadesConCosto)), v);
             if (ingreso == null || costo == null) {
                 sinCosto++;
                 incompleta.put(v.getId(), true);
@@ -103,9 +111,9 @@ public class RentabilidadService {
             sumar(porCliente.computeIfAbsent("C" + v.getCliente().getId(), k -> new Suma()),
                     v.getCliente().getNombreORazonSocial(), v.getCliente().getRuc() != null ? v.getCliente().getRuc() : v.getCliente().getDni(), 0, ingreso, costo);
             sumar(porProducto.computeIfAbsent("P" + d.getProducto().getId(), k -> new Suma()),
-                    d.getProducto().getNombre(), d.getProducto().descripcionTipoArea(), d.getCantidad(), ingreso, costo);
+                    d.getProducto().getNombre(), d.getProducto().descripcionTipoArea(), cantidadNeta, ingreso, costo);
             String categoria = d.getProducto().getCategoria() != null ? d.getProducto().getCategoria().getNombre() : "Sin categoría";
-            sumar(porCategoria.computeIfAbsent(categoria, k -> new Suma()), categoria, null, d.getCantidad(), ingreso, costo);
+            sumar(porCategoria.computeIfAbsent(categoria, k -> new Suma()), categoria, null, cantidadNeta, ingreso, costo);
         }
         // Ventas por cliente: cuántas ventas distintas tiene cada uno
         Map<String, Set<Long>> ventasDeCliente = new HashMap<>();
@@ -147,6 +155,7 @@ public class RentabilidadService {
                 lineasDeVenta.computeIfAbsent(d.getVenta().getId(), k -> new ArrayList<>()).add(d);
             }
         }
+        var devoluciones = documentos.devolucionesDeVentas(new ArrayList<>(idsVentas));
         BigDecimal tcHoy = null;
         boolean tcConsultado = false;
 
@@ -161,9 +170,11 @@ public class RentabilidadService {
                 for (DetalleVenta d : factura) {
                     Venta v = d.getVenta();
                     tcVenta = v.getTipoCambio();
-                    BigDecimal ingreso = aSoles(d.calcularSubtotalDetalle(), v);
+                    var dev = devoluciones.get(d.getId());
+                    BigDecimal ingreso = aSoles(d.calcularSubtotalDetalle().subtract(dev == null ? BigDecimal.ZERO : dev.base()).max(BigDecimal.ZERO), v);
+                    int unidadesConCosto = Math.max(0, d.getCantidad() - (dev == null ? 0 : dev.cantidadReingresada()));
                     BigDecimal costo = d.getCostoUnitario() == null ? BigDecimal.ZERO
-                            : aSoles(d.getCostoUnitario().multiply(BigDecimal.valueOf(d.getCantidad())), v);
+                            : aSoles(d.getCostoUnitario().multiply(BigDecimal.valueOf(unidadesConCosto)), v);
                     t.ingresos = t.ingresos.add(ingreso == null ? BigDecimal.ZERO : ingreso);
                     t.manoObra = t.manoObra.add(costo == null ? BigDecimal.ZERO : costo);
                 }
