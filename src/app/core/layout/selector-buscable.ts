@@ -49,7 +49,7 @@ export interface OpcionBuscable {
       max-height: 260px; overflow-y: auto; background: var(--surface, #fff);
       color: var(--text-main, #182c40); border: 1px solid var(--border-color, #b8ceda);
       box-sizing: border-box;
-      border-radius: 10px; box-shadow: 0 8px 24px #0002;
+      border-radius: var(--radius-sm); box-shadow: 0 8px 24px #0002;
     }
     .selector-buscable-opcion { padding: 10px 12px; cursor: pointer; overflow-wrap: anywhere; }
     .selector-buscable-opcion:hover, .selector-buscable-opcion.activa {

@@ -100,7 +100,7 @@
           @for (linea of detalles.controls; track linea; let i = $index) {
             <tr [formGroupName]="i">
               <td class="producto-cell" data-label="Producto">
-                <input type="text" class="form-control" formControlName="busqueda" autocomplete="off"
+                <input type="text" class="form-control" formControlName="busqueda" autocomplete="off" [attr.aria-label]="'Producto de la línea ' + (i + 1)"
                        placeholder="Escriba para buscar…"
                        [class.is-invalid]="linea.controls.productoId.invalid && linea.touched"
                        (input)="onBuscar(i)" (focus)="lineaAbierta.set(i)" (blur)="cerrarSugerencias(i)">
@@ -132,7 +132,7 @@
                 }
               </td>
               <td class="text-center" data-label="Cantidad">
-                <input type="number" class="form-control text-center" formControlName="cantidad" min="1"
+                <input type="number" class="form-control text-center" formControlName="cantidad" min="1" [attr.aria-label]="'Cantidad de la línea ' + (i + 1)"
                        [class.is-invalid]="linea.controls.cantidad.invalid && linea.controls.cantidad.touched">
               </td>
               <td class="text-end" data-label="P. unitario">

@@ -1,4 +1,4 @@
-.economia{margin:20px 0 28px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--surface)}
+.economia{margin:20px 0 28px;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--surface)}
 .economia header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 20px;border-bottom:1px solid var(--border)}
 .economia h3{margin:0;font-size:1.05rem}.economia header p{margin:5px 0 0;color:var(--text-muted);font-size:.82rem}
 .economia-operacion{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:20px;padding:22px;background:var(--surface-muted);border-bottom:1px solid var(--border)}
@@ -8,6 +8,6 @@
 .economia-cifra{background:var(--surface);padding:20px;display:flex;flex-direction:column;gap:9px;min-width:0}.economia-cifra strong{font-size:1.25rem;font-variant-numeric:tabular-nums}
 .economia-cifra small,.economia-cifra a{font-size:.76rem;line-height:1.5}.economia-cifra small{color:var(--text-muted)}.economia-cifra a{font-weight:600}
 .reembolso-pendiente{background:var(--warning-light)}.reembolso-pendiente>strong{color:var(--texto-aviso)}
-.economia-nota{font-size:.79rem;color:var(--text-muted);margin:14px 20px}.economia-aviso{margin:16px 20px;padding:12px 16px;background:var(--warning-light);border:1px solid var(--borde-aviso);border-radius:10px;color:var(--texto-aviso);font-size:.82rem}
+.economia-nota{font-size:.79rem;color:var(--text-muted);margin:14px 20px}.economia-aviso{margin:16px 20px;padding:12px 16px;background:var(--warning-light);border:1px solid var(--borde-aviso);border-radius:var(--radius-sm);color:var(--texto-aviso);font-size:.82rem}
 @media(max-width:800px){.economia-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.economia-operacion{gap:12px;padding:16px}.economia-operacion strong{font-size:1rem}}
 @media(max-width:500px){.economia-grid{grid-template-columns:1fr}.economia-operacion{grid-template-columns:1fr}.economia-operacion .operador{display:none}.economia-cifra{padding:16px}}

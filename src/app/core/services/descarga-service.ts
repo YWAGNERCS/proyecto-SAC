@@ -1,3 +1,4 @@
+import { fechaLima } from './fecha-local';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError, map, throwError } from 'rxjs';
@@ -75,6 +76,6 @@ export class DescargaService {
 
   /** Fecha de hoy (aaaa-mm-dd) para los nombres de archivo. */
   hoy(): string {
-    return new Date().toISOString().slice(0, 10);
+    return fechaLima();
   }
 }

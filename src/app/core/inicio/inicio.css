@@ -45,7 +45,7 @@
   width: 290px;
   padding: 8px;
   background: var(--surface);
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--sombra-panel);
   z-index: 100;
 }
@@ -55,7 +55,7 @@
   width: 100%;
   padding: 9px 12px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: none;
   font-family: inherit;
   font-size: 0.87rem;
@@ -125,7 +125,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 18px 20px;
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   background: var(--destacada-fondo);
   color: #FFFFFF;
 }
@@ -171,7 +171,7 @@
 
 .destacada-variacion {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.18);
   white-space: nowrap;
 }
@@ -234,7 +234,7 @@
 .barra-grafico {
   position: relative;
   width: min(56px, 100%);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--grafico-barra);
   transition: height 0.35s ease;
 }
@@ -250,7 +250,7 @@
   left: 50%;
   transform: translateX(-50%);
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--primary);
   color: var(--sobre-primary);
   font-size: 0.72rem;
@@ -327,7 +327,7 @@
   display: block;
   margin-top: 16px;
   padding: 16px;
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   background: var(--suave);
   text-decoration: none;
   color: var(--text-main);
@@ -430,7 +430,7 @@
   }
 
   .tarjeta {
-    border-radius: 22px;
+    border-radius: var(--radius-lg);
     padding: 18px;
   }
 

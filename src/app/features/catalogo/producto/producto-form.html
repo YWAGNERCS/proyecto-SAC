@@ -56,7 +56,7 @@
         <small>Organiza equipos, materiales y servicios. Por ejemplo: refrigeración o electricidad.</small>
         <button type="button" class="btn btn-sm btn-outline-secondary" style="margin-top: 8px; display: block;" (click)="mostrarNuevaArea.set(!mostrarNuevaArea())" [disabled]="creandoArea()">{{ mostrarNuevaArea() ? 'Cancelar nueva área' : '+ Nueva área' }}</button>
         @if (mostrarNuevaArea()) {
-          <div style="margin-top: 12px; padding: 16px; background: var(--primary-light); border-radius: 12px;">
+          <div style="margin-top: 12px; padding: 16px; background: var(--primary-light); border-radius: var(--radius);">
             <label class="form-label" for="nuevaArea">Nombre de la nueva área</label>
             <input id="nuevaArea" class="form-control" [formControl]="nuevaArea" maxlength="80" placeholder="Ej. Electricidad" (keydown.enter)="$event.preventDefault(); crearArea()" />
             @if (nuevaArea.touched && nuevaArea.invalid) { <span class="error-text">Ingrese un nombre de hasta 80 caracteres.</span> }

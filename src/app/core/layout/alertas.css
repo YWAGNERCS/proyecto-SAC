@@ -9,7 +9,7 @@
   min-width: 17px;
   height: 17px;
   padding: 0 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--danger);
   color: #FFFFFF;
   font-size: 0.66rem;
@@ -25,7 +25,7 @@
   width: 340px;
   padding: 8px;
   background: var(--surface);
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--sombra-panel);
   z-index: 300;
 }
@@ -59,7 +59,7 @@
   gap: 12px;
   align-items: flex-start;
   padding: 10px;
-  border-radius: 14px;
+  border-radius: var(--radius);
   text-decoration: none;
   color: var(--text-main);
 }

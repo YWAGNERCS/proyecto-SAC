@@ -16,6 +16,12 @@ export class MantenimientoService {
     return this.http.get<Mantenimiento[]>(this.api.buildUrl(this.endpoint), { params });
   }
 
+  listarRango(desde: string, hasta: string, clienteId?: number | null) {
+    let params = new HttpParams().set('desde', desde).set('hasta', hasta);
+    if (clienteId) params = params.set('clienteId', clienteId);
+    return this.http.get<Mantenimiento[]>(this.api.buildUrl(`${this.endpoint}/rango`), { params });
+  }
+
   /** Todas las visitas vinculadas a la venta, incluidas las de sus equipos y el historial. */
   deVenta(ventaId: number) {
     return this.http.get<Mantenimiento[]>(this.api.buildUrl(`${this.endpoint}/venta/${ventaId}`));

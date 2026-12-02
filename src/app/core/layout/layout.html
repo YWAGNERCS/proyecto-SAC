@@ -75,21 +75,24 @@
   @if (auth.autenticado()) {
     <!-- ── Riel izquierdo: módulos del grupo activo ── -->
     <aside class="riel" [attr.aria-label]="'Módulos de ' + grupoActivo().titulo">
-      <nav class="riel-grupo">
+      <nav class="riel-grupo" [attr.aria-label]="grupoActivo().titulo">
         @for (op of opcionesRiel(); track op.ruta) {
           <a [routerLink]="op.ruta" class="riel-opcion" [class.activo]="activa(op.ruta)" [class.riel-opcion-admin]="!!op.permiso"
-             [attr.data-tooltip]="op.texto + (op.permiso ? ' (requiere permiso)' : '')" [attr.aria-label]="op.texto">
+             [attr.aria-current]="activa(op.ruta) ? 'page' : null" [attr.aria-label]="op.texto">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="op.icono" /></svg>
+            <span class="riel-texto" aria-hidden="true">{{ op.texto }}</span>
           </a>
         }
       </nav>
       <div class="riel-grupo">
         <a routerLink="/configuracion" class="riel-opcion" [class.activo]="activa('/configuracion')"
-           data-tooltip="Configuración" aria-label="Configuración">
+           [attr.aria-current]="activa('/configuracion') ? 'page' : null" aria-label="Configuración">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="iconos.engranaje" /></svg>
+          <span class="riel-texto" aria-hidden="true">Configuración</span>
         </a>
-        <button type="button" class="riel-opcion" data-tooltip="Cerrar sesión" aria-label="Cerrar sesión" (click)="logout()">
+        <button type="button" class="riel-opcion riel-salir" aria-label="Cerrar sesión" (click)="logout()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="iconos.salir" /></svg>
+          <span class="riel-texto" aria-hidden="true">Cerrar sesión</span>
         </button>
       </div>
     </aside>
@@ -97,6 +100,10 @@
     <!-- ── Menú completo (tablet y celular) ── -->
     <div class="menu-fondo" (click)="menuAbierto.set(false)" aria-hidden="true"></div>
     <nav class="menu-completo" id="menu-completo" aria-label="Menú principal">
+      <div class="menu-cabecera">
+        <strong>Menú principal</strong>
+        <button type="button" class="menu-cerrar" (click)="menuAbierto.set(false)">Cerrar menú</button>
+      </div>
       @for (g of grupos; track g.id) {
         <p class="menu-titulo">{{ g.titulo }}</p>
         @for (op of visibles(g); track op.ruta) {

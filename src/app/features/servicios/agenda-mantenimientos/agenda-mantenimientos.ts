@@ -154,16 +154,22 @@ export class AgendaMantenimientosComponent {
     });
   }
 
+  private consulta = 0;
+
   cargar() {
+    const consulta = ++this.consulta;
+    this.mantenimientos.set([]);
     this.cargando.set(true);
     this.error.set('');
-    // Listamos un rango amplio (ej. 365 días) en vista TODOS
-    this.mantenimientoService.listar('TODOS', 365, this.clienteFiltro()).subscribe({
+    const dias = this.diasCuadricula();
+    this.mantenimientoService.listarRango(dias[0].fecha, dias[dias.length - 1].fecha, this.clienteFiltro()).subscribe({
       next: (data) => {
+        if (consulta !== this.consulta) return;
         this.mantenimientos.set(data);
         this.cargando.set(false);
       },
       error: (err) => {
+        if (consulta !== this.consulta) return;
         this.error.set(err.error?.message ?? 'No se pudieron cargar los mantenimientos.');
         this.cargando.set(false);
       },
@@ -174,10 +180,12 @@ export class AgendaMantenimientosComponent {
     const actual = this.fechaMes();
     const nuevo = new Date(actual.getFullYear(), actual.getMonth() + delta, 1);
     this.fechaMes.set(nuevo);
+    this.cargar();
   }
 
   irAHoy() {
     this.fechaMes.set(new Date());
+    this.cargar();
   }
 
   alternarCancelados() {

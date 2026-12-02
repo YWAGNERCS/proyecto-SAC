@@ -32,11 +32,14 @@
 </div>
 
 @if (error()) {
-  <div class="alert alert-danger">Parte del tablero no se pudo cargar.
+  <div class="alert alert-danger">No se pudieron completar los indicadores del tablero.
     <button type="button" class="btn btn-sm btn-secondary" (click)="cargar()">Reintentar</button></div>
 }
 
-<div class="tablero" [class.cargando]="cargando()">
+@if (cargando()) {
+  <div class="estado-consulta" role="status" aria-busy="true">Consultando indicadores del tablero…</div>
+} @else if (!error()) {
+<div class="tablero">
 
   <!-- Ventas del periodo: la tarjeta verde -->
   <section class="tarjeta zona-ventas">
@@ -199,6 +202,7 @@
     </a>
   </section>
 </div>
+}
 
 } @else {
 <!-- ── Sin sesión: bienvenida ── -->

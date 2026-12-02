@@ -1,7 +1,7 @@
 import { ResumenEconomicoService } from './resumen-economico-service';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { VentaListComponent } from './venta-list';
 import { VentaService } from './venta-service';
 import { VentaResponse } from './venta.model';
@@ -14,11 +14,11 @@ import { MantenimientoService } from '../../postventa/mantenimiento/mantenimient
 const base = {clienteNombre:'Cliente de prueba',clienteId:1,fechaVenta:'2026-11-28',tipoPago:'CREDITO',estado:'REGISTRADA',estadoPago:'PENDIENTE',moneda:'SOLES',tipoDeduccion:'NINGUNA',total:118,subtotal:100,igv:18,comprobanteId:1,detalles:[{productoNombre:'Servicio de prueba',cantidad:1,precioUnitario:100,descuentoPorcentaje:0,subtotalDetalle:100}]} as VentaResponse;
 const visita = {id:11,origen:'VENTA',ventaId:1,equipos:'Aire acondicionado',fechaProgramada:'2031-02-28',diasParaFecha:1000,estado:'PENDIENTE',fechaRealizada:null,tecnico:'Técnico de prueba',ordenTrabajoId:99};
 
-function configurar(id?: string, opciones: { obtener?: ReturnType<typeof vi.fn>; deVenta?: ReturnType<typeof vi.fn> } = {}) {
+function configurar(id?: string, opciones: { obtener?: ReturnType<typeof vi.fn>; deVenta?: ReturnType<typeof vi.fn>; reportePagina?: ReturnType<typeof vi.fn> } = {}) {
  const parametros = new BehaviorSubject(convertToParamMap(id ? {id} : {}));
  const obtener = opciones.obtener ?? vi.fn((numero:number)=>of({...base,id:numero}));
  const deVenta = opciones.deVenta ?? vi.fn(()=>of([visita]));
- const reportePagina=vi.fn(()=>of({ventas:{contenido:[{...base,id:1},{...base,id:2}],total:2,totalPaginas:1},resumen:[],anuladas:0}));
+ const reportePagina=opciones.reportePagina ?? vi.fn(()=>of({ventas:{contenido:[{...base,id:1},{...base,id:2}],total:2,totalPaginas:1},resumen:[],anuladas:0}));
  const descargar=vi.fn(()=>of(undefined));
  const opcionesNota=vi.fn(()=>of({comprobanteId:15,numero:'F001-15',moneda:'SOLES',lineas:[
   {detalleVentaId:1,descripcion:'Equipo de prueba',vendida:1,disponible:1,precioBase:1800,permiteStock:true},
@@ -128,4 +128,22 @@ describe('Página de detalle de ventas',()=>{
   expect(document.activeElement).toBe(origen);expect(emitirNota).not.toHaveBeenCalled();
  });
 
+});
+
+describe('Indicadores pendientes de ventas',()=>{
+ it('no presenta ceros antes de que termine la consulta',async()=>{
+  const consulta=new Subject<unknown>();configurar(undefined,{reportePagina:vi.fn(()=>consulta)});
+  const f=TestBed.createComponent(VentaListComponent);f.detectChanges();
+  expect(f.nativeElement.querySelector('.agregados')).toBeNull();
+  expect(f.nativeElement.textContent).toContain('Consultando indicadores de ventas');
+  consulta.next({ventas:{contenido:[],total:0,totalPaginas:0},resumen:[],anuladas:0});consulta.complete();await f.whenStable();
+  expect(f.nativeElement.querySelector('.agregados')).not.toBeNull();
+ });
+ it('un error no se presenta como resultado cero',async()=>{
+  const consulta=new Subject<unknown>();configurar(undefined,{reportePagina:vi.fn(()=>consulta)});
+  const f=TestBed.createComponent(VentaListComponent);f.detectChanges();
+  consulta.error({status:503,error:{message:'Servicio temporalmente no disponible'}});await f.whenStable();
+  expect(f.nativeElement.querySelector('.agregados')).toBeNull();
+  expect(f.nativeElement.textContent).toContain('Servicio temporalmente no disponible');
+ });
 });

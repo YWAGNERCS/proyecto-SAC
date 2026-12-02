@@ -57,7 +57,7 @@
   margin-bottom: 6px;
   padding: 6px 8px;
   border-left: 3px solid var(--secundario);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   color: var(--text-main);
@@ -100,7 +100,7 @@
   width: 100%;
   padding: 2px;
   border: 1px dashed var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-soft);
   cursor: pointer;

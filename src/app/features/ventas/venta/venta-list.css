@@ -149,7 +149,7 @@
 .sunat-corta .badge { font-size: 0.7rem; }
 .badge-neutro { background: var(--neutral-light); color: var(--neutral-text); }
 .sunat { margin-top: 8px; display: grid; gap: 6px; }
-.sunat-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); font-size: 0.85rem; }
+.sunat-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); font-size: 0.85rem; }
 .sunat-problema { outline: 1px solid var(--aviso-borde, #e0b84d); }
 .sunat-doc { font-weight: 600; border-right: 1px solid var(--border); padding-right: 12px; }
 .sunat-mensaje { flex: 1 1 260px; color: var(--text-muted); }
@@ -183,7 +183,7 @@
 .venta-detalle-cabecera { margin: 12px 0 16px; }
 .venta-detalle-cabecera h3 { font-size: 1rem; margin: 0 0 10px; }
 .venta-datos { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: .85rem; color: var(--text-muted); }
-.venta-mantenimientos { padding: 16px; border: 1px solid var(--borde-tarjeta); border-radius: 12px; margin-bottom: 20px; background: var(--surface-muted); }
+.venta-mantenimientos { padding: 16px; border: 1px solid var(--borde-tarjeta); border-radius: var(--radius); margin-bottom: 20px; background: var(--surface-muted); }
 .visitas-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
 .visitas-cabecera h4, .detalle-productos-titulo { font-size: .95rem; margin: 0; }
 .detalle-productos-titulo { margin-bottom: 10px; }

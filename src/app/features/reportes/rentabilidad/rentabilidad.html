@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">Rentabilidad</h1>
-    <p class="page-sub">Cuánto se ganó: precio sin IGV menos el costo de lo vendido, en soles</p>
+    <p class="page-sub">Venta neta: ingresos sin IGV menos costo, descontando las devoluciones registradas, en soles</p>
   </div>
   <div class="periodo">
     <div class="interruptor" role="group" aria-label="Periodo">
@@ -105,7 +105,7 @@
       }
     </div>
   </section>
-  <p class="nota muted">Montos en soles; lo vendido en dólares se convierte al tipo de cambio de cada venta. Las ventas anteriores al
+  <p class="nota muted">Las devoluciones se atribuyen a la venta original, incluso si la nota es de otro mes. Sin reingreso de stock, el costo se conserva. Montos en soles; lo vendido en dólares se convierte al tipo de cambio de cada venta. Las ventas anteriores al
     31/10/2026 usan el costo del producto de esa fecha. En ámbar: menos de 10 % de ganancia.</p>
 } @else if (cargando()) {
   <p class="muted">Calculando…</p>

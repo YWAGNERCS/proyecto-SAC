@@ -62,7 +62,7 @@
 
             <hr>
             <h4 style="font-weight: 700; margin-bottom: 12px;">Detalle de Productos</h4>
-            <div class="row mb-3 align-items-end" style="background-color: var(--surface-muted); padding: 1.25rem; border: 1px solid var(--border-color); border-radius: 8px;">
+            <div class="row mb-3 align-items-end" style="background-color: var(--surface-muted); padding: 1.25rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
                 <div class="col-md-4">
                     <label class="form-label">Producto</label>
                     <select appBuscable="Producto" class="form-select" [formControl]="nuevoDetalle.controls.productoId">
@@ -74,11 +74,11 @@
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">Cantidad</label>
-                    <input type="number" class="form-control" [formControl]="nuevoDetalle.controls.cantidad" min="1">
+                    <input type="number" class="form-control" aria-label="Cantidad del producto a comprar" [formControl]="nuevoDetalle.controls.cantidad" min="1">
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" title="El precio tal como figura en la factura del proveedor, con IGV">Precio unit. (con IGV)</label>
-                    <input type="number" class="form-control" [formControl]="nuevoDetalle.controls.precioUnitarioCompra" min="0.01" step="0.01" placeholder="0.00">
+                    <input type="number" class="form-control" aria-label="Precio unitario de compra con IGV" [formControl]="nuevoDetalle.controls.precioUnitarioCompra" min="0.01" step="0.01" placeholder="0.00">
                 </div>
                 <div class="col-md-3">
                     <button type="button" class="btn btn-secondary w-100" (click)="agregarDetalle()">
@@ -137,7 +137,7 @@
                 </tfoot>
             </table>
 
-            <div *ngIf="detalles.length === 0" class="text-center text-muted mb-3" style="padding: 20px; background: var(--surface-muted); border-radius: 8px; border: 1px dashed var(--border-color);">
+            <div *ngIf="detalles.length === 0" class="text-center text-muted mb-3" style="padding: 20px; background: var(--surface-muted); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
                 No hay productos agregados todavía. Seleccione un producto, indique cantidad y precio, y presione '+ Agregar'.
             </div>
 

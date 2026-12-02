@@ -53,6 +53,9 @@
 </div>
 
 <!-- ── Agregados (computed) ─────────────────────────────── -->
+@if (loading()) {
+  <div class="estado-consulta" role="status" aria-busy="true">Consultando indicadores de ventas…</div>
+} @else if (!error()) {
 <div class="agregados">
   @for (a of agregados(); track a.moneda) {
     <div class="card kpi"><span>Ventas en {{ a.moneda === 'SOLES' ? 'soles' : 'dólares' }}</span><strong>{{ a.cantidad }}</strong></div>
@@ -63,6 +66,7 @@
   }
   <div class="card kpi"><span>Anuladas o devueltas (no suman)</span><strong>{{ cantidadAnuladas() }}</strong></div>
 </div>
+}
 
 <p class="muted">Pulsa «Ver detalle» para abrir la página de la venta y consultar sus mantenimientos y comprobantes.</p>
 <!-- ── Ventas con su detalle ────────────────────────────── -->

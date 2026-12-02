@@ -105,7 +105,7 @@ export function resumenRutina(r: RutinaMantenimiento, fechaVenta = hoyIso()): st
     </div>
   `,
   styles: `
-    .rutina { border: 1px dashed var(--border-color); border-radius: 8px; padding: 12px 14px; background: var(--surface-muted); }
+    .rutina { border: 1px dashed var(--border-color); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--surface-muted); }
     .btn-implementar { display: inline-flex; align-items: center; gap: 6px; }
     .ayuda { display: block; margin-top: 6px; }
     .titulo { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; }

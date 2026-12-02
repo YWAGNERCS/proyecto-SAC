@@ -29,11 +29,11 @@
 
     <!-- Navegación de mes con el mes visible en el botón central -->
     <div class="navegacion-mes-grupo">
-      <button type="button" class="btn btn-outline-secondary btn-nav" (click)="moverMes(-1)" aria-label="Mes anterior">‹</button>
+      <button type="button" class="btn btn-outline-secondary btn-nav" (click)="moverMes(-1)" aria-label="Mes anterior"><span aria-hidden="true">‹</span> Mes anterior</button>
       <button type="button" class="btn btn-primary btn-mes-actual" (click)="irAHoy()" title="Clic para regresar al mes de hoy">
         {{ tituloMes() }}
       </button>
-      <button type="button" class="btn btn-outline-secondary btn-nav" (click)="moverMes(1)" aria-label="Mes siguiente">›</button>
+      <button type="button" class="btn btn-outline-secondary btn-nav" (click)="moverMes(1)" aria-label="Mes siguiente">Mes siguiente <span aria-hidden="true">›</span></button>
     </div>
 
     <a routerLink="/postventa" class="btn btn-outline-secondary">Ver lista completa</a>
@@ -62,8 +62,9 @@
   <div class="alert alert-danger">{{ error() }}</div>
 }
 
+<p id="ayuda-calendario" class="ayuda-calendario">Desliza el calendario horizontalmente para ver todos los días. También puedes usar las flechas del teclado al enfocarlo.</p>
 <section class="tarjeta-calendario">
-  <div class="calendario-mes">
+  <div class="calendario-mes" tabindex="0" role="region" aria-label="Días del calendario" aria-describedby="ayuda-calendario">
     <!-- Fila de nombres de días de la semana -->
     <div class="cabecera-dias-semana">
       @for (nombre of nombresDiasSemana; track nombre) {

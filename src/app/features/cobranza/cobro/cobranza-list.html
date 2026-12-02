@@ -15,13 +15,16 @@
 </div>
 
 <!-- ── Indicadores (cada uno lleva a su pestaña) ── -->
-<section class="kpis-cobranza" [class.cargando]="loading()" aria-label="Indicadores de cobranza">
+@if (loading()) {
+  <div class="estado-consulta" role="status" aria-busy="true">Consultando indicadores de cobranza…</div>
+} @else if (!error()) {
+<section class="kpis-cobranza" aria-label="Indicadores de cobranza">
   <button type="button" class="kpi-c" (click)="cambiarVista('POR_COBRAR'); soloVencidas.set(false)">
     <span class="kpi-c-titulo">Por cobrar</span>
     <strong class="num">S/ {{ totalMoneda('SOLES', 'porCobrar') | number: '1.2-2' }}</strong>
     <span class="kpi-c-pie">
       @if (totalMoneda('DOLARES', 'porCobrar') > 0) { US$ {{ totalMoneda('DOLARES', 'porCobrar') | number: '1.2-2' }} · }
-      {{ cuentas().length }} {{ cuentas().length === 1 ? 'venta' : 'ventas' }}
+      {{ loading() || error() ? "—" : cuentas().length }} {{ cuentas().length === 1 ? 'venta' : 'ventas' }}
     </span>
   </button>
   <button type="button" class="kpi-c" [class.kpi-c-alerta]="cuentasVencidas() > 0"
@@ -50,12 +53,13 @@
     </span>
   </button>
 </section>
+}
 
 <!-- ── Pestañas ── -->
 <div class="pestanas" role="tablist">
   <button type="button" role="tab" class="pestana" [attr.aria-selected]="vista() === 'POR_COBRAR'"
           [class.activa]="vista() === 'POR_COBRAR'" (click)="cambiarVista('POR_COBRAR')">
-    Por cobrar <span class="contador">{{ cuentas().length }}</span></button>
+    Por cobrar <span class="contador">{{ loading() || error() ? "—" : cuentas().length }}</span></button>
   <button type="button" role="tab" class="pestana" [attr.aria-selected]="vista() === 'HISTORIAL'"
           [class.activa]="vista() === 'HISTORIAL'" (click)="cambiarVista('HISTORIAL')">
     Historial de cobros <span class="contador">{{ cobros().length }}</span></button>

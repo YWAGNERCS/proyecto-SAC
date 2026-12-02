@@ -1,6 +1,6 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
-    <a routerLink="/proveedores" class="texto-muted" style="font-size: 0.85rem;">← Proveedores</a>
+    <a routerLink="/proveedores" class="btn btn-retroceder" title="Retroceder a Proveedores"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m7-7-7 7 7 7" /></svg><span>Retroceder</span></a>
     <h2 class="mb-0" style="font-weight: 700;">Historial del proveedor</h2>
     @if (historial(); as h) {
       <p class="texto-muted" style="margin: 4px 0 0 0;">{{ h.nombre }} · {{ h.tipo === 'EMPRESA' ? 'RUC' : 'DNI' }} {{ h.documento }}</p>

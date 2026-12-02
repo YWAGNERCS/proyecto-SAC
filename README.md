@@ -37,7 +37,7 @@
 
 *Pendientes en la SPA:* pantalla propia de facturación (hoy los comprobantes y notas de crédito se ven en Ventas) y de alertas de inventario.
 
-Pruebas: `npx ng test --watch=false` corre **33 pruebas** (Vitest) de las reglas de pantalla: comprobante electrónico, avisos de facturación, fecha de la venta, precio editado y entrega por correo.
+Pruebas: `npx ng test --watch=false` ejecuta la suite actual (Vitest; el total se registra en el informe de la ejecución) de las reglas de pantalla: comprobante electrónico, avisos de facturación, fecha de la venta, precio editado y entrega por correo.
 
 ---
 
@@ -132,3 +132,8 @@ Seguridad: Keycloak, integrado en S10b y S11.
 <div align="center">
 <sub>Proyecto Integrador ADS · BD2 · LP2 — Universidad Peruana Unión · Generado con Angular CLI 22.2</sub>
 </div>
+
+
+## Validación local del 02/12/2026
+
+Se corrigieron los hallazgos H01–H17 de la auditoría local. La matriz de antes/después, comandos y límites está en [Correcciones de auditoría](docs/CORRECCIONES_AUDITORIA_2026-12-02.md). Los resultados son de la copia de trabajo; no implican publicación ni despliegue remoto.
