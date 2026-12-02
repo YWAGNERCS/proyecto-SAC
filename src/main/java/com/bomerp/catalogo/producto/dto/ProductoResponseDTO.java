@@ -25,7 +25,11 @@ public record ProductoResponseDTO(
         /** Costo de la última compra, sin IGV y en la moneda del producto (null = nunca se compró). */
         BigDecimal ultimoCostoCompra,
         java.time.LocalDate fechaUltimaCompra,
-        com.bomerp.catalogo.producto.entity.ClasificacionDetraccion clasificacionDetraccion
+        com.bomerp.catalogo.producto.entity.ClasificacionDetraccion clasificacionDetraccion,
+        Producto.TipoProducto tipoProducto,
+        Long areaId,
+        String areaNombre,
+        boolean mantenimientoPreventivo
 ) {
     public static ProductoResponseDTO desdeEntidad(Producto p) {
         return new ProductoResponseDTO(
@@ -44,7 +48,11 @@ public record ProductoResponseDTO(
                 p.isVisibleEnCatalogo(),
                 p.getUltimoCostoCompra(),
                 p.getFechaUltimaCompra(),
-                p.getClasificacionDetraccion()
+                p.getClasificacionDetraccion(),
+                p.getTipoProducto(),
+                p.getArea() != null ? p.getArea().getId() : null,
+                p.getArea() != null ? p.getArea().getNombre() : null,
+                p.requiereMantenimiento()
         );
     }
 }

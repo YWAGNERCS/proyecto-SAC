@@ -1,0 +1,41 @@
+-- Ejecutar como propietario del esquema, con backend detenido y respaldo previo.
+-- No borra comprobantes ni modifica importes históricos. Reejecutable.
+WHENEVER SQLERROR EXIT SQL.SQLCODE
+DECLARE
+ n NUMBER;
+ PROCEDURE columna(tabla VARCHAR2, nombre VARCHAR2, definicion VARCHAR2) IS
+ BEGIN
+  SELECT COUNT(*) INTO n FROM user_tab_columns WHERE table_name=tabla AND column_name=nombre;
+  IF n=0 THEN EXECUTE IMMEDIATE 'ALTER TABLE '||tabla||' ADD ('||nombre||' '||definicion||')'; END IF;
+ END;
+BEGIN
+ columna('NOTAS_CREDITO','CODIGO_MOTIVO','VARCHAR2(2) DEFAULT ''01'' NOT NULL');
+ columna('NOTAS_CREDITO','SOLICITUD_ID','VARCHAR2(36)');
+ columna('NOTAS_CREDITO','REGISTRADO_POR','VARCHAR2(100)');
+ columna('VENTAS','CREDITO_DEVOLUCIONES','NUMBER(12,2) DEFAULT 0');
+ -- Sustituir solo las restricciones UNIQUE de una columna que impedían varias notas/reembolsos.
+ FOR r IN (SELECT c.table_name,c.constraint_name FROM user_constraints c JOIN user_cons_columns x
+           ON x.constraint_name=c.constraint_name AND x.table_name=c.table_name
+           WHERE c.constraint_type='U'
+             AND ((c.table_name='NOTAS_CREDITO' AND x.column_name='COMPROBANTE_ID')
+               OR (c.table_name='DEVOLUCIONES' AND x.column_name='VENTA_ID'))
+             AND 1=(SELECT COUNT(*) FROM user_cons_columns y WHERE y.constraint_name=c.constraint_name AND y.table_name=c.table_name)) LOOP
+  EXECUTE IMMEDIATE 'ALTER TABLE '||DBMS_ASSERT.SIMPLE_SQL_NAME(r.table_name)||' DROP CONSTRAINT '||DBMS_ASSERT.SIMPLE_SQL_NAME(r.constraint_name);
+ END LOOP;
+ SELECT COUNT(*) INTO n FROM user_tables WHERE table_name='LINEAS_NOTA_CREDITO';
+ IF n=0 THEN
+  EXECUTE IMMEDIATE 'CREATE TABLE LINEAS_NOTA_CREDITO (
+    NOTA_ID NUMBER(19) NOT NULL, ORDEN NUMBER(10) NOT NULL, DETALLE_VENTA_ID NUMBER(19) NOT NULL,
+    DESCRIPCION VARCHAR2(150 CHAR) NOT NULL, UNIDAD_MEDIDA VARCHAR2(3 CHAR) NOT NULL,
+    CANTIDAD NUMBER(10) NOT NULL, BASE NUMBER(12,2) NOT NULL, REINGRESAR_STOCK BOOLEAN NOT NULL,
+    CONSTRAINT PK_LINEAS_NOTA_CREDITO PRIMARY KEY(NOTA_ID,ORDEN),
+    CONSTRAINT FK_LINEA_NC_NOTA FOREIGN KEY(NOTA_ID) REFERENCES NOTAS_CREDITO(ID),
+    CONSTRAINT FK_LINEA_NC_DETALLE FOREIGN KEY(DETALLE_VENTA_ID) REFERENCES DETALLE_VENTA(ID),
+    CONSTRAINT CK_LINEA_NC_CANT CHECK(CANTIDAD>0), CONSTRAINT CK_LINEA_NC_BASE CHECK(BASE>=0))';
+ END IF;
+ SELECT COUNT(*) INTO n FROM user_indexes WHERE index_name='UK_NC_SOLICITUD';
+ IF n=0 THEN EXECUTE IMMEDIATE 'CREATE UNIQUE INDEX UK_NC_SOLICITUD ON NOTAS_CREDITO(SOLICITUD_ID)'; END IF;
+ SELECT COUNT(*) INTO n FROM user_indexes WHERE index_name='UK_NC_ANULACION';
+ IF n=0 THEN EXECUTE IMMEDIATE 'CREATE UNIQUE INDEX UK_NC_ANULACION ON NOTAS_CREDITO(CASE WHEN CODIGO_MOTIVO=''01'' THEN COMPROBANTE_ID END)'; END IF;
+END;
+/

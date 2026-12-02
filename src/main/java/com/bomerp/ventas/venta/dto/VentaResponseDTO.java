@@ -29,7 +29,12 @@ public record VentaResponseDTO(
         List<DetalleResponseDTO> detalles,
         LocalDate fechaAnulacion,
         String anuladoPor,
-        String motivoAnulacion
+        String motivoAnulacion,
+        BigDecimal creditoDevoluciones,
+        boolean devueltaTotalmente,
+        BigDecimal importeVigente,
+        BigDecimal pagosRegistrados,
+        BigDecimal saldoPendiente
 ) {
     public record DetalleResponseDTO(
             String productoNombre,
@@ -40,20 +45,34 @@ public record VentaResponseDTO(
             /** Precio editado al registrar (auditoría M1): el de catálogo, quién y por qué; null = de catálogo. */
             BigDecimal precioCatalogo,
             String precioEditadoPor,
-            String motivoPrecio
+            String motivoPrecio,
+            Long detalleId,
+            int cantidadDevuelta,
+            int cantidadVigente,
+            BigDecimal subtotalVigente
     ) {}
 
-    public static VentaResponseDTO desdeEntidad(Venta v) {
+    private static com.bomerp.ventas.venta.service.ComprobantesDeVenta.DevolucionLinea devuelta(
+            java.util.Map<Long,com.bomerp.ventas.venta.service.ComprobantesDeVenta.DevolucionLinea> mapa,Long id) {
+        return id==null ? new com.bomerp.ventas.venta.service.ComprobantesDeVenta.DevolucionLinea(0,BigDecimal.ZERO)
+                : mapa.getOrDefault(id,new com.bomerp.ventas.venta.service.ComprobantesDeVenta.DevolucionLinea(0,BigDecimal.ZERO));
+    }
+    public static VentaResponseDTO desdeEntidad(Venta v) { return desdeEntidad(v, java.util.Map.of(), null); }
+    public static VentaResponseDTO desdeEntidad(Venta v,
+            java.util.Map<Long,com.bomerp.ventas.venta.service.ComprobantesDeVenta.DevolucionLinea> devueltas, BigDecimal pagado) {
         List<DetalleResponseDTO> detalles = v.getDetalles().stream()
                 .map(d -> new DetalleResponseDTO(
-                        d.getProducto().getNombre(),
+                        d.getDescripcion(),
                         d.getCantidad(),
                         d.getPrecioUnitario(),
                         d.getDescuentoPorcentaje(),
                         d.calcularSubtotalDetalle(),
                         d.getPrecioCatalogo(),
                         d.getPrecioEditadoPor(),
-                        d.getMotivoPrecio()))
+                        d.getMotivoPrecio(),d.getId(),
+                        devuelta(devueltas,d.getId()).cantidad(),
+                        v.getEstado()==Venta.EstadoVenta.REGISTRADA ? Math.max(0,d.getCantidad()-devuelta(devueltas,d.getId()).cantidad()) : 0,
+                        v.getEstado()==Venta.EstadoVenta.REGISTRADA ? d.calcularSubtotalDetalle().subtract(devuelta(devueltas,d.getId()).base()).max(BigDecimal.ZERO) : BigDecimal.ZERO))
                 .toList();
 
         return new VentaResponseDTO(
@@ -80,7 +99,8 @@ public record VentaResponseDTO(
                 detalles,
                 v.getFechaAnulacion(),
                 v.getAnuladoPor(),
-                v.getMotivoAnulacion()
+                v.getMotivoAnulacion(), v.getCreditoDevoluciones(), v.isDevueltaTotalmente(), v.calcularImporteVigente(),pagado,
+                pagado==null ? null : v.calcularImporteVigente().subtract(pagado).max(BigDecimal.ZERO)
         );
     }
 }

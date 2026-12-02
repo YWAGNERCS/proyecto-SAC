@@ -46,24 +46,32 @@ public class NotaCreditoPdfService {
             d.add(new Paragraph("Cliente: " + (c.getReceptorNombre() != null ? c.getReceptorNombre() : v.getCliente().getNombreORazonSocial()), bold));
             d.add(new Paragraph("Documento: " + (c.getReceptorNumDoc() != null ? c.getReceptorNumDoc() : "No registrado"), normal));
             d.add(new Paragraph("Comprobante de referencia: " + n.getNumeroComprobanteReferencia(), bold));
-            d.add(new Paragraph("Motivo (01 - Anulación de la operación): " + n.getMotivo(), normal));
+            d.add(new Paragraph((n.parcial() ? "Motivo (07 - Devolución por ítem): " : "Motivo (01 - Anulación de la operación): ") + n.getMotivo(), normal));
             PdfPTable tabla = new PdfPTable(new float[]{5,1,2}); tabla.setWidthPercentage(100); tabla.setSpacingBefore(18);
             PdfEditorial.cabecera(tabla,"Descripción",Element.ALIGN_LEFT);
             PdfEditorial.cabecera(tabla,"Cant.",Element.ALIGN_CENTER);
             PdfEditorial.cabecera(tabla,"Base sin IGV",Element.ALIGN_RIGHT);
             tabla.setHeaderRows(1);
             int fila=0;
-            for (var item : v.getDetalles()) {
-                PdfEditorial.item(tabla,item.getDescripcion(),Element.ALIGN_LEFT,fila);
-                PdfEditorial.item(tabla,String.valueOf(item.getCantidad()),Element.ALIGN_CENTER,fila);
-                PdfEditorial.item(tabla,item.calcularSubtotalDetalle().setScale(2,RoundingMode.HALF_UP).toPlainString(),Element.ALIGN_RIGHT,fila++);
+            if (n.parcial()) {
+                for (var item : n.getLineas()) {
+                    PdfEditorial.item(tabla,item.getDescripcion(),Element.ALIGN_LEFT,fila);
+                    PdfEditorial.item(tabla,String.valueOf(item.getCantidad()),Element.ALIGN_CENTER,fila);
+                    PdfEditorial.item(tabla,item.getBase().setScale(2,RoundingMode.HALF_UP).toPlainString(),Element.ALIGN_RIGHT,fila++);
+                }
+            } else {
+                for (var item : v.getDetalles()) {
+                    PdfEditorial.item(tabla,item.getDescripcion(),Element.ALIGN_LEFT,fila);
+                    PdfEditorial.item(tabla,String.valueOf(item.getCantidad()),Element.ALIGN_CENTER,fila);
+                    PdfEditorial.item(tabla,item.calcularSubtotalDetalle().setScale(2,RoundingMode.HALF_UP).toPlainString(),Element.ALIGN_RIGHT,fila++);
+                }
             }
             d.add(tabla);
             String moneda = v.getMoneda().name().equals("DOLARES") ? "US$ " : "S/ ";
             Paragraph total = new Paragraph("IMPORTE TOTAL DE LA NOTA: " + moneda + n.getTotal().setScale(2,RoundingMode.HALF_UP),titulo);
             total.setSpacingBefore(20); d.add(total);
-            d.add(new Paragraph("Base: " + moneda + v.calcularSubtotal() + " | IGV: " + moneda + v.calcularIgv(), normal));
-            Paragraph pie = new Paragraph("Anulación total del comprobante de referencia. La devolución de dinero, si corresponde, se registra por separado en Cobranza. Conserve este PDF junto con el XML y la constancia CDR.",normal);
+            d.add(new Paragraph("Base: " + moneda + n.calcularBase() + " | IGV: " + moneda + n.calcularIgv(), normal));
+            Paragraph pie = new Paragraph((n.parcial() ? "Devolución parcial del comprobante de referencia. " : "Anulación total del comprobante de referencia. ") + "La devolución de dinero, si corresponde, se registra por separado en Cobranza. Conserve este PDF junto con el XML y la constancia CDR.",normal);
             pie.setSpacingBefore(22); d.add(pie);
         } catch (Exception e) { throw new IllegalStateException("No se pudo generar el PDF de la nota de crédito",e); }
         return out.toByteArray();

@@ -40,6 +40,31 @@ public class Producto {
     private Sector sector;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_producto", length = 20)
+    private TipoProducto tipoProducto;
+
+    @ManyToOne
+    @JoinColumn(name = "area_id")
+    private com.bomerp.catalogo.area.AreaProducto area;
+
+    @Column(name = "mantenimiento_preventivo")
+    private Boolean mantenimientoPreventivo;
+
+    public enum TipoProducto { EQUIPO, MATERIAL, SERVICIO }
+
+    /** Compatibilidad con productos anteriores a la separación de tipo y área. */
+    public TipoProducto getTipoProducto() {
+        if (tipoProducto != null) return tipoProducto;
+        if (sector == null) return null;
+        return switch (sector) {
+            case MATERIAL_SERVICIO -> TipoProducto.MATERIAL;
+            case SERVICIO -> TipoProducto.SERVICIO;
+            default -> TipoProducto.EQUIPO;
+        };
+    }
+
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "clasificacion_detraccion", length = 30)
     private com.bomerp.catalogo.producto.entity.ClasificacionDetraccion clasificacionDetraccion;
 
@@ -132,21 +157,30 @@ public class Producto {
      * No es un getter (sin prefijo get/is), así que no se serializa ni se persiste.
      */
     public boolean controlaStock() {
-        return sector == Sector.MATERIAL_SERVICIO;
+        return getTipoProducto() == TipoProducto.MATERIAL;
     }
 
     /** Equipo que se instala en el local del cliente (puede registrarse como equipo instalado). */
     public boolean esEquipo() {
-        return sector == Sector.CLIMATIZACION || sector == Sector.REFRIGERACION || sector == Sector.VENTILACION_FORZADA;
+        return getTipoProducto() == TipoProducto.EQUIPO;
     }
 
     /** Equipo con mantenimiento preventivo (climatización y refrigeración). */
     public boolean requiereMantenimiento() {
-        return sector == Sector.CLIMATIZACION || sector == Sector.REFRIGERACION;
+        return esEquipo() && (mantenimientoPreventivo != null ? mantenimientoPreventivo
+                : sector == Sector.CLIMATIZACION || sector == Sector.REFRIGERACION);
+    }
+
+    /** Etiqueta comercial para reportes; no expone el sector de compatibilidad. */
+    public String descripcionTipoArea() {
+        String tipo = getTipoProducto() == null ? "Sin tipo" : switch (getTipoProducto()) {
+            case EQUIPO -> "Equipo"; case MATERIAL -> "Material"; case SERVICIO -> "Servicio";
+        };
+        return tipo + (area == null ? "" : " · " + area.getNombre());
     }
 
     /** Identifica mano de obra; la clasificación tributaria se valida por separado. */
     public boolean esServicio() {
-        return sector == Sector.SERVICIO;
+        return getTipoProducto() == TipoProducto.SERVICIO;
     }
 }

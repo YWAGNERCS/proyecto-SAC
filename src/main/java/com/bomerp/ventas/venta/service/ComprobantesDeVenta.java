@@ -13,4 +13,8 @@ public interface ComprobantesDeVenta {
 
     /** Número de la nota de crédito que anuló la venta, o vacío. */
     Optional<String> numeroNotaCreditoDeVenta(Long ventaId);
+    /** La devolución completa está cubierta por notas con respuesta aceptada/observada. */
+    default boolean devolucionTotalAcreditada(Long ventaId) { return false; }
+    record DevolucionLinea(int cantidad, java.math.BigDecimal base) {}
+    default java.util.Map<Long,DevolucionLinea> devolucionesDeVentas(java.util.List<Long> ventaIds) { return java.util.Map.of(); }
 }

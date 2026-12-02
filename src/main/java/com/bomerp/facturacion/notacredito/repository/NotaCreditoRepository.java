@@ -12,7 +12,14 @@ import java.util.Optional;
 public interface NotaCreditoRepository extends JpaRepository<NotaCredito, Long> {
     List<NotaCredito> findByFechaEmisionBetween(java.time.LocalDate desde, java.time.LocalDate hasta);
 
-    Optional<NotaCredito> findByComprobanteReferencia_Id(Long comprobanteId);
+    @Query("SELECT n FROM NotaCredito n WHERE n.comprobanteReferencia.id = :comprobanteId AND n.codigoMotivo = '01'")
+    Optional<NotaCredito> findByComprobanteReferencia_Id(@Param("comprobanteId") Long comprobanteId);
+
+    List<NotaCredito> findAllByComprobanteReferencia_IdOrderByIdAsc(Long comprobanteId);
+    @Query("SELECT DISTINCT n FROM NotaCredito n JOIN n.lineas l, DetalleVenta d WHERE d.id = l.detalleVentaId AND d.producto.id = :productoId AND l.reingresarStock = true")
+    List<NotaCredito> conReingresoDeProducto(@Param("productoId") Long productoId);
+
+    Optional<NotaCredito> findBySolicitudId(String solicitudId);
 
     /**
      * Bloquea la nota hasta el fin de la transacción (SELECT ... FOR UPDATE): el reenvío manual y el guardado de la
@@ -22,6 +29,9 @@ public interface NotaCreditoRepository extends JpaRepository<NotaCredito, Long> 
     @org.springframework.data.jpa.repository.QueryHints(@jakarta.persistence.QueryHint(name = "jakarta.persistence.lock.timeout", value = "10000"))
     @Query("SELECT n FROM NotaCredito n WHERE n.id = :id")
     Optional<NotaCredito> bloquear(@Param("id") Long id);
+
+    @Query("SELECT DISTINCT n FROM NotaCredito n LEFT JOIN FETCH n.lineas WHERE n.comprobanteReferencia.id IN :ids")
+    List<NotaCredito> conLineasDeComprobantes(@Param("ids") List<Long> ids);
 
     List<NotaCredito> findByComprobanteReferencia_IdIn(List<Long> comprobanteIds);
 

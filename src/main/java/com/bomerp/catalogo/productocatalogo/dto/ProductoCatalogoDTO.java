@@ -17,7 +17,9 @@ public record ProductoCatalogoDTO(
         String sector,
         String categoria,
         BigDecimal precioVenta,
-        String moneda
+        String moneda,
+        Producto.TipoProducto tipoProducto,
+        String areaNombre
 ) {
     public static ProductoCatalogoDTO desdeEntidad(Producto producto) {
         return new ProductoCatalogoDTO(
@@ -27,7 +29,9 @@ public record ProductoCatalogoDTO(
                 producto.getSector().name(),
                 producto.getCategoria() != null ? producto.getCategoria().getNombre() : null,
                 producto.calcularPrecioVenta(),
-                producto.getMoneda().name()
+                producto.getMoneda().name(),
+                producto.getTipoProducto(),
+                producto.getArea() != null ? producto.getArea().getNombre() : null
         );
     }
 }

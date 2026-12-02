@@ -103,7 +103,7 @@ public class RentabilidadService {
             sumar(porCliente.computeIfAbsent("C" + v.getCliente().getId(), k -> new Suma()),
                     v.getCliente().getNombreORazonSocial(), v.getCliente().getRuc() != null ? v.getCliente().getRuc() : v.getCliente().getDni(), 0, ingreso, costo);
             sumar(porProducto.computeIfAbsent("P" + d.getProducto().getId(), k -> new Suma()),
-                    d.getProducto().getNombre(), d.getProducto().getSector().name(), d.getCantidad(), ingreso, costo);
+                    d.getProducto().getNombre(), d.getProducto().descripcionTipoArea(), d.getCantidad(), ingreso, costo);
             String categoria = d.getProducto().getCategoria() != null ? d.getProducto().getCategoria().getNombre() : "Sin categoría";
             sumar(porCategoria.computeIfAbsent(categoria, k -> new Suma()), categoria, null, d.getCantidad(), ingreso, costo);
         }

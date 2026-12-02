@@ -93,7 +93,7 @@ public class SunatDirectoClient implements OseClient {
             circuito.registrar(clasificar(cdr.codigo()) == Resultado.REINTENTAR);
             registrado = true;
             String detalle = cdr.descripcion() + (cdr.observaciones() != null ? " (" + cdr.observaciones() + ")" : "");
-            Resultado resultado = clasificar(cdr.codigo());
+            Resultado resultado = clasificar(cdr);
             switch (resultado) {
                 case ACEPTADO, OBSERVADO -> log.info("SUNAT aceptó {}: {} - {}", nombre, cdr.codigo(), detalle);
                 case RECHAZADO -> log.warn("SUNAT rechazó {}: {} - {}", nombre, cdr.codigo(), detalle);
@@ -157,6 +157,13 @@ public class SunatDirectoClient implements OseClient {
         if (codigo >= 100 && codigo <= 199) return Resultado.REINTENTAR;
         if (codigo < 0) return Resultado.REINTENTAR;
         return Resultado.RECHAZADO;
+    }
+
+    /** Una aceptación con cbc:Note también requiere mostrar las observaciones al usuario. */
+    static Resultado clasificar(SunatSoapClient.Cdr cdr) {
+        if (cdr.codigo() == 0 && cdr.observaciones() != null && !cdr.observaciones().isBlank())
+            return Resultado.OBSERVADO;
+        return clasificar(cdr.codigo());
     }
 
     /** Solo la SUNAT de producción da validez tributaria; la beta es de pruebas. */

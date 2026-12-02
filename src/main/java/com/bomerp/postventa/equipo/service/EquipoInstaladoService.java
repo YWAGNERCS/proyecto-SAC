@@ -87,7 +87,7 @@ public class EquipoInstaladoService {
         Producto producto = productoService.obtenerPorId(dto.productoId());
         if (!producto.esEquipo()) {
             throw new IllegalArgumentException("'" + producto.getNombre() + "' no es un equipo (es "
-                    + producto.getSector() + "): solo se registran equipos de climatización, refrigeración o ventilación.");
+                    + producto.descripcionTipoArea() + "): seleccione un producto de tipo Equipo.");
         }
         if (dto.fechaInstalacion().isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("La fecha de instalación no puede ser futura.");

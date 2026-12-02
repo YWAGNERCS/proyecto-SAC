@@ -15,7 +15,12 @@ public interface DevolucionRepository extends JpaRepository<Devolucion, Long> {
     @Query("SELECT x FROM Devolucion x WHERE x.id = :id")
     java.util.Optional<Devolucion> bloquear(@Param("id") Long id);
 
+    List<Devolucion> findByVenta_IdOrderByIdAsc(Long ventaId);
+
     boolean existsByVentaId(Long ventaId);
+
+    @Query("SELECT COALESCE(SUM(d.monto), 0) FROM Devolucion d WHERE d.venta.id = :ventaId")
+    java.math.BigDecimal totalReservado(@Param("ventaId") Long ventaId);
 
     /** Devoluciones con filtros opcionales; primero las pendientes y las más recientes. */
     @Query("""

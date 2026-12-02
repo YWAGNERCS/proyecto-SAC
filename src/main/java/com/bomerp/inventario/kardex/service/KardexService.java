@@ -47,6 +47,7 @@ public class KardexService {
         }
     }
 
+    private final com.bomerp.facturacion.facturacion.service.FacturacionService facturacion;
     private final ProductoService productoService;
     private final CompraService compraService;
     private final VentaService ventaService;
@@ -54,7 +55,9 @@ public class KardexService {
     private final AjusteInventarioService ajusteService;
 
     public KardexService(ProductoService productoService, CompraService compraService, VentaService ventaService,
-                         OrdenTrabajoService ordenTrabajoService, AjusteInventarioService ajusteService) {
+                         OrdenTrabajoService ordenTrabajoService, AjusteInventarioService ajusteService,
+                         com.bomerp.facturacion.facturacion.service.FacturacionService facturacion) {
+        this.facturacion = facturacion;
         this.ajusteService = ajusteService;
         this.productoService = productoService;
         this.compraService = compraService;
@@ -81,11 +84,14 @@ public class KardexService {
             Venta v = d.getVenta();
             todos.add(new Movimiento(v.getFechaVenta(), TipoMovimiento.SALIDA, "Venta #" + v.getId(),
                     v.getCliente().getNombreORazonSocial(), d.getCantidad(), d.getPrecioUnitario(), v.getMoneda().name(), null));
-            if (v.getEstado() == Venta.EstadoVenta.ANULADA) {
+            if (v.getEstado() == Venta.EstadoVenta.ANULADA && !v.isDevueltaTotalmente()) {
                 todos.add(new Movimiento(v.getFechaAnulacion() != null ? v.getFechaAnulacion() : v.getFechaVenta(),
                         TipoMovimiento.DEVOLUCION, "Anulación de venta #" + v.getId(),
                         v.getCliente().getNombreORazonSocial(), d.getCantidad(), d.getPrecioUnitario(), v.getMoneda().name(), null));
             }
+        }
+        if (facturacion != null) for (var r : facturacion.reingresosDeProducto(productoId)) {
+            todos.add(new Movimiento(r.fecha(),TipoMovimiento.DEVOLUCION,r.documento(),r.cliente(),r.cantidad(),r.precio(),r.moneda(),null));
         }
         for (MaterialOrden m : ordenTrabajoService.materialesUsadosDeProducto(productoId)) {
             OrdenTrabajo o = m.getOrden();

@@ -36,7 +36,7 @@ public class GeneradorPdfFacturacionService {
     public File generarFacturaPdf(Comprobante comprobante) throws Exception {
         String fileName = comprobante.getTipo().name() + "_" + comprobante.getSerie() + "-" + comprobante.getNumero() + ".pdf";
         File pdfFile = File.createTempFile("Comprobante_", "_" + fileName);
-        
+
         try (Document document = new Document(PageSize.A4, 42, 42, 32, 52)) {
             PdfEditorial.preparar(PdfWriter.getInstance(document, new FileOutputStream(pdfFile)));
             document.open();
@@ -53,9 +53,9 @@ public class GeneradorPdfFacturacionService {
                     || comprobante.getAmbienteEmision() == Comprobante.AmbienteEmision.BETA) {
                 document.add(new Paragraph("DOCUMENTO DE PRUEBA - SIN VALIDEZ TRIBUTARIA", redTitleFont));
             }
-            
+
             espacio(document);
-            
+
             // Datos del Cliente
             // El receptor tal como se emitió el comprobante: debe coincidir con el XML que recibió SUNAT, aunque
             // el cliente se haya editado después. Sin datos guardados (no debería haber), los del cliente actual.
@@ -93,7 +93,7 @@ public class GeneradorPdfFacturacionService {
             agregarCeldaCabecera(table, "V. Unit", headerFont);
             agregarCeldaCabecera(table, "Dscto.", headerFont);
             agregarCeldaCabecera(table, "Subtotal", headerFont);
-            
+
             for (DetalleVenta item : comprobante.getVenta().getDetalles()) {
                 // El nombre guardado al vender, el mismo que va en el XML (renombrar el producto no lo cambia)
                 agregarCeldaItem(table, item.getDescripcion(), normalFont, Element.ALIGN_LEFT);
@@ -103,20 +103,20 @@ public class GeneradorPdfFacturacionService {
                 agregarCeldaItem(table, dinero(comprobante.getVenta(), item.calcularSubtotalDetalle()), normalFont, Element.ALIGN_RIGHT);
             }
             document.add(table);
-            
+
             // Tabla de Totales
             espacio(document);
             PdfPTable totalesTable = new PdfPTable(2);
             totalesTable.setWidthPercentage(65);
             totalesTable.setHorizontalAlignment(Element.ALIGN_RIGHT);
             totalesTable.setWidths(new float[]{3.4f, 2.1f});
-            
+
             agregarCeldaTotal(totalesTable, "OP. GRAVADA:", normalFont);
             agregarCeldaTotal(totalesTable, dinero(comprobante.getVenta(), comprobante.getVenta().calcularSubtotal()), normalFont);
-            
+
             agregarCeldaTotal(totalesTable, "IGV (18%):", normalFont);
             agregarCeldaTotal(totalesTable, dinero(comprobante.getVenta(), comprobante.getVenta().calcularIgv()), normalFont);
-            
+
             agregarCeldaTotal(totalesTable, "IMPORTE TOTAL:", boldFont);
             agregarCeldaTotal(totalesTable, dinero(comprobante.getVenta(), comprobante.getVenta().calcularTotal()), boldFont);
 
@@ -131,7 +131,7 @@ public class GeneradorPdfFacturacionService {
                         ? "NETO ESTIMADO:" : "PAGO DIRECTO A JD:", boldFont);
                 agregarCeldaTotal(totalesTable, dinero(venta, venta.calcularNetoACobrar()), boldFont);
             }
-            
+
             document.add(totalesTable);
 
             if (conDeduccion && venta.getTipoDeduccion() == Venta.TipoDeduccion.DETRACCION) {
@@ -155,14 +155,14 @@ public class GeneradorPdfFacturacionService {
             espacio(document);
             document.add(new Paragraph("Representación impresa de la " + tipoTexto + ".", smallFont));
             document.add(new Paragraph("Conserve el PDF, el XML y la constancia de detracción cuando corresponda.", smallFont));
-            
+
         } catch (Exception e) {
             throw new RuntimeException("Error al generar el PDF de facturación", e);
         }
-        
+
         return pdfFile;
     }
-    
+
     private static void espacio(Document document) throws DocumentException {
         Paragraph espacio = new Paragraph(" "); espacio.setLeading(6); document.add(espacio);
     }
@@ -182,10 +182,11 @@ public class GeneradorPdfFacturacionService {
         document.add(new Paragraph("Forma de pago: Crédito"
                 + (venta.getDiasCredito() != null ? " - Plazo: " + venta.getDiasCredito() + " días" : ""), normal));
         document.add(new Paragraph("Monto neto del crédito: " + dinero(venta, venta.calcularNetoACobrar()), normal));
-        document.add(new Paragraph("Cuota 001 - Vencimiento: "
-                + (venta.getFechaLimitePago() != null
-                    ? venta.getFechaLimitePago().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "por confirmar")
-                + " - Importe: " + dinero(venta, venta.calcularNetoACobrar()), small));
+        int numero=1;
+        for (var cuota : venta.cuotasPactadas()) {
+            document.add(new Paragraph(String.format("Cuota %03d - Vencimiento: %s - Importe: %s",numero++,
+                    cuota.getVencimiento().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),dinero(venta,cuota.getMonto())),small));
+        }
         espacio(document);
     }
 
@@ -239,7 +240,7 @@ public class GeneradorPdfFacturacionService {
         celda.setHorizontalAlignment(Element.ALIGN_CENTER);
         table.addCell(celda);
     }
-    
+
     private void agregarCeldaItem(PdfPTable table, String texto, Font font, int alineacion) {
         PdfPCell celda = new PdfPCell(new Phrase(texto, font));
         celda.setBorder(Rectangle.BOTTOM);
@@ -248,7 +249,7 @@ public class GeneradorPdfFacturacionService {
         celda.setHorizontalAlignment(alineacion);
         table.addCell(celda);
     }
-    
+
     private void agregarCeldaTotal(PdfPTable table, String texto, Font font) {
         PdfPCell celda = new PdfPCell(new Phrase(texto, font));
         celda.setBorder(Rectangle.NO_BORDER);

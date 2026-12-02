@@ -30,6 +30,11 @@ public class MantenimientoController {
         return mantenimientoService.agenda(vista, dias, clienteId);
     }
 
+    @GetMapping("/venta/{ventaId}")
+    public List<MantenimientoResponseDTO> deVenta(@PathVariable Long ventaId) {
+        return mantenimientoService.deVenta(ventaId);
+    }
+
     /** Contadores para la cabecera: vencidos, próximos 7 y 30 días. */
     @GetMapping("/resumen")
     public Map<String, Integer> resumen() {

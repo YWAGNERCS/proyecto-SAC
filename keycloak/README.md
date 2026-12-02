@@ -31,6 +31,53 @@ El script pone a `lisandro` y `lucy` la contraseña de `.env` (cada vez que se e
 
 ## Probar
 
+### Diseño del acceso
+
+El tema `sgejd` está en `themes/sgejd/login` y se monta en los dos archivos Compose.
+Hereda los formularios de `keycloak.v2` y personaliza el layout compartido, los
+colores y los textos en español e inglés. Incluye acceso, errores y recuperación.
+`template.ftl` parte de Keycloak **26.8.0**: comparar con el original al actualizar
+Keycloak para incorporar posibles cambios del layout o sus scripts.
+
+Para instalarlo en un entorno que ya tiene el realm (la importación inicial no
+actualiza realms existentes):
+
+```powershell
+docker compose up -d keycloak-db keycloak
+python keycloak/aplicar_tema.py
+```
+
+Este comando solo selecciona el tema. Para el entorno de producción local, usar
+su archivo Compose con `.env.prod` y ejecutar `aplicar_tema.py --prod`.
+No es necesario ejecutar `configurar_realm.py` para cambiar el diseño.
+
+Para volver al diseño original, seleccionar `keycloak.v2` en Realm settings →
+Themes → Login theme. Los usuarios y el flujo de autenticación se conservan.
+
+## Pruebas de acceso
+
+### Recuperación de contraseña
+
+Configurar el SMTP de Keycloak y habilitar «¿Olvidaste tu contraseña?»:
+
+```powershell
+python keycloak/habilitar_recuperacion.py
+```
+
+Usa la configuración SMTP existente del backend (`application-local.properties`
+en desarrollo o `MAIL_USERNAME`/`MAIL_PASSWORD` de `.env.prod` en producción).
+Se puede elegir otro remitente con `KC_SMTP_HOST`, `KC_SMTP_PORT`, `KC_SMTP_USER`,
+`KC_SMTP_PASSWORD` y `KC_SMTP_FROM`. Usa autenticación con STARTTLS.
+Keycloak conserva su propia configuración SMTP; actualizar la del backend no
+la sincroniza automáticamente: ejecutar este comando de nuevo tras un cambio.
+
+Cada cuenta necesita un correo real individual. Configurar en el archivo de
+entorno privado `RECUPERACION_CORREO_LISANDRO` y `RECUPERACION_CORREO_LUCY` y
+ejecutar de nuevo. El script no cambia contraseñas ni envía correos. No marcar
+direcciones nuevas como verificadas sin comprobarlas. El flujo de recuperación
+envía un enlace al correo asociado y aplica la política de contraseñas del realm.
+Para producción local, usar `--prod`.
+
 ```powershell
 cd bomerp-backend\pruebas-seguridad
 .\05_matriz.ps1     # 14 casos: 401 / 403 / 200 / 201 / 204

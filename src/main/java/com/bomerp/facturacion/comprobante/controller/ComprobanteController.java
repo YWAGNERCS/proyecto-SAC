@@ -156,4 +156,16 @@ public class ComprobanteController {
     public List<NotaCreditoResponseDTO> listarNotasCredito() {
         return facturacionService.listarNotasCredito();
     }
+
+    @GetMapping("/{id}/devolucion-parcial")
+    public FacturacionService.OpcionesNota opcionesNota(@PathVariable Long id) {
+        return facturacionService.opcionesNotaParcial(id);
+    }
+
+    @PostMapping("/{id}/devolucion-parcial")
+    public NotaCreditoResponseDTO emitirNotaParcial(@PathVariable Long id,
+            @jakarta.validation.Valid @RequestBody com.bomerp.facturacion.notacredito.dto.NotaCreditoParcialRequest request,
+            java.security.Principal usuario) {
+        return facturacionService.emitirNotaParcial(id, request, usuario.getName());
+    }
 }

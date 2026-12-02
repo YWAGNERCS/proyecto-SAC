@@ -57,4 +57,35 @@ class ExcelPresentacionTest {
         }
         Files.write(Path.of("target/excel_presentacion_demo.xlsx"), bytes);
     }
+    @Test void resumenConSeccionesMantieneFormulasSinFiltrosEnLosSubtotales() throws Exception {
+        var excel=new ExcelBuilder();
+        var h=excel.hoja("Resumen", "Resumen mensual de compras y ventas", "Noviembre 2026 · Datos de demostración",
+                texto("Concepto"),texto("Moneda"),moneda("Importe")).resumen();
+        h.seccion("Resumen comercial · Soles");
+        h.fila("Ventas con IGV","PEN",new BigDecimal("19072.58"));
+        h.fila("Compras con IGV","PEN",new BigDecimal("8344.36"));
+        h.destacar("Diferencia comercial","PEN",formula("C9-C10"));
+        h.fila(null,null,null);
+        h.seccion("Estimación mensual · Soles");
+        h.fila("IGV de ventas","PEN",new BigDecimal("2909.38"));
+        h.fila("IGV de compras registrado","PEN",new BigDecimal("1272.87"));
+        h.fila("Diferencia de IGV","PEN",formula("C14-C15"));
+        h.fila("Ingresos netos (ventas sin IGV)","PEN",new BigDecimal("16163.20"));
+        h.fila("Tasa de renta","%",BigDecimal.ONE);
+        h.fila("Renta estimada","PEN",formula("ROUND(C17*C18/100,0)"));
+        h.destacar("Total estimado","PEN",formula("C16+C19"));
+        h.nota("Datos ficticios para revisar la presentación. Los cuadros de control no representan una declaración tributaria.");
+        excel.recalcularFormulas(); var bytes=excel.generar();
+        try(var wb=new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            var sheet=wb.getSheetAt(0);
+            assertThat(sheet.getCTWorksheet().isSetAutoFilter()).isFalse();
+            assertThat(sheet.getPaneInformation()).isNull();
+            assertThat(sheet.getRow(10).getCell(2).getCellType()).isEqualTo(CellType.FORMULA);
+            assertThat(sheet.getRow(10).getCell(2).getNumericCellValue()).isCloseTo(10728.22,org.assertj.core.data.Offset.offset(0.000001));
+            assertThat(sheet.getRow(19).getCell(2).getNumericCellValue()).isCloseTo(1798.51,org.assertj.core.data.Offset.offset(0.000001));
+            assertThat(sheet.getColumnWidth(0)).isGreaterThan(sheet.getColumnWidth(2));
+        }
+        Files.write(Path.of("target/excel_resumen_legible_demo.xlsx"),bytes);
+    }
+
 }

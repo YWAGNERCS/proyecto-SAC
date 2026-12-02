@@ -1,0 +1,207 @@
+package com.bomerp.reportes.mensual;
+
+import com.bomerp.config.exportacion.ExcelBuilder;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.ss.util.CellRangeAddressList;
+import org.apache.poi.xssf.usermodel.*;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+
+/** Panel de consulta y plantilla independiente de trabajo manual. Nunca importa cambios al sistema. */
+final class PanelMensualExcel {
+    static final int INICIO=18, FIN_MANUAL=217;
+    private XSSFWorkbook libro;
+    private CellStyle texto,numero,fecha,encabezado,seccion,resultado,entradaTexto,entradaNumero,entradaFecha,porcentaje,entradaPorcentaje,titulo,nota;
+
+    void agregar(ExcelBuilder excel,CierreMensualService.Reporte reporte,boolean seleccion) {
+        var principal=excel.hojaLibre("Resumen mensual"); preparar(principal.getWorkbook());
+        panel(principal,reporte,"SOLES",seleccion);
+        if(reporte.movimientos().stream().anyMatch(f->f.incluido() && f.moneda().equals("DOLARES") && (f.tipo().equals("VENTA")||f.tipo().equals("COMPRA"))))
+            panel(excel.hojaLibre("Resumen USD"),reporte,"DOLARES",seleccion);
+    }
+    void agregarPlantilla(ExcelBuilder excel,CierreMensualService.Reporte reporte) {
+        manual(excel.hojaLibre("Plantilla manual"),reporte);
+    }
+    private void preparar(XSSFWorkbook wb) {
+        libro=wb;
+        texto=estilo("253342",null,false,null,false);
+        numero=estilo("253342",null,false,"#,##0.00",false);numero.setAlignment(HorizontalAlignment.RIGHT);
+        fecha=estilo("253342",null,false,"dd/mm/yyyy",false);
+        encabezado=estilo("173B56","E9EFF4",true,null,false);encabezado.setAlignment(HorizontalAlignment.CENTER);
+        seccion=estilo("FFFFFF","244D69",true,null,false);
+        resultado=estilo("173B56","E5EEF5",true,"#,##0.00",false);resultado.setAlignment(HorizontalAlignment.RIGHT);
+        entradaTexto=estilo("173B56","FFF5DB",false,null,true);
+        entradaNumero=estilo("173B56","FFF5DB",false,"#,##0.00",true);entradaNumero.setAlignment(HorizontalAlignment.RIGHT);
+        entradaFecha=estilo("173B56","FFF5DB",false,"dd/mm/yyyy",true);
+        porcentaje=estilo("253342",null,false,"0.00%",false);
+        entradaPorcentaje=estilo("173B56","FFF5DB",false,"0.00%",true);
+        titulo=estilo("173B56",null,true,null,false);var f=libro.createFont();f.setFontName("Arial");f.setFontHeightInPoints((short)17);f.setBold(true);titulo.setFont(f);
+        nota=estilo("566574",null,false,null,false);
+    }
+    private XSSFCellStyle estilo(String color,String fondo,boolean bold,String formato,boolean editable) {
+        var s=libro.createCellStyle();var f=libro.createFont();f.setFontName("Arial");f.setFontHeightInPoints((short)10);f.setBold(bold);
+        f.setColor(new XSSFColor(java.util.HexFormat.of().parseHex(color),new DefaultIndexedColorMap()));s.setFont(f);
+        s.setVerticalAlignment(VerticalAlignment.CENTER);s.setWrapText(true);s.setLocked(!editable);
+        if(fondo!=null) {s.setFillForegroundColor(new XSSFColor(java.util.HexFormat.of().parseHex(fondo),new DefaultIndexedColorMap()));s.setFillPattern(FillPatternType.SOLID_FOREGROUND);}
+        if(formato!=null)s.setDataFormat(libro.createDataFormat().getFormat(formato));
+        return s;
+    }
+    private void celda(Sheet s,int r,int c,Object valor,CellStyle estilo) {
+        Row fila=s.getRow(r);if(fila==null)fila=s.createRow(r);Cell x=fila.createCell(c);x.setCellStyle(estilo);
+        if(valor instanceof ExcelBuilder.Formula f)x.setCellFormula(f.expresion());
+        else if(valor instanceof Number n)x.setCellValue(n.doubleValue());
+        else if(valor instanceof LocalDate d)x.setCellValue(d);
+        else if(valor!=null)x.setCellValue(valor.toString());
+    }
+    private void bloque(Sheet s,int r,int inicio,int fin,String valor,CellStyle estilo) {
+        for(int c=inicio;c<=fin;c++)celda(s,r,c,c==inicio?valor:null,estilo);
+        if(fin>inicio)s.addMergedRegion(new CellRangeAddress(r,r,inicio,fin));
+    }
+    private void base(XSSFSheet s,String nombre,String periodo,String alcance) {
+        s.setDisplayGridlines(false);s.setDefaultRowHeightInPoints(22);s.setZoom(80);
+        double[] anchos={12,16,23,25,8,13,13,14,3,12,16,23,25,8,13,13,14};
+        for(int i=0;i<anchos.length;i++)s.setColumnWidth(i,(int)(anchos[i]*256));
+        s.createRow(0).setHeightInPoints(19);s.createRow(1).setHeightInPoints(15);s.createRow(2).setHeightInPoints(7);
+        if(!libro.getAllPictures().isEmpty()) {
+            var a=libro.getCreationHelper().createClientAnchor();a.setCol1(0);a.setRow1(0);a.setCol2(1);a.setDx2(org.apache.poi.util.Units.pixelToEMU(70));a.setRow2(2);a.setAnchorType(ClientAnchor.AnchorType.MOVE_DONT_RESIZE);
+            s.createDrawingPatriarch().createPicture(a,0);
+        }
+        bloque(s,3,0,16,nombre,titulo);s.getRow(3).setHeightInPoints(28);
+        bloque(s,4,0,16,"Periodo: "+periodo+" · JD Refrigeración",nota);
+        bloque(s,5,0,16,alcance,nota);s.getRow(5).setHeightInPoints(27);
+        bloque(s,7,0,7,"Resumen comercial",seccion);bloque(s,7,9,16,"Estimación de IGV y renta · PEN",seccion);
+        s.getPrintSetup().setLandscape(true);s.getPrintSetup().setPaperSize(PrintSetup.A3_PAPERSIZE);
+        s.getPrintSetup().setFitWidth((short)1);s.getPrintSetup().setFitHeight((short)0);s.setFitToPage(true);
+        s.setMargin(Sheet.LeftMargin,.25);s.setMargin(Sheet.RightMargin,.25);
+        s.getFooter().setLeft("JD Refrigeración · "+nombre);s.getFooter().setRight("Página &P de &N");
+    }
+    private ExcelBuilder.Formula formula(String s) {return ExcelBuilder.formula(s);}
+    private void indicador(Sheet s,int r,int c,String nombre,Object valor,boolean destacado) {
+        bloque(s,r,c,c+5,nombre,destacado?resultado:texto);
+        celda(s,r,c+6,valor,destacado?resultado:numero);celda(s,r,c+7,null,destacado?resultado:numero);
+        s.addMergedRegion(new CellRangeAddress(r,r,c+6,c+7));
+    }
+    private void resumen(Sheet s,int fin,boolean usd) {
+        int ultima=fin+1;
+        indicador(s,8,0,"Ventas con IGV",formula("ROUND(SUM(Q19:Q"+ultima+"),2)"),false);
+        indicador(s,9,0,"Compras con IGV",formula("ROUND(SUM(H19:H"+ultima+"),2)"),false);
+        indicador(s,10,0,"Diferencia comercial",formula("ROUND(G9-G10,2)"),true);
+        indicador(s,11,0,"Diferencia / ventas (no es utilidad)",formula("IF(G9=0,0,G11/G9)"),false);s.getRow(11).getCell(6).setCellStyle(porcentaje);
+        if(usd) {
+            s.getRow(7).getCell(9).setCellValue("Operaciones en dólares");
+            bloque(s,8,9,16,"Los dólares no se suman directamente a soles.",nota);
+            bloque(s,9,9,16,"La estimación fiscal requiere conversión por documento a PEN.",nota);return;
+        }
+        indicador(s,8,9,"IGV de ventas",formula("ROUND(SUM(P19:P"+ultima+"),2)"),false);
+        indicador(s,9,9,"IGV de compras registrado",formula("ROUND(SUM(G19:G"+ultima+"),2)"),false);
+        indicador(s,10,9,"IGV positivo estimado",formula("MAX(ROUND(P9-P10,2),0)"),false);
+        indicador(s,11,9,"Ingresos netos sin IGV",formula("ROUND(SUM(O19:O"+ultima+"),2)"),false);
+        indicador(s,12,9,"Renta estimada (redondeada a soles)",formula("ROUND(MAX(P12,0)*G13,0)"),false);
+        indicador(s,13,9,"Total estimado (solo PEN)",formula("ROUND(P11+P13,2)"),true);
+        indicador(s,14,9,"Saldo de IGV a favor referencial",formula("MAX(ROUND(P10-P9,2),0)"),false);
+    }
+    private void cabeceras(Sheet s,boolean manual) {
+        bloque(s,16,0,7,manual?"Compras / gastos manuales":"Compras exportadas",seccion);
+        bloque(s,16,9,16,manual?"Ventas manuales":"Ventas vigentes exportadas",seccion);
+        String[] titulos=manual?new String[]{"Fecha","Producto / servicio","Categoría","Cantidad","P. unitario sin IGV","Base","IGV","Total"}
+                :new String[]{"Fecha","Documento","Cliente / proveedor","Producto / servicio","Cant.","Base","IGV","Total"};
+        for(int inicio:new int[]{0,9}) for(int c=0;c<8;c++)celda(s,17,inicio+c,titulos[c],encabezado);
+        s.getRow(17).setHeightInPoints(manual?44:32);
+    }
+    private record LineaExportada(CierreMensualService.Fila movimiento,CierreMensualService.Linea linea) {}
+    private List<LineaExportada> lineas(CierreMensualService.Reporte r,String moneda,String tipo) {
+        List<LineaExportada> resultado=new ArrayList<>();
+        for(var f:r.movimientos()) if(f.tipo().equals(tipo)&&f.moneda().equals(moneda)&&f.incluido()) {
+            if(f.detalles().isEmpty())resultado.add(new LineaExportada(f,new CierreMensualService.Linea(f.clave(),"Sin detalle disponible","",0,f.base(),f.igv(),f.total())));
+            else for(var d:f.detalles())resultado.add(new LineaExportada(f,d));
+        }
+        return resultado;
+    }
+    private void panel(XSSFSheet s,CierreMensualService.Reporte r,String moneda,boolean seleccion) {
+        base(s,(seleccion?"Resumen de la selección · ":"Resumen mensual · ")+(moneda.equals("SOLES")?"PEN":"USD"),r.periodo(),
+                (seleccion?"SELECCIÓN PERSONALIZADA. ":"")+"Datos exportados de SGE-JD. Para editar use Plantilla manual; sus cambios no regresan al sistema.");
+        var compras=lineas(r,moneda,"COMPRA");var ventas=lineas(r,moneda,"VENTA");
+        int fin=INICIO+Math.max(6,Math.max(compras.size(),ventas.size()))-1;
+        indicador(s,12,0,"Tasa de renta consultada",r.tasaRentaPorcentaje().movePointLeft(2),false);
+        s.getRow(12).getCell(6).setCellStyle(porcentaje);
+        resumen(s,fin,moneda.equals("DOLARES"));cabeceras(s,false);
+        if(r.cuadros().stream().anyMatch(CuadrosMensuales.Cuadro::estimacionParcial))
+            bloque(s,15,0,16,"Estimado parcial: existen dólares sin consolidar. Incluye operaciones de prueba; no es una declaración ni aplica saldos fiscales anteriores.",nota);
+        else bloque(s,15,0,16,"Panel de ventas y compras. Comprobantes y notas se conservan en Operaciones. Control preliminar: no presenta declaraciones ni aplica saldos fiscales anteriores.",nota);
+        for(int inicio:new int[]{0,9}) {
+            var datos=inicio==0?compras:ventas;
+            for(int i=0;i<datos.size();i++) {
+                var f=datos.get(i).movimiento();var d=datos.get(i).linea();int fila=INICIO+i;
+                celda(s,fila,inicio,f.fecha(),fecha);celda(s,fila,inicio+1,f.numero(),texto);celda(s,fila,inicio+2,f.tercero(),texto);
+                celda(s,fila,inicio+3,d.descripcion(),texto);celda(s,fila,inicio+4,d.cantidad(),numero);
+                celda(s,fila,inicio+5,d.base(),numero);celda(s,fila,inicio+6,d.igv(),numero);celda(s,fila,inicio+7,d.total(),numero);
+                s.getRow(fila).setHeightInPoints(Math.max(s.getRow(fila).getHeightInPoints(),14*(float)Math.ceil((double)Math.max(d.descripcion()==null?0:d.descripcion().length(),f.tercero()==null?0:f.tercero().length())/25)+8));
+            }
+        }
+        totales(s,fin);
+        int ultima=fin+3;
+        bloque(s,ultima++,0,16,"Documentos aceptados en producción · "+(moneda.equals("SOLES")?"PEN":"USD"),seccion);
+        var conciliacion=r.resumen().stream().filter(x->x.moneda().equals(moneda)).findFirst();
+        if(conciliacion.isPresent()) {
+            var x=conciliacion.get();
+            indicador(s,ultima++,0,"Comprobantes originales",x.documentosValidos(),false);
+            indicador(s,ultima-1,9,"Notas de crédito (descuento)",x.notasValidas(),false);
+            indicador(s,ultima++,0,"IGV de documentos menos notas",x.igvDocumentosNeto(),false);
+            indicador(s,ultima-1,9,"IGV documental menos IGV de compras",x.diferenciaIgvReferencial(),false);
+        }
+        bloque(s,++ultima,0,16,"Este bloque es independiente del resumen operativo. Los documentos BETA y SIMULADO no se incluyen aquí. No sume ventas y comprobantes de una misma operación.",nota);
+        s.getRow(ultima++).setHeightInPoints(32);
+        bloque(s,++ultima,0,16,"Criterios del cierre",seccion);
+        for(String observacion:r.observaciones()) {
+            bloque(s,++ultima,0,16,observacion,nota);
+            s.getRow(ultima).setHeightInPoints(32);
+        }
+        s.setTabColor(new XSSFColor(java.util.HexFormat.of().parseHex("285F86"),new DefaultIndexedColorMap()));
+        s.protectSheet("");libro.setPrintArea(libro.getSheetIndex(s),0,16,0,ultima);
+    }
+    private void totales(Sheet s,int fin) {
+        int fila=fin+1;
+        for(int inicio:new int[]{0,9}) {
+            bloque(s,fila,inicio,inicio+4,inicio==0?"TOTAL COMPRAS":"TOTAL VENTAS VIGENTES",resultado);
+            for(int c=inicio+5;c<=inicio+7;c++) {
+                String columna=org.apache.poi.ss.util.CellReference.convertNumToColString(c);
+                celda(s,fila,c,formula("ROUND(SUM("+columna+"19:"+columna+(fin+1)+"),2)"),resultado);
+            }
+        }
+        s.getRow(fila).setHeightInPoints(28);
+    }
+    private void manual(XSSFSheet s,CierreMensualService.Reporte r) {
+        base(s,"Hoja de trabajo manual · PEN",r.periodo(),"Plantilla independiente: celdas amarillas editables. Hasta 200 filas por tabla. No modifica SGE-JD ni el cierre exportado.");
+        for(int i=s.getNumMergedRegions()-1;i>=0;i--) if(s.getMergedRegion(i).getFirstRow()==4) s.removeMergedRegion(i);
+        bloque(s,4,0,1,"Mes de trabajo",texto);celda(s,4,2,YearMonth.parse(r.periodo()).atDay(1),entradaFecha);
+        bloque(s,12,0,1,"IGV de la plantilla",texto);celda(s,12,2,new BigDecimal("0.18"),entradaPorcentaje);
+        bloque(s,12,4,5,"Tasa de renta",texto);celda(s,12,6,r.tasaRentaPorcentaje().movePointLeft(2),entradaPorcentaje);
+        resumen(s,FIN_MANUAL,false);cabeceras(s,true);
+        bloque(s,15,0,16,"Importes en soles. Ingrese precios SIN IGV; las fórmulas calculan base, IGV y total. Los cambios son locales a este archivo; estimación sin efecto tributario.",nota);
+        var ayuda=s.getDataValidationHelper();
+        for(int inicio:new int[]{0,9}) {
+            for(int fila=INICIO;fila<=FIN_MANUAL;fila++) {
+                int x=fila+1;String a=org.apache.poi.ss.util.CellReference.convertNumToColString(inicio),b=org.apache.poi.ss.util.CellReference.convertNumToColString(inicio+1),
+                    d=org.apache.poi.ss.util.CellReference.convertNumToColString(inicio+3),e=org.apache.poi.ss.util.CellReference.convertNumToColString(inicio+4),
+                    f=org.apache.poi.ss.util.CellReference.convertNumToColString(inicio+5),g=org.apache.poi.ss.util.CellReference.convertNumToColString(inicio+6);
+                for(int c=0;c<5;c++)celda(s,fila,inicio+c,null,c==0?entradaFecha:c>=3?entradaNumero:entradaTexto);
+                celda(s,fila,inicio+5,formula("IF(OR("+a+x+"=\"\","+b+x+"=\"\","+d+x+"=\"\","+e+x+"=\"\"),\"\",ROUND("+d+x+"*"+e+x+",2))"),numero);
+                celda(s,fila,inicio+6,formula("IF("+f+x+"=\"\",\"\",ROUND("+f+x+"*$C$13,2))"),numero);
+                celda(s,fila,inicio+7,formula("IF("+f+x+"=\"\",\"\",ROUND("+f+x+"+"+g+x+",2))"),numero);
+            }
+            validar(s,ayuda.createExplicitListConstraint(new String[]{"Equipo","Material","Servicio","Mano de obra","Otros"}),INICIO,FIN_MANUAL,inicio+2,inicio+2,"Elija una categoría de la lista.");
+            validar(s,ayuda.createDateConstraint(DataValidationConstraint.OperatorType.BETWEEN,"DATE(YEAR($C$5),MONTH($C$5),1)","EOMONTH($C$5,0)","dd/mm/yyyy"),INICIO,FIN_MANUAL,inicio,inicio,"Use una fecha del mes de trabajo.");
+            validar(s,ayuda.createIntegerConstraint(DataValidationConstraint.OperatorType.BETWEEN,"1","1000000"),INICIO,FIN_MANUAL,inicio+3,inicio+3,"La cantidad debe ser un entero positivo.");
+            validar(s,ayuda.createDecimalConstraint(DataValidationConstraint.OperatorType.BETWEEN,"0","1000000000"),INICIO,FIN_MANUAL,inicio+4,inicio+4,"Ingrese un precio sin IGV mayor o igual a cero.");
+        }
+        for(int col:new int[]{2,6})validar(s,ayuda.createDecimalConstraint(DataValidationConstraint.OperatorType.BETWEEN,"0","1"),12,12,col,col,"Use un porcentaje entre 0 % y 100 %.");
+        s.protectSheet("");libro.setPrintArea(libro.getSheetIndex(s),0,16,0,FIN_MANUAL);
+    }
+    private void validar(XSSFSheet s,DataValidationConstraint regla,int r1,int r2,int c1,int c2,String mensaje) {
+        var v=s.getDataValidationHelper().createValidation(regla,new CellRangeAddressList(r1,r2,c1,c2));
+        v.setEmptyCellAllowed(true);v.setShowErrorBox(true);v.setErrorStyle(DataValidation.ErrorStyle.STOP);v.createErrorBox("Revise el dato",mensaje);
+        v.setShowPromptBox(true);v.createPromptBox("Dato de trabajo manual",mensaje);s.addValidationData(v);
+    }
+}

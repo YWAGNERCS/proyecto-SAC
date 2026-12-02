@@ -81,7 +81,7 @@ class XmlComprobante {
         if (venta.getTipoPago() == Venta.TipoPago.CREDITO) {
             if (venta.getFechaLimitePago() == null) throw new IllegalStateException("La factura a credito requiere fecha de vencimiento.");
             b.formaDePago(FormaDePago.builder()
-                    .cuota(CuotaDePago.builder().importe(neto(venta)).fechaPago(venta.getFechaLimitePago()).build())
+                    .cuotas(venta.cuotasPactadas().stream().map(c -> CuotaDePago.builder().importe(c.getMonto()).fechaPago(c.getVencimiento()).build()).toList())
                     .build());
         }
         if (venta.getTipoDeduccion() == Venta.TipoDeduccion.DETRACCION && venta.getMontoDeduccion() != null) {
@@ -158,12 +158,60 @@ class XmlComprobante {
                 .cliente(receptor(original))
                 .comprobanteAfectadoSerieNumero(original.getSerie() + "-" + Integer.parseInt(original.getNumero()))
                 .comprobanteAfectadoTipo(tipoDocumento(original))
-                .tipoNota("01")
+                .tipoNota(nota.getCodigoMotivo())
                 .sustentoDescripcion(nota.getMotivo() == null || nota.getMotivo().isBlank() ? "Anulación de la operación" : nota.getMotivo())
-                .detalles(detalles(venta.getDetalles()))
+                .detalles(nota.parcial() ? nota.getLineas().stream().map(l -> DocumentoVentaDetalle.builder()
+                        .descripcion(l.getDescripcion()).unidadMedida(l.getUnidadMedida())
+                        .cantidad(BigDecimal.valueOf(l.getCantidad()))
+                        .precio(l.getBase().divide(BigDecimal.valueOf(l.getCantidad()),10,RoundingMode.HALF_UP)).build()).toList()
+                        : detalles(venta.getDetalles()))
                 .build();
         enricher.enrich(creditNote);
-        return firmar(plantillas.getCreditNote().data(creditNote).render(), certificado);
+        if (nota.parcial()) {
+            // Repartir los céntimos de IGV del comprobante original sin perderlos entre devoluciones sucesivas.
+            BigDecimal diferencia = nota.calcularIgv().subtract(creditNote.getDetalles().stream()
+                    .map(DocumentoVentaDetalle::getIgv).reduce(BigDecimal.ZERO, BigDecimal::add));
+            for (var linea : creditNote.getDetalles()) {
+                if (diferencia.signum() == 0) break;
+                BigDecimal ajuste = diferencia.signum() < 0 ? diferencia.max(linea.getIgv().negate()) : diferencia;
+                linea.setIgv(linea.getIgv().add(ajuste));
+                linea.setTotalImpuestos(linea.getTotalImpuestos().add(ajuste));
+                diferencia = diferencia.subtract(ajuste);
+            }
+            if (diferencia.signum() != 0) throw new IllegalStateException("No se pudo distribuir el IGV de la nota.");
+            creditNote.getTotalImpuestos().setGravadoImporte(nota.calcularIgv());
+            creditNote.getTotalImpuestos().setTotal(nota.calcularIgv());
+            creditNote.getTotalImporte().setImporteSinImpuestos(nota.calcularBase());
+            creditNote.getTotalImporte().setImporteConImpuestos(nota.getTotal());
+            creditNote.getTotalImporte().setImporte(nota.getTotal());
+        }
+        return firmarNotaCredito(plantillas.getCreditNote().data(creditNote).render(), certificado, nota.getCodigoMotivo());
+    }
+
+    private static byte[] firmarNotaCredito(String xml, CertificadoSunat certificado, String motivo) {
+        try {
+            var factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            factory.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            var documento = factory.newDocumentBuilder().parse(
+                    new org.xml.sax.InputSource(new java.io.StringReader(xml)));
+            var respuestas = documento.getElementsByTagNameNS(
+                    "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2", "DiscrepancyResponse");
+            if (respuestas.getLength() != 1) throw new IllegalStateException("Nota sin motivo único de anulación");
+            var codigos = ((org.w3c.dom.Element) respuestas.item(0)).getElementsByTagNameNS(
+                    "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2", "ResponseCode");
+            if (codigos.getLength() != 1) throw new IllegalStateException("Nota sin código único de motivo");
+            // xbuilder 5.0.2 imprime aquí el tipo del documento afectado (01/03).
+            // La anulación total usa el motivo 01 del catálogo 09, también para boletas.
+            // Corregir ANTES de firmar conserva la validez criptográfica del documento.
+            codigos.item(0).setTextContent(motivo);
+            return XmlSignatureHelper.getBytesFromDocument(XMLSigner.signXML(
+                    documento, "SGEJD", certificado.certificado(), certificado.clavePrivada()));
+        } catch (Exception e) {
+            throw new IllegalStateException("No se pudo firmar la nota de crédito: " + e.getMessage(), e);
+        }
     }
 
     /**
@@ -233,7 +281,7 @@ class XmlComprobante {
     private static List<DocumentoVentaDetalle> detalles(List<DetalleVenta> lineas) {
         return lineas.stream().map(d -> DocumentoVentaDetalle.builder()
                 .descripcion(d.getDescripcion())
-                .unidadMedida(d.getProducto().getSector() == Producto.Sector.SERVICIO ? "ZZ" : "NIU")
+                .unidadMedida(d.getProducto().esServicio() ? "ZZ" : "NIU")
                 .cantidad(BigDecimal.valueOf(d.getCantidad()))
                 .precio(d.calcularSubtotalDetalle().divide(BigDecimal.valueOf(d.getCantidad()), 10, RoundingMode.HALF_UP))
                 .build()).toList();

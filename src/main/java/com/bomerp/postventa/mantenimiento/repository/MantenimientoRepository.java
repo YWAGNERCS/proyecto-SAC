@@ -48,6 +48,17 @@ public interface MantenimientoRepository extends JpaRepository<Mantenimiento, Lo
             + "AND m.estado = com.bomerp.postventa.mantenimiento.entity.Mantenimiento.EstadoMantenimiento.PENDIENTE")
     LocalDate proximaDeEquipo(@Param("equipoId") Long equipoId);
 
+    /** Historial completo de una venta, incluidas visitas propias de sus equipos y canceladas. */
+    @Query("""
+            SELECT m FROM Mantenimiento m JOIN FETCH m.cliente
+            LEFT JOIN FETCH m.venta v LEFT JOIN FETCH m.equipo e LEFT JOIN FETCH e.producto
+            LEFT JOIN FETCH e.sede LEFT JOIN e.venta ev
+            LEFT JOIN FETCH m.contrato k LEFT JOIN FETCH k.sede
+            WHERE v.id = :ventaId OR ev.id = :ventaId
+            ORDER BY m.fechaProgramada, m.id
+            """)
+    List<Mantenimiento> buscarPorVenta(@Param("ventaId") Long ventaId);
+
     // Pantalla de Postventa: cada filtro es opcional (null = no filtra)
     @Query("""
             SELECT m FROM Mantenimiento m JOIN FETCH m.cliente c

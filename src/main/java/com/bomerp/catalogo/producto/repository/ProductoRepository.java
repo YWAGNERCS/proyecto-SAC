@@ -20,7 +20,8 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     // Alertas de stock mínimo: solo materiales (los equipos no se almacenan ni controlan stock)
     @org.springframework.data.jpa.repository.Query("""
             SELECT p FROM Producto p
-            WHERE p.sector = com.bomerp.catalogo.producto.entity.Producto.Sector.MATERIAL_SERVICIO
+            WHERE (p.tipoProducto = com.bomerp.catalogo.producto.entity.Producto.TipoProducto.MATERIAL
+              OR (p.tipoProducto IS NULL AND p.sector = com.bomerp.catalogo.producto.entity.Producto.Sector.MATERIAL_SERVICIO))
               AND p.stockActual IS NOT NULL AND p.stockMinimo IS NOT NULL
               AND p.stockActual <= p.stockMinimo
             ORDER BY p.nombre

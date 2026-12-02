@@ -20,7 +20,9 @@ public record NotaCreditoResponseDTO(
         String enlacePdf,
         String enlaceXml,
         String comprobanteAnulado,
-        Long ventaId
+        Long ventaId,
+        String codigoMotivo,
+        String registradoPor
 ) {
     public static NotaCreditoResponseDTO desdeEntidad(NotaCredito n) {
         var comprobante = n.getComprobanteReferencia();
@@ -38,7 +40,8 @@ public record NotaCreditoResponseDTO(
                 n.getEnlacePdf(),
                 n.getEnlaceXml(),
                 n.getNumeroComprobanteReferencia(),
-                comprobante != null && comprobante.getVenta() != null ? comprobante.getVenta().getId() : null
+                comprobante != null && comprobante.getVenta() != null ? comprobante.getVenta().getId() : null,
+                n.getCodigoMotivo(), n.getRegistradoPor()
         );
     }
 }

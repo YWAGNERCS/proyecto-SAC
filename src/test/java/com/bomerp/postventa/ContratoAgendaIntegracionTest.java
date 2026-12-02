@@ -76,6 +76,61 @@ class ContratoAgendaIntegracionTest {
         }
     }
 
+    @Autowired com.bomerp.postventa.equipo.service.EquipoInstaladoService equipos;
+
+    @ParameterizedTest
+    @EnumSource(value=OrdenTrabajo.CondicionCobro.class,names={"GARANTIA","CORTESIA","INCLUIDO"})
+    void atencionCubiertaCierraConMaterialesSinGenerarVentaNiDeuda(OrdenTrabajo.CondicionCobro condicion) {
+        Long cliente=cliente(); LocalDate hoy=LocalDate.now();
+        Long visita=null; Long equipo=null;
+        if(condicion==OrdenTrabajo.CondicionCobro.INCLUIDO) {
+            contrato(cliente,hoy); visita=mantenimientos.agenda("TODOS",365,cliente).getFirst().id();
+        }
+        if(condicion==OrdenTrabajo.CondicionCobro.GARANTIA) {
+            Producto p=new Producto();p.setNombre("Equipo cubierto");p.setSector(Producto.Sector.CLIMATIZACION);
+            p.setCostoBase(BigDecimal.TEN);p.setMargenPorcentaje(BigDecimal.ZERO);p.setMoneda(Producto.Moneda.SOLES);
+            productos.guardar(p);
+            equipo=equipos.registrarEquipo(new com.bomerp.postventa.equipo.dto.EquipoDTO.Registro(cliente,null,p.getId(),"GAR-PRUEBA",null,hoy.minusMonths(1),12,null,null,null),null).getId();
+        }
+        Producto material=new Producto();material.setNombre("Material de atención cubierta");material.setSector(Producto.Sector.MATERIAL_SERVICIO);
+        material.setCostoBase(BigDecimal.TEN);material.setMargenPorcentaje(BigDecimal.ZERO);material.setMoneda(Producto.Moneda.SOLES);material.setStockActual(10);material.setStockMinimo(0);
+        productos.guardar(material);
+        int ventasAntes=jdbc.queryForObject("SELECT COUNT(*) FROM VENTAS",Integer.class);
+        int documentosAntes=jdbc.queryForObject("SELECT COUNT(*) FROM COMPROBANTES",Integer.class);
+        var o=ordenes.crear(new OrdenDTO.Request(OrdenTrabajo.Tipo.MANTENIMIENTO,cliente,null,null,visita,equipo,hoy,null,60,"Técnico garantía",null,"Revisión cubierta",condicion,"Cobertura confirmada de prueba"),"lucy");
+        assertThat(o.condicionCobro()).isEqualTo(condicion);assertThat(o.coberturaPor()).isEqualTo("lucy");
+        assertThat(o.coberturaFecha()).isNotNull();
+        var editada=ordenes.actualizar(o.id(),new OrdenDTO.Request(OrdenTrabajo.Tipo.MANTENIMIENTO,cliente,null,null,visita,equipo,hoy,null,60,"Técnico garantía",null,"Revisión cubierta"));
+        assertThat(editada.condicionCobro()).isEqualTo(condicion);
+        var cerrada=ordenes.cerrar(o.id(),new OrdenDTO.Cierre(hoy,"Revisión sin cargo realizada","Cliente",null,List.of(new OrdenDTO.MaterialRequest(material.getId(),2)),List.of()),"tecnico");
+        assertThat(cerrada.estado()).isEqualTo("REALIZADA");assertThat(cerrada.ventaFacturadaId()).isNull();
+        assertThat(productos.obtenerPorId(material.getId()).getStockActual()).isEqualTo(8);
+        assertThat(cerrada.materiales()).hasSize(1);assertThat(cerrada.materiales().getFirst().costoUnitario()).isEqualByComparingTo("10");
+        assertThatThrownBy(()->ordenes.facturar(o.id(),new OrdenDTO.Facturacion(List.of(new OrdenDTO.ItemFactura(material.getId(),1,null)),Venta.TipoPago.CREDITO,30,Venta.Moneda.SOLES,null),"lucy","Lucy"))
+            .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("no corresponde generar");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM VENTAS",Integer.class)).isEqualTo(ventasAntes);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM COMPROBANTES",Integer.class)).isEqualTo(documentosAntes);
+    }
+
+    @Test void exigeMotivoYReferenciaParaGarantiaOAtencionIncluida() {
+        Long cliente=cliente();var o=ordenes.crear(orden(cliente,null,LocalDate.now()),"lucy");
+        assertThatThrownBy(()->ordenes.cobertura(o.id(),new OrdenDTO.Cobertura(OrdenTrabajo.CondicionCobro.CORTESIA,""),"lucy")).hasMessageContaining("motivo");
+        assertThatThrownBy(()->ordenes.cobertura(o.id(),new OrdenDTO.Cobertura(OrdenTrabajo.CondicionCobro.GARANTIA,"Revisión de garantía"),"lucy")).hasMessageContaining("equipo instalado o la venta");
+        assertThatThrownBy(()->ordenes.cobertura(o.id(),new OrdenDTO.Cobertura(OrdenTrabajo.CondicionCobro.INCLUIDO,"Incluido en el acuerdo"),"lucy")).hasMessageContaining("Vincule la venta");
+    }
+
+    @Test void puedeClasificarUnaAtencionCerradaPeroNoCambiarUnaYaFacturada() {
+        Long cliente=cliente();LocalDate hoy=LocalDate.now();var o=ordenes.crear(orden(cliente,null,hoy),"lucy");
+        ordenes.cerrar(o.id(),new OrdenDTO.Cierre(hoy,"Trabajo realizado","Cliente",null,List.of(),List.of()),"tecnico");
+        var cortesia=ordenes.cobertura(o.id(),new OrdenDTO.Cobertura(OrdenTrabajo.CondicionCobro.CORTESIA,"Atención excepcional asumida por JD"),"lucy");
+        assertThat(cortesia.condicionCobro()).isEqualTo(OrdenTrabajo.CondicionCobro.CORTESIA);
+        ordenes.cobertura(o.id(),new OrdenDTO.Cobertura(OrdenTrabajo.CondicionCobro.FACTURABLE,null),"lucy");
+        Producto p=new Producto();p.setNombre("Mano de obra de prueba");p.setSector(Producto.Sector.SERVICIO);p.setCostoBase(BigDecimal.TEN);p.setMargenPorcentaje(BigDecimal.ZERO);p.setMoneda(Producto.Moneda.SOLES);productos.guardar(p);
+        var cobrada=ordenes.facturar(o.id(),new OrdenDTO.Facturacion(List.of(new OrdenDTO.ItemFactura(p.getId(),1,null)),Venta.TipoPago.CREDITO,30,Venta.Moneda.SOLES,null),"lucy","Lucy");
+        assertThat(cobrada.ventaFacturadaId()).isNotNull();
+        assertThatThrownBy(()->ordenes.cobertura(o.id(),new OrdenDTO.Cobertura(OrdenTrabajo.CondicionCobro.CORTESIA,"Cambio posterior a la venta"),"lucy")).hasMessageContaining("venta emitida");
+    }
+
     private Long cliente() {
         Cliente cliente = new Cliente();
         cliente.setTipo(Cliente.TipoCliente.PERSONA_NATURAL);

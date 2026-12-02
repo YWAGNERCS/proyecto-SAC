@@ -102,6 +102,23 @@ public class OrdenTrabajo {
     @Column(name = "venta_facturada_id")
     private Long ventaFacturadaId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "condicion_cobro", length = 20)
+    private CondicionCobro condicionCobro = CondicionCobro.FACTURABLE;
+    @Column(name = "motivo_cobertura", length = 300)
+    private String motivoCobertura;
+    @Column(name = "cobertura_por", length = 100)
+    private String coberturaPor;
+    @Column(name = "cobertura_fecha")
+    private java.time.LocalDateTime coberturaFecha;
+
+    public enum CondicionCobro { FACTURABLE, GARANTIA, CORTESIA, INCLUIDO }
+    public CondicionCobro getCondicionCobro() {
+        return condicionCobro == null ? CondicionCobro.FACTURABLE : condicionCobro;
+    }
+    public boolean esFacturable() { return getCondicionCobro() == CondicionCobro.FACTURABLE; }
+
+
     @Column(name = "registrado_por", length = 100)
     private String registradoPor;
 

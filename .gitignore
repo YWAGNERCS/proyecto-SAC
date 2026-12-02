@@ -47,3 +47,8 @@ certificados/
 ### BD2: claves de la base de practica ###
 bd2/.env.bd2
 bd2/salidas/
+
+### Archivos generados por verificaciones locales ###
+*.log
+__pycache__/
+*.py[cod]

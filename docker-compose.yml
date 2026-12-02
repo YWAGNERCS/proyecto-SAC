@@ -62,6 +62,7 @@ services:
     volumes:
       - keycloak-data:/opt/keycloak/data
       - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak/themes/sgejd:/opt/keycloak/themes/sgejd:ro
 
 volumes:
   sge-jd-oracle-data:

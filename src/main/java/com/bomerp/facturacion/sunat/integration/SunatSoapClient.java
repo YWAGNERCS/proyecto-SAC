@@ -11,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.zip.ZipEntry;
@@ -25,6 +26,9 @@ import java.util.zip.ZipOutputStream;
 class SunatSoapClient {
 
     private static final Duration ESPERA = Duration.ofSeconds(30);
+    private static final int MAX_XML_CDR = 2 * 1024 * 1024;
+    private static final String CAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+    private static final String CBC = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
 
     // Sin seguir redirecciones: una respuesta 3xx no puede llevar el comprobante a otro servidor
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
@@ -83,8 +87,12 @@ class SunatSoapClient {
         }
         String cdrBase64 = texto(respuesta, "applicationResponse");
         if (cdrBase64 != null) {
-            byte[] zipCdr = Base64.getDecoder().decode(cdrBase64.trim());
-            return leerCdr(zipCdr);
+            try {
+                byte[] zipCdr = Base64.getMimeDecoder().decode(cdrBase64.trim());
+                return leerCdr(zipCdr, nombreArchivo);
+            } catch (IllegalArgumentException e) {
+                throw new SunatNoDisponibleException("SUNAT devolvió una CDR codificada incorrectamente", e);
+            }
         }
         String codigoFalla = texto(respuesta, "faultcode");
         if (codigoFalla != null) {
@@ -96,27 +104,70 @@ class SunatSoapClient {
         throw new SunatNoDisponibleException("Respuesta inesperada de SUNAT (HTTP " + r.statusCode() + ")", null);
     }
 
-    private static Cdr leerCdr(byte[] zipCdr) {
+    static Cdr leerCdr(byte[] zipCdr, String nombreArchivo) {
         try (ZipInputStream zin = new ZipInputStream(new ByteArrayInputStream(zipCdr))) {
             ZipEntry e;
+            byte[] contenido = null;
+            int entradas = 0;
             while ((e = zin.getNextEntry()) != null) {
-                if (e.getName().toLowerCase().endsWith(".xml")) {
-                    Document cdr = parsear(new String(zin.readAllBytes(), StandardCharsets.UTF_8));
-                    String codigo = texto(cdr, "ResponseCode");
-                    String descripcion = texto(cdr, "Description");
-                    NodeList notas = cdr.getElementsByTagNameNS("*", "Note");
-                    StringBuilder obs = new StringBuilder();
-                    for (int i = 0; i < notas.getLength(); i++) {
-                        if (!obs.isEmpty()) obs.append(" | ");
-                        obs.append(notas.item(i).getTextContent().trim());
-                    }
-                    return new Cdr(codigoNumerico(codigo), descripcion, obs.isEmpty() ? null : obs.toString(), zipCdr);
+                if (++entradas > 10) throw new IllegalArgumentException("CDR con demasiadas entradas");
+                byte[] bytes = zin.readNBytes(MAX_XML_CDR + 1);
+                if (bytes.length > MAX_XML_CDR) throw new IllegalArgumentException("CDR demasiado grande");
+                if (!e.isDirectory() && e.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".xml")) {
+                    if (contenido != null) throw new IllegalArgumentException("CDR con varios XML ambiguos");
+                    contenido = bytes;
                 }
             }
+            if (contenido == null) throw new IllegalArgumentException("El CDR no trae XML");
+            // Leer los bytes originales respeta la codificación declarada (UTF-8 o ISO-8859-1).
+            Document cdr = parsear(contenido);
+            var raiz = cdr.getDocumentElement();
+            if (!"ApplicationResponse".equals(raiz.getLocalName()) ||
+                    !"urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2".equals(raiz.getNamespaceURI()))
+                throw new IllegalArgumentException("No es una constancia ApplicationResponse");
+            var documentos = raiz.getElementsByTagNameNS(CAC, "DocumentResponse");
+            if (documentos.getLength() != 1) throw new IllegalArgumentException("Respuesta de documento ausente o ambigua");
+            var respuestas = ((org.w3c.dom.Element)documentos.item(0)).getElementsByTagNameNS(CAC,"Response");
+            if (respuestas.getLength() != 1) throw new IllegalArgumentException("Respuesta CDR ausente o ambigua");
+            var respuesta = (org.w3c.dom.Element)respuestas.item(0);
+            String referencia = unico(respuesta, CBC, "ReferenceID");
+            var archivo = java.util.regex.Pattern.compile("([0-9]{11})-(01|03|07|08)-([A-Z0-9]{4})-([0-9]{1,8})")
+                    .matcher(nombreArchivo);
+            if (!archivo.matches()) throw new IllegalArgumentException("Nombre del comprobante no válido");
+            String esperada = archivo.group(3) + "-" + new BigInteger(archivo.group(4));
+            if (!esperada.equals(normalizarReferencia(referencia)))
+                throw new IllegalArgumentException("La CDR no corresponde al comprobante enviado");
+            var receptores = raiz.getElementsByTagNameNS(CAC, "ReceiverParty");
+            if (receptores.getLength() > 1) throw new IllegalArgumentException("Emisor de comprobante ambiguo en la CDR");
+            if (receptores.getLength() == 1 && !archivo.group(1).equals(unico((org.w3c.dom.Element)receptores.item(0),CBC,"ID")))
+                throw new IllegalArgumentException("La CDR pertenece a otro RUC emisor");
+            String codigo = unico(respuesta,CBC,"ResponseCode");
+            if (!codigo.matches("[0-9]{1,4}")) throw new IllegalArgumentException("Código de respuesta CDR no válido");
+            String descripcion = unico(respuesta,CBC,"Description");
+            NodeList notas = raiz.getElementsByTagNameNS(CBC, "Note");
+            StringBuilder obs = new StringBuilder();
+            for (int i = 0; i < notas.getLength(); i++) {
+                String nota = notas.item(i).getTextContent().trim();
+                if (nota.isBlank()) continue;
+                if (!obs.isEmpty()) obs.append(" | ");
+                obs.append(nota);
+            }
+            return new Cdr(Integer.parseInt(codigo), descripcion, obs.isEmpty() ? null : obs.toString(), zipCdr);
         } catch (Exception ex) {
             throw new SunatNoDisponibleException("No se pudo leer el CDR de SUNAT: " + ex.getMessage(), ex);
         }
-        throw new SunatNoDisponibleException("El CDR de SUNAT no trae XML", null);
+    }
+
+    private static String unico(org.w3c.dom.Element padre, String namespace, String campo) {
+        var elementos = padre.getElementsByTagNameNS(namespace,campo);
+        if (elementos.getLength() != 1 || elementos.item(0).getTextContent().isBlank())
+            throw new IllegalArgumentException("Campo CDR ausente o ambiguo: " + campo);
+        return elementos.item(0).getTextContent().trim();
+    }
+
+    private static String normalizarReferencia(String referencia) {
+        var partes = java.util.regex.Pattern.compile("([A-Z0-9]{4})-([0-9]{1,8})").matcher(referencia);
+        return partes.matches() ? partes.group(1) + "-" + new BigInteger(partes.group(2)) : "";
     }
 
     private static byte[] comprimir(String nombre, byte[] contenido) {
@@ -132,11 +183,17 @@ class SunatSoapClient {
     }
 
     private static Document parsear(String xml) {
+        return parsear(xml.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static Document parsear(byte[] xml) {
         try {
             DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
             f.setNamespaceAware(true);
             f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            return f.newDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+            f.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            f.setAttribute(javax.xml.XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            return f.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
         } catch (Exception e) {
             throw new SunatNoDisponibleException("SUNAT devolvió una respuesta que no es XML", e);
         }
@@ -153,12 +210,6 @@ class SunatSoapClient {
         int punto = faultcode.lastIndexOf('.');
         String numero = punto >= 0 ? faultcode.substring(punto + 1).trim() : "";
         return numero.matches("\\d{1,4}") ? Integer.parseInt(numero) : -1;
-    }
-
-    private static int codigoNumerico(String s) {
-        if (s == null) return -1;
-        String digitos = s.replaceAll("\\D", "");
-        return digitos.isEmpty() ? -1 : Integer.parseInt(digitos.length() > 4 ? digitos.substring(digitos.length() - 4) : digitos);
     }
 
     /** Primeros caracteres legibles de una respuesta que no es SOAP (p. ej. una página de error HTML). */

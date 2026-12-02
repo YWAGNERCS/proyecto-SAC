@@ -38,7 +38,7 @@ public class VentaReporteService {
     }
 
     /**
-     * Excel con los mismos filtros del reporte de la SPA. Dos hojas:
+     * Excel con los mismos filtros del reporte de la SPA. Resumen, más dos hojas:
      * "Ventas" (una fila por venta) y "Detalle" (una fila por producto vendido).
      */
     public byte[] exportarExcel(Venta.EstadoVenta estado, LocalDate desde, LocalDate hasta, Long clienteId) {
@@ -48,33 +48,57 @@ public class VentaReporteService {
                 + (clienteId != null ? " · cliente " + clienteService.obtenerPorId(clienteId).getNombreORazonSocial() : "");
 
         ExcelBuilder excel = new ExcelBuilder();
+        var resumen=excel.hoja("Resumen", "Resumen de ventas", filtros,
+                ExcelBuilder.texto("Concepto"),ExcelBuilder.texto("Moneda"),ExcelBuilder.moneda("Importe / cantidad")).resumen();
+        for(var moneda:Venta.Moneda.values()) {
+            var todas=ventas.stream().filter(v->v.getMoneda()==moneda).toList();
+            if(todas.isEmpty()) continue;
+            var vigentes=todas.stream().filter(v->v.getEstado()==Venta.EstadoVenta.REGISTRADA).toList();
+            resumen.seccion("Ventas · "+moneda);
+            resumen.fila("Ventas registradas",moneda,todas.size());
+            resumen.fila("Ventas vigentes",moneda,vigentes.size());
+            resumen.fila("Subtotal original de ventas vigentes",moneda,sumar(vigentes,Venta::calcularSubtotal));
+            resumen.fila("IGV original de ventas vigentes",moneda,sumar(vigentes,Venta::calcularIgv));
+            resumen.fila("Total original de ventas vigentes",moneda,sumar(vigentes,Venta::calcularTotal));
+            resumen.fila("Devoluciones de ventas vigentes",moneda,sumar(vigentes,Venta::getCreditoDevoluciones));
+            resumen.destacar("Importe vigente",moneda,sumar(vigentes,Venta::calcularImporteVigente));
+        }
+        resumen.nota("Los importes vigentes excluyen ventas anuladas y descuentan devoluciones. Las hojas Ventas y Detalle conservan todos los registros del filtro, sin sumar monedas distintas.");
         ExcelBuilder.Hoja hojaVentas = excel.hoja("Ventas", "Reporte de ventas", filtros,
                 ExcelBuilder.entero("N° venta"), ExcelBuilder.fecha("Fecha"), ExcelBuilder.texto("Cliente"),
                 ExcelBuilder.texto("RUC / DNI"), ExcelBuilder.texto("Tipo de pago"), ExcelBuilder.entero("Días de crédito"),
                 ExcelBuilder.fecha("Fecha límite de pago"), ExcelBuilder.texto("Estado"), ExcelBuilder.fecha("Fecha de anulación"),
                 ExcelBuilder.texto("Estado de pago"), ExcelBuilder.texto("Origen"), ExcelBuilder.texto("Comprobante"),
                 ExcelBuilder.texto("Nota de crédito"), ExcelBuilder.texto("Moneda"), ExcelBuilder.tipoCambio("Tipo de cambio"),
-                ExcelBuilder.moneda("Subtotal"),
-                ExcelBuilder.moneda("IGV (18%)"), ExcelBuilder.moneda("Total"));
+                ExcelBuilder.moneda("Subtotal original"),
+                ExcelBuilder.moneda("IGV original"), ExcelBuilder.moneda("Total original"),
+                ExcelBuilder.moneda("Devoluciones con IGV"), ExcelBuilder.moneda("Importe vigente"));
         ExcelBuilder.Hoja hojaDetalle = excel.hoja("Detalle", "Detalle de productos vendidos", filtros,
                 ExcelBuilder.entero("N° venta"), ExcelBuilder.fecha("Fecha"), ExcelBuilder.texto("Cliente"),
                 ExcelBuilder.texto("Estado"), ExcelBuilder.texto("Producto"), ExcelBuilder.texto("Categoría"),
-                ExcelBuilder.texto("Sector"), ExcelBuilder.entero("Cantidad"), ExcelBuilder.moneda("Precio unitario"),
-                ExcelBuilder.moneda("Descuento %"), ExcelBuilder.moneda("Subtotal"), ExcelBuilder.texto("Moneda"));
+                ExcelBuilder.texto("Tipo / área"), ExcelBuilder.entero("Cantidad"), ExcelBuilder.moneda("Precio unitario"),
+                ExcelBuilder.moneda("Descuento %"), ExcelBuilder.moneda("Subtotal original"), ExcelBuilder.texto("Moneda"),
+                ExcelBuilder.entero("Cantidad devuelta"),ExcelBuilder.entero("Cantidad conservada"),ExcelBuilder.moneda("Subtotal vigente sin IGV"));
 
+        var devoluciones=facturacionService.devolucionesDeVentas(ventas.stream().map(Venta::getId).toList());
         for (Venta v : ventas) {
+            var detalleReporte=VentaResponseDTO.desdeEntidad(v,devoluciones,null);
+            int indiceDetalle=0;
             hojaVentas.fila(v.getId(), v.getFechaVenta(), v.getCliente().getNombreORazonSocial(), documento(v.getCliente()),
-                    v.getTipoPago(), v.getDiasCredito(), v.getFechaLimitePago(), v.getEstado(), v.getFechaAnulacion(),
-                    v.getEstadoPago(), v.getProformaOrigen() != null ? "Proforma #" + v.getProformaOrigen().getId() : "Directa",
+                    v.getTipoPago(), v.getDiasCredito(), v.getFechaLimitePago(), v.descripcionEstadoComercial(), v.getFechaAnulacion(),
+                    v.descripcionCobro(), v.getProformaOrigen() != null ? "Proforma #" + v.getProformaOrigen().getId() : "Directa",
                     facturacionService.numeroComprobanteDeVenta(v.getId()).orElse(null),
                     facturacionService.numeroNotaCreditoDeVenta(v.getId()).orElse(null),
-                    v.getMoneda(), v.getTipoCambio(), v.calcularSubtotal(), v.calcularIgv(), v.calcularTotal());
+                    v.getMoneda(), v.getTipoCambio(), v.calcularSubtotal(), v.calcularIgv(), v.calcularTotal(),
+                    v.getCreditoDevoluciones(),v.calcularImporteVigente());
             for (DetalleVenta d : v.getDetalles()) {
-                hojaDetalle.fila(v.getId(), v.getFechaVenta(), v.getCliente().getNombreORazonSocial(), v.getEstado(),
+                var reporteLinea=detalleReporte.detalles().get(indiceDetalle++);
+                hojaDetalle.fila(v.getId(), v.getFechaVenta(), v.getCliente().getNombreORazonSocial(), v.descripcionEstadoComercial(),
                         d.getProducto().getNombre(),
                         d.getProducto().getCategoria() != null ? d.getProducto().getCategoria().getNombre() : null,
-                        d.getProducto().getSector(), d.getCantidad(), d.getPrecioUnitario(),
-                        d.getDescuentoPorcentaje(), d.calcularSubtotalDetalle(), v.getMoneda());
+                        d.getProducto().descripcionTipoArea(), d.getCantidad(), d.getPrecioUnitario(),
+                        d.getDescuentoPorcentaje(), d.calcularSubtotalDetalle(), v.getMoneda(),
+                        reporteLinea.cantidadDevuelta(),reporteLinea.cantidadVigente(),reporteLinea.subtotalVigente());
             }
         }
 
@@ -83,9 +107,10 @@ public class VentaReporteService {
             List<Venta> vigentes = ventas.stream()
                     .filter(v -> v.getEstado() == Venta.EstadoVenta.REGISTRADA && v.getMoneda() == moneda).toList();
             if (!vigentes.isEmpty()) {
-                hojaVentas.filaTotal("Total vigente (" + vigentes.size() + " ventas, sin anuladas)", null, null, null, null,
+                hojaVentas.filaTotal("Totales: original / devoluciones / vigente (" + vigentes.size() + " ventas)", null, null, null, null,
                         null, null, null, null, null, null, null, null, moneda, null,
-                        sumar(vigentes, Venta::calcularSubtotal), sumar(vigentes, Venta::calcularIgv), sumar(vigentes, Venta::calcularTotal));
+                        sumar(vigentes, Venta::calcularSubtotal), sumar(vigentes, Venta::calcularIgv), sumar(vigentes, Venta::calcularTotal),
+                        sumar(vigentes,Venta::getCreditoDevoluciones),sumar(vigentes,Venta::calcularImporteVigente));
             }
         }
         return excel.generar();
@@ -101,13 +126,13 @@ public class VentaReporteService {
         return new HistorialCliente(
                 cliente.getId(), cliente.getNombreORazonSocial(), documento(cliente), cliente.getTipo().name(),
                 vigentes.size(), ventas.size() - vigentes.size(),
-                sumar(filtrar(vigentes, Venta.Moneda.SOLES), Venta::calcularTotal),
-                sumar(filtrar(vigentes, Venta.Moneda.DOLARES), Venta::calcularTotal),
+                sumar(filtrar(vigentes, Venta.Moneda.SOLES), Venta::calcularImporteVigente),
+                sumar(filtrar(vigentes, Venta.Moneda.DOLARES), Venta::calcularImporteVigente),
                 sumar(filtrar(vigentes, Venta.Moneda.SOLES).stream().filter(pendiente).toList(), Venta::calcularTotal),
                 sumar(filtrar(vigentes, Venta.Moneda.DOLARES).stream().filter(pendiente).toList(), Venta::calcularTotal),
                 vigentes.stream().map(Venta::getFechaVenta).min(Comparator.naturalOrder()).orElse(null),
                 vigentes.stream().map(Venta::getFechaVenta).max(Comparator.naturalOrder()).orElse(null),
-                ventas.stream().map(VentaResponseDTO::desdeEntidad).toList());
+                ventaService.listar(null,null,null,clienteId));
     }
 
     public record HistorialCliente(

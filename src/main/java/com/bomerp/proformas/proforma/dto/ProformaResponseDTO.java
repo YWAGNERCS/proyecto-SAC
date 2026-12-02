@@ -20,7 +20,10 @@ public record ProformaResponseDTO(
         boolean enviadoCorreo,
         boolean enviadoWhatsApp,
         List<ItemResponseDTO> items,
-        String condicionesPago
+        String condicionesPago,
+        String ultimoEstadoCorreo,
+        java.time.LocalDateTime ultimoIntentoCorreo,
+        String ultimoDestinatarioCorreo
 ) {
     public record ItemResponseDTO(
             String productoNombre,
@@ -65,7 +68,7 @@ public record ProformaResponseDTO(
                 c.isEnviadoCorreo(),
                 c.isEnviadoWhatsApp(),
                 items,
-                c.getCondicionesPago()
+                c.getCondicionesPago(), c.getUltimoEstadoCorreo(), c.getUltimoIntentoCorreo(), c.getUltimoDestinatarioCorreo()
         );
     }
 }

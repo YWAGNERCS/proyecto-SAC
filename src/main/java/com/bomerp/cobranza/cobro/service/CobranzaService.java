@@ -38,7 +38,16 @@ import java.util.Set;
 @Service
 @Transactional
 @Slf4j
-public class CobranzaService {
+public class CobranzaService implements com.bomerp.ventas.venta.service.VencimientosDeVenta {
+    @Override @Transactional(readOnly=true)
+    public Map<Long,BigDecimal> pagosDeVentas(List<Venta> ventas) {
+        var pagos=cobradoPorVenta(ventas);
+        for(var v:ventas) if(v.getTipoPago()==Venta.TipoPago.CONTADO && pagos.getOrDefault(v.getId(),BigDecimal.ZERO).signum()==0)
+            pagos.put(v.getId(),v.calcularTotal());
+        return pagos;
+    }
+    @Override @Transactional(readOnly=true)
+    public java.util.List<Long> ventasConCuotasVencidas() { return porCobrar(null).stream().filter(c -> c.diasAtraso()>0).map(com.bomerp.cobranza.cobro.dto.CuentaPorCobrarDTO::ventaId).toList(); }
 
     private final com.bomerp.ventas.tributos.DeduccionTributariaService tributos;
     private final CobroRepository cobroRepository;
@@ -70,9 +79,11 @@ public class CobranzaService {
         return ventas.stream()
                 .map(v -> {
                     BigDecimal pagado = cobrado.getOrDefault(v.getId(), BigDecimal.ZERO);
-                    long atraso = v.getFechaLimitePago() != null && v.getFechaLimitePago().isBefore(hoy)
-                            ? ChronoUnit.DAYS.between(v.getFechaLimitePago(), hoy) : 0;
-                    BigDecimal saldo = v.calcularTotal().subtract(pagado);
+                    var cuotas=v.saldoCuotas(pagado.subtract(deducido.getOrDefault(v.getId(),BigDecimal.ZERO)),hoy);
+                    LocalDate limite=cuotas.stream().filter(c -> c.pendiente().signum()>0).map(Venta.CuotaSaldo::vencimiento).findFirst().orElse(v.getFechaLimitePago());
+                    long atraso = limite != null && limite.isBefore(hoy)
+                            ? ChronoUnit.DAYS.between(limite, hoy) : 0;
+                    BigDecimal saldo = v.calcularTotalExigible().subtract(pagado);
                     BigDecimal deduccionPendiente = deduccionPendiente(v, deducido.getOrDefault(v.getId(), BigDecimal.ZERO));
                     return new CuentaPorCobrarDTO(
                             v.getId(),
@@ -80,7 +91,7 @@ public class CobranzaService {
                             v.getCliente().getId(),
                             v.getCliente().getNombreORazonSocial(),
                             v.getFechaVenta(),
-                            v.getFechaLimitePago(),
+                            limite,
                             atraso,
                             v.getMoneda().name(),
                             v.calcularTotal(),
@@ -91,7 +102,7 @@ public class CobranzaService {
                             deduccionPendiente,
                             saldo.subtract(deduccionPendiente).max(BigDecimal.ZERO),
                             v.getTipoDeduccion() == Venta.TipoDeduccion.DETRACCION ? v.detraccionEnSoles() : null,
-                            v.getTipoCambio());
+                            v.getTipoCambio(), v.getCreditoDevoluciones(),cuotas);
                 })
                 .filter(c -> c.saldo().signum() > 0)
                 .sorted(Comparator.comparing(CuentaPorCobrarDTO::fechaLimitePago,
@@ -173,7 +184,7 @@ public class CobranzaService {
                         + venta.getId() + " (" + venta.getFechaVenta() + ").");
             }
 
-            BigDecimal saldo = venta.calcularTotal().subtract(cobroRepository.totalCobradoDeVenta(venta.getId()));
+            BigDecimal saldo = venta.calcularTotalExigible().subtract(cobroRepository.totalCobradoDeVenta(venta.getId())).max(BigDecimal.ZERO);
             if (monto.compareTo(saldo) > 0) {
                 throw new ReglaNegocioException("El abono de " + monto + " supera el saldo de la venta #"
                         + venta.getId() + " (" + saldo + " " + venta.getMoneda() + ").");
@@ -214,6 +225,9 @@ public class CobranzaService {
             throw new IllegalArgumentException("Indique el motivo de la anulación (al menos 5 caracteres).");
         }
         for (Abono detalle : cobro.getAbonos()) {
+            if (detalle.getVenta().getCreditoDevoluciones().signum() > 0) {
+                throw new ReglaNegocioException("Este cobro tiene una venta con devoluciones parciales. Revise sus reembolsos antes de corregir el pago.");
+            }
             if (detalle.getVenta().getEstado() == Venta.EstadoVenta.ANULADA) {
                 throw new ReglaNegocioException("El cobro #" + cobroId + " abonó a la venta #" + detalle.getVenta().getId()
                         + ", que ya está ANULADA: ese dinero se resuelve en Cobranza › Devoluciones.");
@@ -242,7 +256,7 @@ public class CobranzaService {
      */
     @Transactional(readOnly = true)
     public BigDecimal pagadoDe(Venta venta) {
-        return pagadoDe(venta.getId(), venta.calcularTotal(), venta.getEstadoPago() == Venta.EstadoPago.PAGADO);
+        return pagadoDe(venta.getId(), venta.calcularTotal(), venta.getTipoPago() == Venta.TipoPago.CONTADO);
     }
 
     /** Lo mismo, con los datos que trae VentaAnuladaEvent (ADR-008): sin volver a leer la venta. */
@@ -261,17 +275,23 @@ public class CobranzaService {
         return new PagadoDeVentaDTO(venta.getId(), venta.getMoneda().name(), pagadoDe(venta));
     }
 
+    @org.springframework.context.event.EventListener
+    public void alDevolverParcial(com.bomerp.ventas.venta.event.DevolucionParcialEvent evento) {
+        BigDecimal pagado = pagadoDe(evento.ventaId(), evento.totalOriginal(), evento.contado());
+        if (pagado.compareTo(evento.totalExigible()) >= 0 && ventaService.obtenerPorIdPublico(evento.ventaId()).getEstadoPago() != Venta.EstadoPago.PAGADO) ventaService.marcarComoPagada(evento.ventaId());
+    }
+
     /** Saldo pendiente de una venta (fachada para Reportes). */
     @Transactional(readOnly = true)
     public BigDecimal saldoDe(Venta venta) {
-        return venta.calcularTotal().subtract(cobroRepository.totalCobradoDeVenta(venta.getId()));
+        return venta.calcularTotalExigible().subtract(cobroRepository.totalCobradoDeVenta(venta.getId())).max(BigDecimal.ZERO);
     }
 
     private static void validarAbono(Venta venta, Cliente cliente, Venta.Moneda moneda, BigDecimal monto) {
         if (venta.getEstado() == Venta.EstadoVenta.ANULADA) {
             throw new ReglaNegocioException("La venta #" + venta.getId() + " está ANULADA: no se cobra.");
         }
-        if (venta.getEstadoPago() == Venta.EstadoPago.PAGADO) {
+        if (venta.getTipoPago() == Venta.TipoPago.CONTADO) {
             throw new ReglaNegocioException("La venta #" + venta.getId() + " ya está PAGADA.");
         }
         if (!venta.getCliente().getId().equals(cliente.getId())) {

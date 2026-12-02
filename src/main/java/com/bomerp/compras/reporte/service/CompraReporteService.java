@@ -32,13 +32,25 @@ public class CompraReporteService {
         this.proveedorService = proveedorService;
     }
 
-    /** Excel con dos hojas: "Compras" (una fila por compra) y "Detalle" (una fila por producto comprado). */
+    /** Excel con Resumen y dos hojas: "Compras" (una fila por compra) y "Detalle" (una fila por producto comprado). */
     public byte[] exportarExcel(LocalDate desde, LocalDate hasta, Long proveedorId) {
         List<Compra> compras = compraService.buscar(desde, hasta, proveedorId);
         String filtros = ExcelBuilder.describirPeriodo(desde, hasta)
                 + (proveedorId != null ? " · proveedor " + proveedorService.obtenerPorId(proveedorId).getNombreORazonSocial() : "");
 
         ExcelBuilder excel = new ExcelBuilder();
+        var resumen=excel.hoja("Resumen", "Resumen de compras", filtros,
+                ExcelBuilder.texto("Concepto"),ExcelBuilder.texto("Moneda"),ExcelBuilder.moneda("Importe / cantidad")).resumen();
+        for(var moneda:Producto.Moneda.values()) {
+            var grupo=compras.stream().filter(c->c.getMoneda()==moneda).toList();
+            if(grupo.isEmpty()) continue;
+            resumen.seccion("Compras · "+moneda);
+            resumen.fila("Compras registradas",moneda,grupo.size());
+            resumen.fila("Subtotal sin IGV",moneda,sumar(grupo,Compra::getSubtotal));
+            resumen.fila("IGV registrado",moneda,sumar(grupo,Compra::getIgv));
+            resumen.destacar("Total de compras",moneda,sumar(grupo,Compra::getTotal));
+        }
+        resumen.nota("Los importes se muestran por moneda. Compras conserva el registro completo y Detalle muestra los productos comprados.");
         ExcelBuilder.Hoja hojaCompras = excel.hoja("Compras", "Reporte de compras a proveedores", filtros,
                 ExcelBuilder.entero("N° compra"), ExcelBuilder.fecha("Fecha"), ExcelBuilder.texto("Proveedor"),
                 ExcelBuilder.texto("RUC / DNI"), ExcelBuilder.texto("Factura del proveedor"), ExcelBuilder.entero("Líneas"),
@@ -47,7 +59,7 @@ public class CompraReporteService {
         ExcelBuilder.Hoja hojaDetalle = excel.hoja("Detalle", "Detalle de productos comprados", filtros,
                 ExcelBuilder.entero("N° compra"), ExcelBuilder.fecha("Fecha"), ExcelBuilder.texto("Proveedor"),
                 ExcelBuilder.texto("Factura del proveedor"), ExcelBuilder.texto("Producto"), ExcelBuilder.texto("Categoría"),
-                ExcelBuilder.texto("Sector"), ExcelBuilder.entero("Cantidad"), ExcelBuilder.moneda("Precio unitario (con IGV)"),
+                ExcelBuilder.texto("Tipo / área"), ExcelBuilder.entero("Cantidad"), ExcelBuilder.moneda("Precio unitario (con IGV)"),
                 ExcelBuilder.moneda("Subtotal"), ExcelBuilder.texto("Moneda"));
 
         for (Compra c : compras) {
@@ -59,7 +71,7 @@ public class CompraReporteService {
                 hojaDetalle.fila(c.getId(), c.getFechaCompra(), c.getProveedor().getNombreORazonSocial(),
                         c.getNumeroFactura(), d.getProducto().getNombre(),
                         d.getProducto().getCategoria() != null ? d.getProducto().getCategoria().getNombre() : null,
-                        d.getProducto().getSector(), d.getCantidad(), d.getPrecioUnitarioCompra(),
+                        d.getProducto().descripcionTipoArea(), d.getCantidad(), d.getPrecioUnitarioCompra(),
                         subtotal(d), c.getMoneda());
             }
         }

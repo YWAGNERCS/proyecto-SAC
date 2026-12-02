@@ -26,7 +26,8 @@ import com.bomerp.config.RecursoNoEncontradoException;
 import com.bomerp.config.ReglaNegocioException;
 import com.bomerp.config.StockInsuficienteException;
 
-import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.ObjectProvider;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,6 +66,7 @@ public class VentaService {
     /** Una venta puede registrarse con su fecha real hasta tantos días atrás (auditoría M3). */
     public static final int DIAS_FECHA_PASADA = 30;
 
+    private final ObjectProvider<VencimientosDeVenta> vencimientos;
     public VentaService(VentaRepository ventaRepository,
                         ProformaService proformaService,
                         ClienteService clienteService,
@@ -75,6 +77,20 @@ public class VentaService {
                         ApplicationEventPublisher eventos,
                         AccesoUsuario acceso,
                         ObjectProvider<ComprobantesDeVenta> comprobantes) {
+        this(ventaRepository,proformaService,clienteService,productoService,tipoCambioService,topeDescuentoService,deduccionTributariaService,eventos,acceso,comprobantes,null);
+    }
+    @org.springframework.beans.factory.annotation.Autowired
+    public VentaService(VentaRepository ventaRepository,
+                        ProformaService proformaService,
+                        ClienteService clienteService,
+                        ProductoService productoService,
+                        TipoCambioService tipoCambioService,
+                        TopeDescuentoService topeDescuentoService,
+                        DeduccionTributariaService deduccionTributariaService,
+                        ApplicationEventPublisher eventos,
+                        AccesoUsuario acceso,
+                        ObjectProvider<ComprobantesDeVenta> comprobantes, ObjectProvider<VencimientosDeVenta> vencimientos) {
+        this.vencimientos=vencimientos;
         this.acceso = acceso;
         this.comprobantes = comprobantes;
         this.ventaRepository = ventaRepository;
@@ -123,10 +139,25 @@ public class VentaService {
         return convertirProformaEnVenta(proformaId, tipoPago, diasCredito, vendedorId, vendedorNombre, rutina, null);
     }
 
+    public record ResumenCredito(java.math.BigDecimal total,java.math.BigDecimal deduccion,java.math.BigDecimal neto) {}
+    @Transactional(readOnly=true)
+    public ResumenCredito creditoDeProforma(Long id) {
+        var p=proformaService.obtenerPorId(id); var v=new Venta();
+        v.setCliente(p.getCliente());v.setMoneda(Venta.Moneda.valueOf(p.getMoneda().name()));v.setTipoCambio(p.getTipoCambio());
+        for(var i:p.getItems()) v.agregarDetalle(new DetalleVenta(i.getProducto(),i.getCantidad(),i.getPrecioUnitario(),i.getDescuentoPorcentaje()));
+        deduccionTributariaService.aplicar(v);
+        return new ResumenCredito(v.calcularTotal(),v.getMontoDeduccion(),v.calcularNetoACobrar());
+    }
     /** @param fechaVenta fecha real de la venta (null = hoy); ver resolverFechaVenta */
     public VentaResponseDTO convertirProformaEnVenta(Long proformaId, Venta.TipoPago tipoPago, Integer diasCredito,
                                                      String vendedorId, String vendedorNombre,
                                                      RutinaMantenimiento rutina, LocalDate fechaVenta) {
+        return convertirProformaEnVenta(proformaId,tipoPago,diasCredito,vendedorId,vendedorNombre,rutina,fechaVenta,null);
+    }
+    public VentaResponseDTO convertirProformaEnVenta(Long proformaId, Venta.TipoPago tipoPago, Integer diasCredito,
+            String vendedorId, String vendedorNombre, RutinaMantenimiento rutina, LocalDate fechaVenta,
+            List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas) {
+
         log.info("Iniciando transaccion: Convertir Proforma {} en Venta", proformaId);
         LocalDate fecha = resolverFechaVenta(fechaVenta);
 
@@ -187,6 +218,7 @@ public class VentaService {
         }
 
         deduccionTributariaService.aplicar(venta);
+        venta.pactarCuotas(cuotas);
         RutinaMantenimiento rutinaValida = validarRutina(venta, rutina);
         Venta ventaGuardada = ventaRepository.save(venta);
         proformaService.marcarConvertida(proformaId, ventaGuardada.getId());
@@ -194,7 +226,7 @@ public class VentaService {
         eventos.publishEvent(new VentaRegistradaEvent(ventaGuardada.getId(), rutinaValida));
 
         log.info("Transaccion exitosa: Venta registrada con ID {}", ventaGuardada.getId());
-        return VentaResponseDTO.desdeEntidad(ventaGuardada);
+        return respuesta(ventaGuardada);
     }
 
     /**
@@ -243,6 +275,13 @@ public class VentaService {
                                                   Venta.Moneda monedaVenta, BigDecimal tipoCambio,
                                                   String vendedorId, String vendedorNombre,
                                                   RutinaMantenimiento rutina, LocalDate fechaVenta) {
+        return registrarVentaDirecta(clienteId,items,tipoPago,diasCredito,monedaVenta,tipoCambio,vendedorId,vendedorNombre,rutina,fechaVenta,null);
+    }
+    public VentaResponseDTO registrarVentaDirecta(Long clienteId, List<ItemVentaDTO> items,
+                                                  Venta.TipoPago tipoPago, Integer diasCredito,
+                                                  Venta.Moneda monedaVenta, BigDecimal tipoCambio,
+                                                  String vendedorId, String vendedorNombre,
+                                                  RutinaMantenimiento rutina, LocalDate fechaVenta, List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas) {
         log.info("Iniciando transaccion: Registrar Venta directa para Cliente ID {}", clienteId);
         LocalDate fecha = resolverFechaVenta(fechaVenta);
 
@@ -301,7 +340,7 @@ public class VentaService {
             venta.agregarDetalle(detalle);
         }
 
-        return guardarVentaDirecta(venta, rutina);
+        return guardarVentaDirecta(venta, rutina, cuotas);
     }
 
     /** Factura una visita al importe unitario pactado en el contrato de la orden. */
@@ -341,7 +380,11 @@ public class VentaService {
     }
 
     private VentaResponseDTO guardarVentaDirecta(Venta venta, RutinaMantenimiento rutina) {
+        return guardarVentaDirecta(venta,rutina,null);
+    }
+    private VentaResponseDTO guardarVentaDirecta(Venta venta, RutinaMantenimiento rutina, List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas) {
         deduccionTributariaService.aplicar(venta);
+        venta.pactarCuotas(cuotas);
         RutinaMantenimiento rutinaValida = validarRutina(venta, rutina);
         Venta ventaGuardada = ventaRepository.save(venta);
         // Postventa programa los mantenimientos y Facturación emite el comprobante (ADR-002)
@@ -349,7 +392,7 @@ public class VentaService {
 
         log.info("Transaccion exitosa: Venta registrada con ID {} en {} (tipo de cambio {})",
                 ventaGuardada.getId(), ventaGuardada.getMoneda(), ventaGuardada.getTipoCambio());
-        return VentaResponseDTO.desdeEntidad(ventaGuardada);
+        return respuesta(ventaGuardada);
     }
 
     /**
@@ -405,12 +448,31 @@ public class VentaService {
         return new RutinaMantenimiento(frecuencia, visitas, primera);
     }
 
+    private java.util.function.Function<Venta,VentaResponseDTO> mapeadorReporte(List<Venta> ventas) {
+        var documentos=comprobantes.getIfAvailable();
+        var lineas=documentos==null ? java.util.Map.<Long,ComprobantesDeVenta.DevolucionLinea>of()
+                : documentos.devolucionesDeVentas(ventas.stream().map(Venta::getId).filter(java.util.Objects::nonNull).toList());
+        var cobros=vencimientos==null ? null : vencimientos.getIfAvailable();
+        var pagos=cobros==null ? null : cobros.pagosDeVentas(ventas);
+        return v->VentaResponseDTO.desdeEntidad(v,lineas,pagos==null ? null : pagos.getOrDefault(v.getId(),BigDecimal.ZERO));
+    }
+    private List<VentaResponseDTO> respuestas(List<Venta> ventas) { return ventas.stream().map(mapeadorReporte(ventas)).toList(); }
+    private VentaResponseDTO respuesta(Venta venta) { return mapeadorReporte(List.of(venta)).apply(venta); }
+
+    /** Detalle individual: usa los mismos importes vigentes y pagos que el reporte. */
+    @Transactional(readOnly = true)
+    public VentaResponseDTO detalle(Long ventaId) {
+        return respuesta(obtenerPorId(ventaId));
+    }
+
+
     /** RNF: seguimiento de cobranza — ventas a crédito vencidas */
     @Transactional(readOnly = true)
     public List<VentaResponseDTO> listarVentasConPagoAtrasado() {
-        return ventaRepository.findByEstadoAndEstadoPagoAndFechaLimitePagoBefore(
-                        Venta.EstadoVenta.REGISTRADA, Venta.EstadoPago.PENDIENTE, LocalDate.now())
-                .stream().map(VentaResponseDTO::desdeEntidad).toList();
+        if(vencimientos!=null && vencimientos.getIfAvailable()!=null) return respuestas(ventaRepository.findAllById(vencimientos.getObject().ventasConCuotasVencidas()));
+
+        return respuestas(ventaRepository.findByEstadoAndEstadoPagoAndFechaLimitePagoBefore(
+                        Venta.EstadoVenta.REGISTRADA, Venta.EstadoPago.PENDIENTE, LocalDate.now()));
     }
 
     /**
@@ -419,7 +481,7 @@ public class VentaService {
      */
     @Transactional(readOnly = true)
     public List<VentaResponseDTO> listar(Venta.EstadoVenta estado, LocalDate desde, LocalDate hasta, Long clienteId) {
-        return buscar(estado, desde, hasta, clienteId).stream().map(VentaResponseDTO::desdeEntidad).toList();
+        return respuestas(buscar(estado, desde, hasta, clienteId));
     }
 
     @Transactional(readOnly = true)
@@ -450,7 +512,7 @@ public class VentaService {
                 "cliente", Orden.texto((Venta v) -> v.getCliente().getNombreORazonSocial()),
                 "fecha", Orden.valor(Venta::getFechaVenta),
                 "estado", Orden.texto((Venta v) -> v.getEstado().name()),
-                "total", Orden.valor((Venta v) -> Orden.enSoles(v.calcularTotal(), v.getMoneda() == Venta.Moneda.DOLARES,
+                "total", Orden.valor((Venta v) -> Orden.enSoles(v.calcularImporteVigente(), v.getMoneda() == Venta.Moneda.DOLARES,
                         v.getTipoCambio(), tipoCambioHoy)));
     }
 
@@ -464,7 +526,7 @@ public class VentaService {
             List<Venta> vigentes = todas.stream()
                     .filter(v -> v.getEstado() == Venta.EstadoVenta.REGISTRADA && v.getMoneda() == moneda).toList();
             if (vigentes.isEmpty()) continue;
-            BigDecimal monto = vigentes.stream().map(Venta::calcularTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal monto = vigentes.stream().map(Venta::calcularImporteVigente).reduce(BigDecimal.ZERO, BigDecimal::add);
             resumen.add(new ResumenMoneda(moneda.name(), vigentes.size(), monto,
                     monto.divide(BigDecimal.valueOf(vigentes.size()), 2, java.math.RoundingMode.HALF_UP)));
         }
@@ -472,7 +534,7 @@ public class VentaService {
         BigDecimal tipoCambioHoy = Orden.pide(orden, "total") ? tipoCambioService.resolverSiSePuede(null) : null;
         List<Venta> ordenadas = Orden.ordenar(todas, orden, camposOrden(tipoCambioHoy), RECIENTES_PRIMERO);
         return new ReporteVentas(com.bomerp.config.paginacion.Pagina.deLista(ordenadas,
-                com.bomerp.config.paginacion.Pagina.pedido(pagina, tamano), VentaResponseDTO::desdeEntidad), resumen, anuladas);
+                com.bomerp.config.paginacion.Pagina.pedido(pagina, tamano), mapeadorReporte(ordenadas)), resumen, anuladas);
     }
 
     public List<Venta> buscar(Venta.EstadoVenta estado, LocalDate desde, LocalDate hasta, Long clienteId) {
@@ -504,7 +566,7 @@ public class VentaService {
             throw new ReglaNegocioException("La venta #" + ventaId + " ya está PAGADA.");
         }
         venta.setEstadoPago(Venta.EstadoPago.PAGADO);
-        return VentaResponseDTO.desdeEntidad(ventaRepository.save(venta));
+        return respuesta(ventaRepository.save(venta));
     }
 
     /**
@@ -549,6 +611,9 @@ public class VentaService {
             throw new ReglaNegocioException("La venta #" + ventaId + " ya está ANULADA.");
         }
 
+        if (venta.getCreditoDevoluciones().signum() > 0) {
+            throw new ReglaNegocioException("Esta venta tiene devoluciones parciales. Devuelva las cantidades restantes mediante notas de crédito; no se puede anular nuevamente el total.");
+        }
         java.util.Map<Long, Integer> devueltas = new java.util.HashMap<>();
         for (DetalleVenta detalle : venta.getDetalles()) {
             devueltas.merge(detalle.getProducto().getId(), detalle.getCantidad(), Integer::sum);
@@ -567,7 +632,26 @@ public class VentaService {
                 venta.getEstadoPago() == Venta.EstadoPago.PAGADO));
 
         log.info("Venta {} anulada por {}: stock restaurado. Motivo: {}", ventaId, usuario, motivoLimpio);
-        return VentaResponseDTO.desdeEntidad(anulada);
+        return respuesta(anulada);
+    }
+
+    /** Idempotente: cerrar no repite el hecho comercial ni emite otro documento. */
+    public VentaResponseDTO cerrarDevolucionTotal(Long ventaId, String motivo, String usuario) {
+        String limpio=motivo==null ? "" : motivo.trim();
+        if(limpio.length()<5 || limpio.length()>300) throw new IllegalArgumentException("Indique el motivo del cierre (5 a 300 caracteres).");
+        Venta venta=obtenerParaCobro(ventaId);
+        if(venta.isDevueltaTotalmente()) return respuesta(venta);
+        if(venta.getEstado()!=Venta.EstadoVenta.REGISTRADA || venta.getCreditoDevoluciones().signum()<=0
+                || venta.getCreditoDevoluciones().compareTo(venta.calcularTotal())!=0)
+            throw new ReglaNegocioException("Todavía quedan productos o importes por devolver. Registre la devolución restante antes de cerrar.");
+        var facturacion=comprobantes.getIfAvailable();
+        if(facturacion==null || !facturacion.devolucionTotalAcreditada(ventaId))
+            throw new ReglaNegocioException("El cierre requiere que todas las notas de devolución estén aceptadas u observadas. Revise su estado antes de continuar.");
+        venta.setEstado(Venta.EstadoVenta.ANULADA);
+        venta.setDevueltaTotalmente(true);
+        venta.setFechaAnulacion(LocalDate.now());venta.setAnuladoPor(usuario);venta.setMotivoAnulacion(limpio);
+        eventos.publishEvent(new com.bomerp.ventas.venta.event.VentaDevueltaTotalEvent(ventaId,"Venta devuelta totalmente: "+limpio));
+        return respuesta(ventaRepository.save(venta));
     }
 
     /** Fachada para Cobranza: ventas REGISTRADAS aún no pagadas (opcional: de un cliente). */
@@ -586,6 +670,21 @@ public class VentaService {
     public Venta obtenerParaCobro(Long ventaId) {
         return ventaRepository.bloquear(ventaId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Venta no encontrada: " + ventaId));
+    }
+
+    /** La nota controla las cantidades; Ventas aplica el ajuste bajo el mismo bloqueo que Cobranza. */
+    public void registrarDevolucionParcial(Long ventaId, java.math.BigDecimal monto,
+                                           java.util.Map<Long, Integer> stock) {
+        Venta venta = obtenerParaCobro(ventaId);
+        if (venta.getEstado() != Venta.EstadoVenta.REGISTRADA || monto.signum() <= 0
+                || monto.compareTo(venta.calcularTotalExigible()) > 0) {
+            throw new ReglaNegocioException("La devolución supera el importe disponible de la venta.");
+        }
+        productoService.sumarStock(stock);
+        venta.setCreditoDevoluciones(venta.getCreditoDevoluciones().add(monto));
+        eventos.publishEvent(new com.bomerp.ventas.venta.event.DevolucionParcialEvent(
+                ventaId, venta.getCliente().getId(), venta.getMoneda(), venta.calcularTotal(),
+                venta.calcularTotalExigible(), venta.getTipoPago() == Venta.TipoPago.CONTADO));
     }
 
     /** Fachada para otros módulos (Cobranza): 404 si la venta no existe. */

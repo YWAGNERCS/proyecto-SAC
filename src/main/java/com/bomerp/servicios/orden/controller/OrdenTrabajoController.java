@@ -59,8 +59,14 @@ public class OrdenTrabajoController {
     }
 
     @PutMapping("/{id}")
-    public OrdenDTO.Response actualizar(@PathVariable Long id, @Valid @RequestBody OrdenDTO.Request request) {
-        return ordenService.actualizar(id, request);
+    public OrdenDTO.Response actualizar(@PathVariable Long id, @Valid @RequestBody OrdenDTO.Request request, @AuthenticationPrincipal Jwt jwt) {
+        return ordenService.actualizar(id, request, jwt.getClaimAsString("preferred_username"));
+    }
+
+    @PatchMapping("/{id}/cobertura")
+    public OrdenDTO.Response cobertura(@PathVariable Long id, @Valid @RequestBody OrdenDTO.Cobertura request,
+                                       @AuthenticationPrincipal Jwt jwt) {
+        return ordenService.cobertura(id, request, jwt.getClaimAsString("preferred_username"));
     }
 
     @PostMapping("/{id}/cerrar")

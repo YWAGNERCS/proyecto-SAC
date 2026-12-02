@@ -147,6 +147,73 @@ public class Venta {
     @Column(name = "comprobante_id")
     private Long comprobanteId;
 
+    @ElementCollection
+    @CollectionTable(name="CUOTAS_VENTA", joinColumns=@JoinColumn(name="venta_id"))
+    @OrderColumn(name="numero")
+    private java.util.List<CuotaCredito> cuotas = new java.util.ArrayList<>();
+
+    /** Ventas antiguas mantienen su vencimiento único. */
+    public java.util.List<CuotaCredito> cuotasPactadas() {
+        if (tipoPago != TipoPago.CREDITO) return java.util.List.of();
+        return cuotas.isEmpty() ? java.util.List.of(new CuotaCredito(fechaLimitePago,calcularNetoACobrar())) : java.util.List.copyOf(cuotas);
+    }
+    public void pactarCuotas(java.util.List<CuotaCredito> plan) {
+        if (plan == null || plan.isEmpty()) return;
+        if (tipoPago != TipoPago.CREDITO) throw new IllegalArgumentException("Las cuotas requieren pago a crédito.");
+        if (plan.size()>36) throw new IllegalArgumentException("Se admiten hasta 36 cuotas.");
+        LocalDate anterior = fechaVenta.isAfter(LocalDate.now()) ? fechaVenta : LocalDate.now();
+        BigDecimal suma=BigDecimal.ZERO;
+        for (var c : plan) {
+            if (c==null || c.getVencimiento()==null || !c.getVencimiento().isAfter(anterior))
+                throw new IllegalArgumentException("Las cuotas deben tener fechas futuras en orden creciente.");
+            if (c.getMonto()==null || c.getMonto().signum()<=0 || c.getMonto().scale()>2)
+                throw new IllegalArgumentException("Cada cuota debe tener importe positivo con hasta dos decimales.");
+            suma=suma.add(c.getMonto()); anterior=c.getVencimiento();
+        }
+        if (suma.compareTo(calcularNetoACobrar())!=0) throw new IllegalArgumentException("Las cuotas deben sumar el monto neto del crédito: "+calcularNetoACobrar());
+        cuotas.clear();cuotas.addAll(plan);
+        fechaLimitePago=anterior;
+        diasCredito=Math.toIntExact(java.time.temporal.ChronoUnit.DAYS.between(fechaVenta,anterior));
+    }
+
+    public record CuotaSaldo(int numero, LocalDate vencimiento, BigDecimal monto, BigDecimal ajuste,
+                             BigDecimal pagado, BigDecimal pendiente, String estado) {}
+    public java.util.List<CuotaSaldo> saldoCuotas(BigDecimal pagadoDirecto, LocalDate hoy) {
+        var plan=cuotasPactadas();
+        BigDecimal[] ajustes=new BigDecimal[plan.size()];
+        BigDecimal credito=getCreditoDevoluciones();
+        for(int i=plan.size()-1;i>=0;i--) { ajustes[i]=credito.min(plan.get(i).getMonto());credito=credito.subtract(ajustes[i]); }
+        var resultado=new java.util.ArrayList<CuotaSaldo>();
+        BigDecimal disponible=pagadoDirecto.max(BigDecimal.ZERO);
+        for(int i=0;i<plan.size();i++) {
+            var c=plan.get(i);BigDecimal exigible=c.getMonto().subtract(ajustes[i]);
+            BigDecimal abonado=disponible.min(exigible);disponible=disponible.subtract(abonado);
+            BigDecimal pendiente=exigible.subtract(abonado);
+            String estado=pendiente.signum()==0 ? "PAGADA" : c.getVencimiento().isBefore(hoy) ? "VENCIDA" : "PENDIENTE";
+            resultado.add(new CuotaSaldo(i+1,c.getVencimiento(),c.getMonto(),ajustes[i],abonado,pendiente,estado));
+        }
+        return resultado;
+    }
+
+    /** Cierre comercial usando las notas previas; ANULADA impide nuevas operaciones. */
+    @Column(name="devuelta_totalmente")
+    private Boolean devueltaTotalmente = false;
+    public boolean isDevueltaTotalmente() { return Boolean.TRUE.equals(devueltaTotalmente); }
+
+    /** Importe comercial del reporte; el documento original nunca se reescribe. */
+    public BigDecimal calcularImporteVigente() {
+        return estado==EstadoVenta.REGISTRADA ? calcularTotalExigible() : BigDecimal.ZERO.setScale(2);
+    }
+
+    public String descripcionEstadoComercial() {
+        return isDevueltaTotalmente() ? "DEVUELTA TOTALMENTE" : estado.name();
+    }
+    public String descripcionCobro() {
+        if(getCreditoDevoluciones().signum()>0 && calcularTotalExigible().signum()==0) return "SIN SALDO: COMPENSADO POR DEVOLUCIÓN";
+        if(getCreditoDevoluciones().signum()>0 && estadoPago==EstadoPago.PAGADO) return "SALDO CUBIERTO (INCLUYE DEVOLUCIÓN)";
+        return estadoPago.name();
+    }
+
     public enum TipoPago {
         CONTADO, CREDITO
     }
@@ -171,6 +238,18 @@ public class Venta {
     public BigDecimal calcularNetoACobrar() {
         BigDecimal deduccion = montoDeduccion != null ? montoDeduccion : BigDecimal.ZERO;
         return calcularTotal().subtract(deduccion);
+    }
+
+    @Column(name = "credito_devoluciones", precision = 12, scale = 2)
+    private BigDecimal creditoDevoluciones = BigDecimal.ZERO;
+
+    public BigDecimal getCreditoDevoluciones() {
+        return creditoDevoluciones == null ? BigDecimal.ZERO : creditoDevoluciones;
+    }
+
+    /** Importe comercial vigente; el total del comprobante original se conserva. */
+    public BigDecimal calcularTotalExigible() {
+        return calcularTotal().subtract(getCreditoDevoluciones()).max(BigDecimal.ZERO);
     }
 
     public BigDecimal calcularSubtotal() {

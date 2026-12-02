@@ -83,24 +83,29 @@ public class ConsultaRucClientConRespaldo implements ConsultaRucClient {
         if (guardado != null) return guardado;
 
         T datos = null;
+        boolean proveedorNoDisponible = false;
         if (migo.estaConfigurado()) {
             try {
                 datos = prioritario.apply(numero);
             } catch (Exception e) {
+                proveedorNoDisponible = true;
                 log.warn("Migo API no respondió para {} {}, intentando con proveedores de respaldo: {}", tipo, numero, e.getMessage());
             }
         }
 
-        boolean principalNoDisponible = false;
         if (datos == null) {
             try {
                 datos = principal.apply(numero);
             } catch (ProveedorDocumentosNoDisponibleException e) {
-                principalNoDisponible = true;
+                proveedorNoDisponible = true;
             }
         }
         if (datos == null && decolecta.estaConfigurado()) {
-            datos = respaldo.apply(numero);
+            try {
+                datos = respaldo.apply(numero);
+            } catch (ProveedorDocumentosNoDisponibleException e) {
+                proveedorNoDisponible = true;
+            }
         }
 
         if (datos != null) {
@@ -108,9 +113,10 @@ public class ConsultaRucClientConRespaldo implements ConsultaRucClient {
             cache.put(numero, datos);
             return datos;
         }
-        if (principalNoDisponible && !decolecta.estaConfigurado() && !migo.estaConfigurado()) {
+        if (proveedorNoDisponible) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "El servicio de consulta de " + tipo + " está ocupado. Intente de nuevo en unos segundos.");
+                    "No se pudo verificar el " + tipo + " porque un proveedor de consulta falló. "
+                    + "Puede completar los datos manualmente. Si el problema continúa, revise la configuración del servicio.");
         }
         return null;   // el número no existe → el servicio de Clientes/Proveedores responde 404
     }

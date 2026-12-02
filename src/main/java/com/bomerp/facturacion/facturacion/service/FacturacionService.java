@@ -35,6 +35,8 @@ public class FacturacionService implements ComprobantesDeVenta {
         return notaCreditoRepository.findByFechaEmisionBetween(desde, hasta);
     }
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
     private final ComprobanteRepository comprobanteRepository;
     private final VentaService ventaService;
     private final EnvioSunatService envioSunat;
@@ -252,6 +254,9 @@ public class FacturacionService implements ComprobantesDeVenta {
             return Optional.empty();
         }
         Comprobante original = comprobante.get();
+        if (original.getVenta().getCreditoDevoluciones().signum() > 0) {
+            throw new com.bomerp.config.ReglaNegocioException("La venta tiene notas parciales: no se puede anular de nuevo el total.");
+        }
 
         Optional<NotaCredito> existente = notaCreditoRepository.findByComprobanteReferencia_Id(original.getId());
         if (existente.isPresent()) {
@@ -283,9 +288,11 @@ public class FacturacionService implements ComprobantesDeVenta {
     @Override
     @Transactional(readOnly = true)
     public Optional<String> numeroNotaCreditoDeVenta(Long ventaId) {
-        return comprobanteRepository.findByVentaIdAndReemplazadoFalse(ventaId)
-                .flatMap(c -> notaCreditoRepository.findByComprobanteReferencia_Id(c.getId()))
-                .map(nc -> nc.getSerie() + "-" + nc.getNumero());
+        return comprobanteRepository.findByVentaIdAndReemplazadoFalse(ventaId).flatMap(c -> {
+            var referencias=notaCreditoRepository.findAllByComprobanteReferencia_IdOrderByIdAsc(c.getId()).stream()
+                    .map(n -> n.getSerie()+"-"+n.getNumero()).collect(java.util.stream.Collectors.joining(", "));
+            return referencias.isBlank() ? Optional.empty() : Optional.of(referencias);
+        });
     }
 
     /** PDF del comprobante (factura o boleta) de una venta, para descargarlo. 404 si la venta no tiene comprobante. */
@@ -334,7 +341,7 @@ public class FacturacionService implements ComprobantesDeVenta {
         if (ventaIds == null || ventaIds.isEmpty()) return List.of();
         List<Comprobante> lista = comprobanteRepository.findByVenta_IdInOrderByIdAsc(ventaIds.stream().limit(200).toList());
         var notas = notaCreditoRepository.findByComprobanteReferencia_IdIn(lista.stream().map(Comprobante::getId).toList())
-                .stream().collect(java.util.stream.Collectors.toMap(n -> n.getComprobanteReferencia().getId(), n -> n));
+                .stream().collect(java.util.stream.Collectors.groupingBy(n -> n.getComprobanteReferencia().getId()));
         // Por venta: el vigente y, si hubo reemplazos, los rechazados anteriores (historial de emisiones)
         var reemplazados = lista.stream().filter(Comprobante::isReemplazado)
                 .collect(java.util.stream.Collectors.groupingBy(c -> c.getVenta().getId()));
@@ -342,8 +349,8 @@ public class FacturacionService implements ComprobantesDeVenta {
         var correos = entrega.resumenes(lista.stream().filter(c -> !c.isReemplazado()).toList());
         List<com.bomerp.facturacion.comprobante.dto.EstadoSunatVentaDTO> estados = new java.util.ArrayList<>(lista.stream()
                 .filter(c -> !c.isReemplazado())
-                .map(c -> com.bomerp.facturacion.comprobante.dto.EstadoSunatVentaDTO.de(c, notas.get(c.getId()),
-                        reemplazados.getOrDefault(c.getVenta().getId(), List.of()), correos.get(c.getId())))
+                .map(c -> com.bomerp.facturacion.comprobante.dto.EstadoSunatVentaDTO.de(c, notas.getOrDefault(c.getId(), List.of()).stream().filter(n -> !n.parcial()).findFirst().orElse(null),
+                        reemplazados.getOrDefault(c.getVenta().getId(), List.of()), correos.get(c.getId())).conNotas(notas.getOrDefault(c.getId(), List.of())))
                 .toList());
         // Ventas sin comprobante todavía (esperan un dato de JD): se muestran como "por emitir"
         var pedidas = new java.util.HashSet<>(ventaIds);
@@ -458,6 +465,134 @@ public class FacturacionService implements ComprobantesDeVenta {
     @Transactional(readOnly = true)
     public List<NotaCreditoResponseDTO> listarNotasCredito() {
         return notaCreditoRepository.findAllByOrderByIdDesc().stream().map(NotaCreditoResponseDTO::desdeEntidad).toList();
+    }
+
+    @Override
+    @Transactional(readOnly=true)
+    public boolean devolucionTotalAcreditada(Long ventaId) {
+        var original=comprobanteRepository.findByVentaIdAndReemplazadoFalse(ventaId).orElse(null);
+        if(original==null || !original.getEstadoSunat().valido()) return false;
+        var notas=notaCreditoRepository.findAllByComprobanteReferencia_IdOrderByIdAsc(original.getId());
+        if(notas.isEmpty() || notas.stream().anyMatch(n -> !n.parcial() || !n.getEstadoSunat().valido())) return false;
+        var suma=notas.stream().map(NotaCredito::getTotal).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+        if(suma.compareTo(original.getTotal())!=0) return false;
+        var devueltas=cantidadesDevueltas(notas);
+        return original.getVenta().getDetalles().stream().allMatch(d -> devueltas.getOrDefault(d.getId(),0).equals(d.getCantidad()));
+    }
+
+    @Override @Transactional(readOnly=true)
+    public java.util.Map<Long,ComprobantesDeVenta.DevolucionLinea> devolucionesDeVentas(List<Long> ventaIds) {
+        var resultado=new java.util.HashMap<Long,ComprobantesDeVenta.DevolucionLinea>();
+        if(ventaIds.isEmpty()) return resultado;
+        for(int inicio=0;inicio<ventaIds.size();inicio+=500) {
+            var ids=comprobanteRepository.findByVenta_IdInOrderByIdAsc(ventaIds.subList(inicio,Math.min(inicio+500,ventaIds.size())))
+                    .stream().map(Comprobante::getId).toList();
+            if(ids.isEmpty()) continue;
+            for(var n:notaCreditoRepository.conLineasDeComprobantes(ids)) for(var l:n.getLineas()) {
+                resultado.merge(l.getDetalleVentaId(),new ComprobantesDeVenta.DevolucionLinea(l.getCantidad(),l.getBase()),
+                    (a,b)->new ComprobantesDeVenta.DevolucionLinea(a.cantidad()+b.cantidad(),a.base().add(b.base())));
+            }
+        }
+        return resultado;
+    }
+
+    public record Reingreso(java.time.LocalDate fecha, String documento, String cliente, int cantidad, java.math.BigDecimal precio, String moneda) {}
+    @Transactional(readOnly = true)
+    public List<Reingreso> reingresosDeProducto(Long productoId) {
+        return notaCreditoRepository.conReingresoDeProducto(productoId).stream().flatMap(n -> {
+            var venta=n.getComprobanteReferencia().getVenta();
+            var ids=venta.getDetalles().stream().filter(d -> d.getProducto().getId().equals(productoId)).map(d -> d.getId()).toList();
+            return n.getLineas().stream().filter(l -> l.isReingresarStock() && ids.contains(l.getDetalleVentaId()))
+                    .map(l -> new Reingreso(n.getFechaEmision(),"Nota de crédito "+n.getSerie()+"-"+n.getNumero(),
+                            venta.getCliente().getNombreORazonSocial(),l.getCantidad(),l.getBase().divide(java.math.BigDecimal.valueOf(l.getCantidad()),2,java.math.RoundingMode.HALF_UP),venta.getMoneda().name()));
+        }).toList();
+    }
+    public record LineaDisponible(Long detalleVentaId, String descripcion, int vendida, int disponible,
+                                   java.math.BigDecimal precioBase, boolean permiteStock) {}
+    public record OpcionesNota(Long comprobanteId, String numero, String moneda, List<LineaDisponible> lineas) {}
+
+    @Transactional(readOnly = true)
+    public OpcionesNota opcionesNotaParcial(Long id) {
+        var c = comprobanteRepository.findById(id).orElseThrow(() -> new com.bomerp.config.RecursoNoEncontradoException("Comprobante no encontrado"));
+        exigirNotaParcial(c);
+        var previas = notaCreditoRepository.findAllByComprobanteReferencia_IdOrderByIdAsc(id);
+        var cantidades = cantidadesDevueltas(previas);
+        return new OpcionesNota(id, c.getSerie()+"-"+c.getNumero(), c.getVenta().getMoneda().name(),
+                c.getVenta().getDetalles().stream().map(d -> new LineaDisponible(d.getId(), d.getDescripcion(), d.getCantidad(),
+                        d.getCantidad()-cantidades.getOrDefault(d.getId(),0),
+                        d.calcularSubtotalDetalle().divide(java.math.BigDecimal.valueOf(d.getCantidad()),10,java.math.RoundingMode.HALF_UP),
+                        !d.getProducto().esServicio())).toList());
+    }
+
+    @Transactional
+    public NotaCreditoResponseDTO emitirNotaParcial(Long id,
+            com.bomerp.facturacion.notacredito.dto.NotaCreditoParcialRequest request, String usuario) {
+        var c = comprobanteRepository.findById(id).orElseThrow(() -> new com.bomerp.config.RecursoNoEncontradoException("Comprobante no encontrado"));
+        // El mismo orden y bloqueo de fila que Cobranza y anulación de ventas.
+        ventaService.obtenerParaCobro(c.getVenta().getId());
+        entityManager.refresh(c.getVenta(), jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        c = comprobanteRepository.bloquear(id).orElseThrow();
+        var repetida = notaCreditoRepository.findBySolicitudId(request.solicitudId().toString());
+        if (repetida.isPresent()) {
+            var n = repetida.get();
+            boolean iguales = n.getComprobanteReferencia().getId().equals(id) && n.getMotivo().equals(request.motivo().trim())
+                    && n.getLineas().size()==request.lineas().size() && request.lineas().stream().allMatch(l ->
+                    n.getLineas().stream().anyMatch(x -> x.getDetalleVentaId().equals(l.detalleVentaId())
+                            && x.getCantidad()==l.cantidad() && x.isReingresarStock()==l.reingresarStock()));
+            if (!iguales) throw new com.bomerp.config.ReglaNegocioException("Esta solicitud ya se utilizó con otros datos.");
+            return NotaCreditoResponseDTO.desdeEntidad(n);
+        }
+        exigirNotaParcial(c);
+        var previas = notaCreditoRepository.findAllByComprobanteReferencia_IdOrderByIdAsc(id);
+        if (previas.stream().anyMatch(n -> !n.parcial())) throw new com.bomerp.config.ReglaNegocioException("El comprobante ya tiene una nota de anulación total.");
+        var cantidades = cantidadesDevueltas(previas);
+        var vistas = new java.util.HashSet<Long>();
+        var stock = new java.util.HashMap<Long,Integer>();
+        var nota = new NotaCredito(); nota.setComprobanteReferencia(c); nota.setCodigoMotivo("07");
+        nota.setMotivo(request.motivo().trim()); nota.setSolicitudId(request.solicitudId().toString()); nota.setRegistradoPor(usuario);
+        for (var l : request.lineas()) {
+            if (!vistas.add(l.detalleVentaId())) throw new IllegalArgumentException("No repita una línea en la devolución.");
+            var d = c.getVenta().getDetalles().stream().filter(x -> x.getId().equals(l.detalleVentaId())).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("La línea no pertenece al comprobante."));
+            int anteriores = cantidades.getOrDefault(d.getId(),0);
+            if (l.cantidad()<=0 || l.cantidad()>d.getCantidad()-anteriores)
+                throw new com.bomerp.config.ReglaNegocioException("La cantidad supera lo disponible de: "+d.getDescripcion());
+            boolean servicio = d.getProducto().esServicio();
+            if (servicio && l.reingresarStock()) throw new IllegalArgumentException("Los servicios no ingresan al stock.");
+            var linea = new com.bomerp.facturacion.notacredito.entity.LineaNotaCredito();
+            linea.setDetalleVentaId(d.getId()); linea.setDescripcion(d.getDescripcion()); linea.setCantidad(l.cantidad());
+            linea.setUnidadMedida(servicio ? "ZZ" : "NIU"); linea.setReingresarStock(l.reingresarStock());
+            // Reparto acumulado de la base redondeada: nunca devuelve más céntimos que la línea original.
+            var divisor = java.math.BigDecimal.valueOf(d.getCantidad());
+            var acumulada = d.calcularSubtotalDetalle().multiply(java.math.BigDecimal.valueOf(anteriores+l.cantidad())).divide(divisor,2,java.math.RoundingMode.HALF_UP);
+            var previa = d.calcularSubtotalDetalle().multiply(java.math.BigDecimal.valueOf(anteriores)).divide(divisor,2,java.math.RoundingMode.HALF_UP);
+            linea.setBase(acumulada.subtract(previa)); nota.getLineas().add(linea);
+            if (l.reingresarStock()) stock.merge(d.getProducto().getId(),l.cantidad(),Integer::sum);
+        }
+        if (nota.getLineas().isEmpty()) throw new IllegalArgumentException("Seleccione al menos una línea.");
+        var baseAnterior = previas.stream().map(NotaCredito::calcularBase).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+        var igvAnterior = previas.stream().map(NotaCredito::calcularIgv).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+        var igv = Venta.calcularIgv(baseAnterior.add(nota.calcularBase())).subtract(igvAnterior);
+        nota.setTotal(nota.calcularBase().add(igv));
+        if (nota.getTotal().signum()<=0) throw new IllegalArgumentException("La nota debe tener un importe positivo.");
+        nota.setSerie(c.getTipo()==Comprobante.TipoComprobante.FACTURA ? serieNotaFactura : serieNotaBoleta);
+        nota.setNumero(correlativoService.siguiente(nota.getSerie()));
+        notaCreditoRepository.saveAndFlush(nota);
+        ventaService.registrarDevolucionParcial(c.getVenta().getId(),nota.getTotal(),stock);
+        envioSunat.programarNota(nota.getId());
+        return NotaCreditoResponseDTO.desdeEntidad(nota);
+    }
+
+    private static java.util.Map<Long,Integer> cantidadesDevueltas(List<NotaCredito> notas) {
+        var cantidades = new java.util.HashMap<Long,Integer>();
+        // Las notas rechazadas también reservan cantidades: la devolución comercial ya ocurrió.
+        notas.stream().flatMap(n -> n.getLineas().stream()).forEach(l -> cantidades.merge(l.getDetalleVentaId(),l.getCantidad(),Integer::sum));
+        return cantidades;
+    }
+
+    private static void exigirNotaParcial(Comprobante c) {
+        if (c.isReemplazado() || !c.getEstadoSunat().valido() || c.getVenta().getEstado()!=Venta.EstadoVenta.REGISTRADA)
+            throw new com.bomerp.config.ReglaNegocioException("Solo se devuelve sobre un comprobante vigente aceptado u observado de una venta registrada.");
     }
 
     /** Emisión manual desde la API: responde con el DTO (la entidad lleva la venta completa). */

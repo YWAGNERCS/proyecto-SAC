@@ -209,6 +209,7 @@ public class EnvioSunatService {
         Venta v = c.getVenta();
         if (v == null) return;
         org.hibernate.Hibernate.initialize(v);
+        org.hibernate.Hibernate.initialize(v.getCuotas());
         org.hibernate.Hibernate.initialize(v.getCliente());
         org.hibernate.Hibernate.initialize(v.getDetalles());
         v.getDetalles().forEach(d -> org.hibernate.Hibernate.initialize(d.getProducto()));
@@ -284,6 +285,7 @@ public class EnvioSunatService {
                 return Preparado.terminar(n.getEstadoSunat());
             }
             precargar(n.getComprobanteReferencia());
+            n.getLineas().size(); // ElementCollection usada al construir el XML fuera de la transacción.
             return Preparado.enviar(n);
         });
         if (p.paraEnviar() == null) return p.sinEnviar();

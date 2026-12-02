@@ -5,6 +5,7 @@ import com.bomerp.catalogo.producto.entity.Producto;
 import com.bomerp.clientes.general.integration.Cliente;
 import com.bomerp.config.empresa.EmpresaProperties;
 import com.bomerp.facturacion.comprobante.entity.Comprobante;
+import com.bomerp.facturacion.notacredito.entity.NotaCredito;
 import com.bomerp.facturacion.pdf.service.GeneradorPdfFacturacionService;
 import com.bomerp.ventas.detalleventa.entity.DetalleVenta;
 import com.bomerp.ventas.tributos.DeduccionTributariaService;
@@ -182,5 +183,82 @@ class FacturaDetraccionCreditoTest {
         Comprobante c = factura("SOLES","MANTENIMIENTO_REPARACION","CREDITO");
         c.getVenta().setFechaLimitePago(null);
         assertThatThrownBy(() -> new XmlComprobante(EMPRESA).factura(c,certificado)).hasMessageContaining("vencimiento");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FACTURA,F001,01","BOLETA,B001,03"})
+    void comprobanteOrdinarioTieneTipoTotalYFirmaCorrectos(String tipo,String serie,String codigo) throws Exception {
+        Comprobante c=factura("SOLES","NO_SUJETO","CONTADO");
+        c.setTipo(Comprobante.TipoComprobante.valueOf(tipo));c.setSerie(serie);
+        byte[] xml=new XmlComprobante(EMPRESA).factura(c,certificado);
+        var factory=DocumentBuilderFactory.newInstance();factory.setNamespaceAware(true);
+        var doc=factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));var xp=XPathFactory.newInstance().newXPath();
+        assertThat(xp.evaluate("//*[local-name()='InvoiceTypeCode']",doc)).isEqualTo(codigo);
+        assertThat(xp.evaluate("//*[local-name()='InvoiceTypeCode']/@listID",doc)).isEqualTo("0101");
+        assertThat(new BigDecimal(xp.evaluate("//*[local-name()='LegalMonetaryTotal']/*[local-name()='PayableAmount']",doc))).isEqualByComparingTo(c.getTotal());
+        assertThat(xp.evaluate("count(//*[local-name()='PaymentTerms'][*[local-name()='ID']='Detraccion'])",doc)).isEqualTo("0");
+        verificarFirma(doc);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"SOLES,FACTURA,F001,FC01,01","DOLARES,FACTURA,F001,FC01,01","SOLES,BOLETA,B001,BC01,03"})
+    void notaCreditoFirmadaAnulaElOriginalConSuReceptorYMoneda(String moneda,String tipo,String serie,String serieNota,String codigo) throws Exception {
+        Comprobante c=factura(moneda,"NO_SUJETO","CREDITO");
+        c.setTipo(Comprobante.TipoComprobante.valueOf(tipo));c.setSerie(serie);
+        c.getVenta().getCliente().setNombreORazonSocial("Nombre cambiado después de emitir");
+        var nota=new NotaCredito();nota.setComprobanteReferencia(c);nota.setSerie(serieNota);nota.setNumero("00000001");
+        nota.setFechaEmision(LocalDate.of(2026,11,28));nota.setMotivo("Anulación total de prueba");nota.setTotal(c.getTotal());
+        byte[] xml=new XmlComprobante(EMPRESA).notaCredito(nota,certificado);
+        var factory=DocumentBuilderFactory.newInstance();factory.setNamespaceAware(true);
+        var doc=factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));var xp=XPathFactory.newInstance().newXPath();
+        String referencia="//*[local-name()='BillingReference']/*[local-name()='InvoiceDocumentReference']";
+        assertThat(doc.getDocumentElement().getLocalName()).isEqualTo("CreditNote");
+        assertThat(xp.evaluate(referencia+"/*[local-name()='ID']",doc)).isEqualTo(serie+"-1");
+        assertThat(xp.evaluate(referencia+"/*[local-name()='DocumentTypeCode']",doc)).isEqualTo(codigo);
+        assertThat(xp.evaluate("//*[local-name()='DiscrepancyResponse']/*[local-name()='ResponseCode']",doc)).isEqualTo("01");
+        assertThat(xp.evaluate("//*[local-name()='DocumentCurrencyCode']",doc)).isEqualTo(moneda.equals("SOLES")?"PEN":"USD");
+        assertThat(new BigDecimal(xp.evaluate("//*[local-name()='LegalMonetaryTotal']/*[local-name()='PayableAmount']",doc))).isEqualByComparingTo(nota.getTotal());
+        assertThat(new String(xml,java.nio.charset.StandardCharsets.ISO_8859_1)).contains("CLIENTE DE DEMOSTRACIÓN SAC").doesNotContain("Nombre cambiado después de emitir");
+        verificarFirma(doc);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FACTURA,F001,FC01,01", "BOLETA,B001,BC01,03"})
+    void notaParcialFirmaSoloLasLineasDevueltas(String tipo,String serie,String serieNota,String codigo) throws Exception {
+        var c=factura("SOLES","NO_SUJETO","CREDITO"); c.setTipo(Comprobante.TipoComprobante.valueOf(tipo));c.setSerie(serie);
+        var n=new NotaCredito();n.setComprobanteReferencia(c);n.setSerie(serieNota);n.setNumero("2");n.setCodigoMotivo("07");
+        n.setMotivo("Devolución por ítem de prueba");n.setTotal(new java.math.BigDecimal("295.00"));
+        var l=new com.bomerp.facturacion.notacredito.entity.LineaNotaCredito();l.setDetalleVentaId(1L);l.setDescripcion("Servicio devuelto");
+        l.setUnidadMedida("ZZ");l.setCantidad(1);l.setBase(new java.math.BigDecimal("250.00"));n.getLineas().add(l);
+        var factory=DocumentBuilderFactory.newInstance();factory.setNamespaceAware(true);
+        var doc=factory.newDocumentBuilder().parse(new ByteArrayInputStream(new XmlComprobante(EMPRESA).notaCredito(n,certificado)));
+        var xp=XPathFactory.newInstance().newXPath();
+        assertThat(xp.evaluate("//*[local-name()='DiscrepancyResponse']/*[local-name()='ResponseCode']",doc)).isEqualTo("07");
+        assertThat(xp.evaluate("//*[local-name()='InvoiceDocumentReference']/*[local-name()='DocumentTypeCode']",doc)).isEqualTo(codigo);
+        assertThat(xp.evaluate("count(//*[local-name()='CreditNoteLine'])",doc)).isEqualTo("1");
+        assertThat(xp.evaluate("//*[local-name()='PayableAmount']",doc)).isEqualTo("295.00");
+        verificarFirma(doc);
+    }
+
+    @org.junit.jupiter.api.Test
+    void facturaFirmadaIncluyeLasCuotasPactadas() throws Exception {
+        var c=factura("SOLES","NO_SUJETO","CREDITO");var v=c.getVenta();
+        v.setFechaVenta(java.time.LocalDate.now());
+        v.pactarCuotas(java.util.List.of(new com.bomerp.ventas.venta.entity.CuotaCredito(java.time.LocalDate.now().plusDays(30),new BigDecimal("590")),new com.bomerp.ventas.venta.entity.CuotaCredito(java.time.LocalDate.now().plusDays(60),new BigDecimal("590"))));
+        var pdfCuotas=new GeneradorPdfFacturacionService(EMPRESA).generarFacturaPdfBytes(c);
+        java.nio.file.Files.createDirectories(java.nio.file.Path.of("target/revision-cuotas"));
+        java.nio.file.Files.write(java.nio.file.Path.of("target/revision-cuotas/factura-cuotas.pdf"),pdfCuotas);
+        assertThat(texto(pdfCuotas)).contains("Cuota 001", "Cuota 002", "590.00");
+        byte[] xml=new XmlComprobante(EMPRESA).factura(c,certificado);
+        var f=DocumentBuilderFactory.newInstance();f.setNamespaceAware(true);var d=f.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+        var x=XPathFactory.newInstance().newXPath();
+        assertThat(x.evaluate("count(//*[local-name()='PaymentMeansID'][starts-with(text(),'Cuota')])",d)).isEqualTo("2");
+        assertThat(x.evaluate("//*[local-name()='PaymentTerms'][*[local-name()='PaymentMeansID']='Cuota002']/*[local-name()='Amount']",d)).isEqualTo("590.00");
+        verificarFirma(d);
+    }
+    private static void verificarFirma(org.w3c.dom.Document doc) throws Exception {
+        var contexto=new DOMValidateContext(certificado.certificado().getPublicKey(),doc.getElementsByTagNameNS(XMLSignature.XMLNS,"Signature").item(0));
+        contexto.setProperty("org.jcp.xml.dsig.secureValidation",false);
+        assertThat(XMLSignatureFactory.getInstance("DOM").unmarshalXMLSignature(contexto).validate(contexto)).isTrue();
     }
 }

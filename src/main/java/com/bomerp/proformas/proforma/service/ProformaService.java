@@ -258,10 +258,14 @@ public class ProformaService {
         }
 
         boolean marcarCorreo = estadoCorreo.startsWith("ENVIADO");
-        if (marcarCorreo) {
+        if (porCorreo) {
+            String ultimoEstado = estadoCorreo;
             escritura.executeWithoutResult(estado -> {
                 Proforma proforma = obtenerOFallar(proformaId);
-                proforma.setEnviadoCorreo(true);
+                if(marcarCorreo) proforma.setEnviadoCorreo(true);
+                proforma.setUltimoEstadoCorreo(ultimoEstado);
+                proforma.setUltimoIntentoCorreo(java.time.LocalDateTime.now(java.time.ZoneId.of("America/Lima")));
+                proforma.setUltimoDestinatarioCorreo(envio.correo());
                 proformaRepository.save(proforma);
             });
         }

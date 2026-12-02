@@ -119,11 +119,12 @@ public class SecurityConfig {
                 // Operaciones del dueño (auditoría C2). Cada una acepta además su permiso delegable
                 // (Permiso.rol(), p. ej. PERM_ANULAR_VENTAS): Lisandro puede dárselo a un asistente sin hacerlo ADMIN.
                 // Catálogo (módulo no transaccional): consultar = cualquier usuario; modificar = ADMIN o PERM_CATALOGO
-                .requestMatchers(HttpMethod.GET, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**").authenticated()
-                .requestMatchers(HttpMethod.POST, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**").hasAnyRole(conPermiso(Permiso.CATALOGO))
-                .requestMatchers(HttpMethod.PUT, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**").hasAnyRole(conPermiso(Permiso.CATALOGO))
-                .requestMatchers(HttpMethod.DELETE, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**").hasAnyRole(conPermiso(Permiso.CATALOGO))
-                .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/ventas/*/anular").hasAnyRole(conPermiso(Permiso.ANULAR_VENTAS))
+                .requestMatchers(HttpMethod.GET, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**", "/api/v1/admin/areas-producto/**").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**", "/api/v1/admin/areas-producto/**").hasAnyRole(conPermiso(Permiso.CATALOGO))
+                .requestMatchers(HttpMethod.PUT, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**", "/api/v1/admin/areas-producto/**").hasAnyRole(conPermiso(Permiso.CATALOGO))
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**", "/api/v1/admin/areas-producto/**").hasAnyRole(conPermiso(Permiso.CATALOGO))
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/admin/ventas/*/anular", "/api/v1/admin/ventas/*/cerrar-devolucion").hasAnyRole(conPermiso(Permiso.ANULAR_VENTAS))
+                .requestMatchers(HttpMethod.POST, "/api/v1/admin/facturacion/*/devolucion-parcial").hasAnyRole(conPermiso(Permiso.ANULAR_VENTAS))
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/admin/clientes/**", "/api/v1/admin/proveedores/**").hasAnyRole(conPermiso(Permiso.ELIMINAR))
                 // Devolver dinero de una venta anulada (auditoría A8)
                 .requestMatchers(HttpMethod.POST, "/api/v1/admin/cobranza/devoluciones/**").hasAnyRole(conPermiso(Permiso.DEVOLUCIONES))

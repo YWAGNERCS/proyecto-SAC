@@ -35,6 +35,11 @@ public class ExcelBuilder {
 
     public enum Tipo { TEXTO, ENTERO, MONEDA, FECHA, TIPO_CAMBIO }
 
+    /** Fórmula interna del reporte; el contenido del usuario siempre se exporta como texto. */
+    public record Formula(String expresion) {}
+    public static Formula formula(String expresion) { return new Formula(expresion); }
+    public void recalcularFormulas() { libro.getCreationHelper().createFormulaEvaluator().evaluateAll(); }
+
     public record Columna(String titulo, Tipo tipo) {}
 
     public static Columna texto(String titulo) { return new Columna(titulo, Tipo.TEXTO); }
@@ -55,8 +60,7 @@ public class ExcelBuilder {
     private final CellStyle estiloFecha;
     private final CellStyle estiloEntero;
     private final CellStyle estiloTipoCambio;
-    private final CellStyle estiloTotalTexto;
-    private final CellStyle estiloTotalMoneda;
+    private final CellStyle estiloSeccion;
     private final CellStyle[][] estilosDatos = new CellStyle[2][Tipo.values().length];
     private final CellStyle[] estilosTotales = new CellStyle[Tipo.values().length];
     private int logo = -1;
@@ -64,112 +68,62 @@ public class ExcelBuilder {
     public ExcelBuilder() {
         DataFormat formato = libro.createDataFormat();
         libro.setMissingCellPolicy(Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
-
-        Font fuenteTitulo = libro.createFont();
-        fuenteTitulo.setFontName("Arial");
-        fuenteTitulo.setColor(IndexedColors.DARK_BLUE.getIndex());
-        fuenteTitulo.setBold(true);
-        fuenteTitulo.setFontHeightInPoints((short) 14);
-        estiloTitulo = libro.createCellStyle();
-        estiloTitulo.setFont(fuenteTitulo);
-
-        Font fuenteGris = libro.createFont();
-        fuenteGris.setFontName("Arial");
-        fuenteGris.setFontHeightInPoints((short) 10);
-        fuenteGris.setItalic(true);
-        fuenteGris.setColor(IndexedColors.GREY_50_PERCENT.getIndex());
-        estiloSubtitulo = libro.createCellStyle();
-        estiloSubtitulo.setFont(fuenteGris);
-
-        Font fuenteBlanca = libro.createFont();
-        fuenteBlanca.setFontName("Arial");
-        fuenteBlanca.setFontHeightInPoints((short) 10);
-        fuenteBlanca.setBold(true);
-        fuenteBlanca.setColor(IndexedColors.WHITE.getIndex());
-        estiloEncabezado = libro.createCellStyle();
-        estiloEncabezado.setFont(fuenteBlanca);
-        estiloEncabezado.setFillForegroundColor(IndexedColors.DARK_BLUE.getIndex());
+        Font normal=libro.getFontAt(0);
+        normal.setFontName("Arial"); normal.setFontHeightInPoints((short)11);
+        Font texto=fuente(11,false,"253342"), negrita=fuente(11,true,"173B56");
+        estiloTitulo=libro.createCellStyle(); estiloTitulo.setFont(fuente(16,true,"173B56"));
+        estiloSubtitulo=libro.createCellStyle(); estiloSubtitulo.setFont(fuente(10,false,"566574"));
+        estiloSubtitulo.setWrapText(true); estiloSubtitulo.setVerticalAlignment(VerticalAlignment.CENTER);
+        estiloEncabezado=libro.createCellStyle(); estiloEncabezado.setFont(negrita);
+        ((XSSFCellStyle)estiloEncabezado).setFillForegroundColor(color("E9EFF4"));
         estiloEncabezado.setFillPattern(FillPatternType.SOLID_FOREGROUND);
         estiloEncabezado.setAlignment(HorizontalAlignment.CENTER);
         estiloEncabezado.setVerticalAlignment(VerticalAlignment.CENTER);
-        estiloEncabezado.setWrapText(true);
-
-        estiloMoneda = libro.createCellStyle();
-        estiloMoneda.setDataFormat(formato.getFormat("#,##0.00"));
-        estiloFecha = libro.createCellStyle();
-        estiloFecha.setDataFormat(formato.getFormat("dd/mm/yyyy"));
-        estiloFecha.setAlignment(HorizontalAlignment.CENTER);
-        estiloTipoCambio = libro.createCellStyle();
-        estiloTipoCambio.setDataFormat(formato.getFormat("0.000"));
-        estiloEntero = libro.createCellStyle();
-        estiloEntero.setDataFormat(formato.getFormat("#,##0"));
-
-        Font fuenteNegrita = libro.createFont();
-        fuenteNegrita.setBold(true);
-        estiloTotalTexto = libro.createCellStyle();
-        estiloTotalTexto.setFont(fuenteNegrita);
-        estiloTotalTexto.setBorderTop(BorderStyle.THIN);
-        estiloTotalMoneda = libro.createCellStyle();
-        estiloTotalMoneda.cloneStyleFrom(estiloMoneda);
-        estiloTotalMoneda.setFont(fuenteNegrita);
-        estiloTotalMoneda.setBorderTop(BorderStyle.THIN);
-
-        // Una misma identidad para todos los reportes, con estilos reutilizados por libro.
-        fuenteTitulo.setFontName("Arial");
-        fuenteTitulo.setColor(IndexedColors.DARK_BLUE.getIndex());
-        fuenteGris.setFontName("Arial");
-        fuenteGris.setFontHeightInPoints((short) 10);
-        fuenteBlanca.setFontName("Arial");
-        fuenteBlanca.setFontHeightInPoints((short) 10);
-        ((XSSFCellStyle) estiloEncabezado).setFillForegroundColor(color("15364F"));
-        estiloSubtitulo.setWrapText(true);
-        for (Tipo tipo : Tipo.values()) {
-            CellStyle base = switch (tipo) {
-                case ENTERO -> estiloEntero;
-                case MONEDA -> estiloMoneda;
-                case FECHA -> estiloFecha;
-                case TIPO_CAMBIO -> estiloTipoCambio;
+        estiloEncabezado.setWrapText(true); estiloEncabezado.setBorderBottom(BorderStyle.THIN);
+        estiloEncabezado.setBottomBorderColor(IndexedColors.GREY_40_PERCENT.getIndex());
+        estiloSeccion=libro.createCellStyle(); estiloSeccion.setFont(fuente(11,true,"FFFFFF"));
+        ((XSSFCellStyle)estiloSeccion).setFillForegroundColor(color("244D69"));
+        estiloSeccion.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        estiloSeccion.setVerticalAlignment(VerticalAlignment.CENTER); estiloSeccion.setIndention((short)1);
+        estiloMoneda=libro.createCellStyle(); estiloMoneda.setDataFormat(formato.getFormat("#,##0.00"));
+        estiloFecha=libro.createCellStyle(); estiloFecha.setDataFormat(formato.getFormat("dd/mm/yyyy"));
+        estiloEntero=libro.createCellStyle(); estiloEntero.setDataFormat(formato.getFormat("#,##0"));
+        estiloTipoCambio=libro.createCellStyle(); estiloTipoCambio.setDataFormat(formato.getFormat("0.000"));
+        for(Tipo tipo:Tipo.values()) {
+            CellStyle base=switch(tipo) {
+                case MONEDA -> estiloMoneda; case FECHA -> estiloFecha;
+                case ENTERO -> estiloEntero; case TIPO_CAMBIO -> estiloTipoCambio;
                 default -> libro.createCellStyle();
             };
-            for (int banda = 0; banda < 2; banda++) {
-                XSSFCellStyle estilo = (XSSFCellStyle) libro.createCellStyle();
-                estilo.cloneStyleFrom(base);
-                Font fuente = libro.createFont();
-                fuente.setFontName("Arial");
-                fuente.setFontHeightInPoints((short) 10);
-                fuente.setColor(IndexedColors.GREY_80_PERCENT.getIndex());
-                estilo.setFont(fuente);
-                estilo.setVerticalAlignment(VerticalAlignment.CENTER);
-                estilo.setAlignment(tipo == Tipo.TEXTO ? HorizontalAlignment.LEFT
-                        : tipo == Tipo.FECHA ? HorizontalAlignment.CENTER : HorizontalAlignment.RIGHT);
-                estilo.setWrapText(tipo == Tipo.TEXTO);
-                estilo.setFillForegroundColor(color(banda == 0 ? "FFFFFF" : "EFF4F8"));
+            for(int banda=0;banda<2;banda++) {
+                XSSFCellStyle estilo=(XSSFCellStyle)libro.createCellStyle(); estilo.cloneStyleFrom(base);
+                estilo.setFont(texto); estilo.setVerticalAlignment(VerticalAlignment.CENTER);
+                estilo.setAlignment(tipo==Tipo.TEXTO?HorizontalAlignment.LEFT:tipo==Tipo.FECHA?HorizontalAlignment.CENTER:HorizontalAlignment.RIGHT);
+                estilo.setWrapText(tipo==Tipo.TEXTO);
+                estilo.setFillForegroundColor(color(banda==0?"FFFFFF":"F7F9FB"));
                 estilo.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-                estilosDatos[banda][tipo.ordinal()] = estilo;
+                estilosDatos[banda][tipo.ordinal()]=estilo;
             }
-            XSSFCellStyle total = (XSSFCellStyle) libro.createCellStyle();
-            total.cloneStyleFrom(estilosDatos[0][tipo.ordinal()]);
-            Font fuente = libro.createFont();
-            fuente.setFontName("Arial");
-            fuente.setFontHeightInPoints((short) 10);
-            fuente.setBold(true);
-            fuente.setColor(IndexedColors.DARK_BLUE.getIndex());
-            total.setFont(fuente);
-            total.setFillForegroundColor(color("DDE9F2"));
-            total.setBorderTop(BorderStyle.MEDIUM);
-            total.setTopBorderColor(IndexedColors.DARK_BLUE.getIndex());
-            estilosTotales[tipo.ordinal()] = total;
+            XSSFCellStyle total=(XSSFCellStyle)libro.createCellStyle();total.cloneStyleFrom(estilosDatos[0][tipo.ordinal()]);
+            total.setFont(negrita);total.setFillForegroundColor(color("E5EEF5"));
+            total.setBorderTop(BorderStyle.THIN);total.setTopBorderColor(IndexedColors.GREY_40_PERCENT.getIndex());
+            estilosTotales[tipo.ordinal()]=total;
         }
-        try (InputStream imagen = ExcelBuilder.class.getResourceAsStream("/static/images/logo.png")) {
-            if (imagen != null) logo = libro.addPicture(imagen.readAllBytes(), Workbook.PICTURE_TYPE_PNG);
-        } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo leer el logo de JD", e);
-        }
+        try(InputStream imagen=ExcelBuilder.class.getResourceAsStream("/static/images/logo.png")) {
+            if(imagen!=null) logo=libro.addPicture(imagen.readAllBytes(),Workbook.PICTURE_TYPE_PNG);
+        } catch(IOException e) {throw new UncheckedIOException("No se pudo leer el logo de JD",e);}
+    }
+    private Font fuente(int puntos,boolean negrita,String hex) {
+        XSSFFont fuente=(XSSFFont)libro.createFont();fuente.setFontName("Arial");
+        fuente.setFontHeightInPoints((short)puntos);fuente.setBold(negrita);fuente.setColor(color(hex));return fuente;
     }
 
     private static XSSFColor color(String hex) {
         return new XSSFColor(java.util.HexFormat.of().parseHex(hex), new DefaultIndexedColorMap());
     }
+
+    /** Hoja con distribución propia, para paneles con tablas paralelas. */
+    public XSSFSheet hojaLibre(String nombre) { return ((XSSFWorkbook)libro).createSheet(nombre); }
 
     public Hoja hoja(String nombre, String titulo, String subtitulo, Columna... columnas) {
         Hoja hoja = new Hoja(libro.createSheet(nombre), titulo, subtitulo, columnas);
@@ -211,7 +165,16 @@ public class ExcelBuilder {
         private final Columna[] columnas;
         private int siguienteFila = FILA_ENCABEZADO + 1;
         private int filasTotal = 0;
+        private boolean esResumen;
+        private final java.util.Set<Integer> filasSeccion=new java.util.HashSet<>();
         private final List<String> notas = new ArrayList<>();
+        private java.util.function.Consumer<XSSFSheet> presentacion;
+
+        /** Ajustes locales de presentación, después de calcular anchos, alturas y filtros. */
+        public Hoja presentacion(java.util.function.Consumer<XSSFSheet> ajustes) {
+            presentacion = ajustes;
+            return this;
+        }
 
         private Hoja(Sheet hoja, String titulo, String subtitulo, Columna[] columnas) {
             this.hoja = hoja;
@@ -219,11 +182,12 @@ public class ExcelBuilder {
 
             hoja.setDisplayGridlines(false);
             hoja.setPrintGridlines(false);
-            hoja.setDefaultRowHeightInPoints(25);
+            hoja.setDefaultRowHeightInPoints(24);
+            hoja.setZoom(100);
             ((XSSFSheet) hoja).setTabColor(color("15364F"));
-            hoja.createRow(0).setHeightInPoints(30);
-            hoja.createRow(1).setHeightInPoints(20);
-            hoja.createRow(2).setHeightInPoints(16);
+            hoja.createRow(0).setHeightInPoints(22);
+            hoja.createRow(1).setHeightInPoints(16);
+            hoja.createRow(2).setHeightInPoints(6);
             Row tituloFila = hoja.createRow(3);
             tituloFila.setHeightInPoints(27);
             Cell celdaTitulo = tituloFila.createCell(0);
@@ -231,18 +195,18 @@ public class ExcelBuilder {
             celdaTitulo.setCellStyle(estiloTitulo);
 
             Row subFila = hoja.createRow(4);
-            subFila.setHeightInPoints(34);
+            subFila.setHeightInPoints(32);
             Cell celdaSub = subFila.createCell(0);
-            celdaSub.setCellValue("JD Refrigeración S.A.C. · " + subtitulo
-                    + " · generado el " + LocalDateTime.now().format(GENERADO));
+            celdaSub.setCellValue(subtitulo + "\nGenerado el " + LocalDateTime.now().format(GENERADO));
             celdaSub.setCellStyle(estiloSubtitulo);
             if (columnas.length > 1) {
                 hoja.addMergedRegion(new CellRangeAddress(3, 3, 0, columnas.length - 1));
                 hoja.addMergedRegion(new CellRangeAddress(4, 4, 0, columnas.length - 1));
             }
 
+            hoja.createRow(5).setHeightInPoints(8);
             Row encabezado = hoja.createRow(FILA_ENCABEZADO);
-            encabezado.setHeightInPoints(30);
+            encabezado.setHeightInPoints(34);
             for (int i = 0; i < columnas.length; i++) {
                 Cell c = encabezado.createCell(i);
                 c.setCellValue(columnas[i].titulo());
@@ -275,10 +239,26 @@ public class ExcelBuilder {
         public Hoja filaTotal(Object... valores) {
             // Deja una fila en blanco entre los datos y el primer total
             Row fila = hoja.createRow(siguienteFila + 1 + filasTotal++);
-            fila.setHeightInPoints(42);
+            fila.setHeightInPoints(28);
             for (int i = 0; i < columnas.length; i++) {
                 escribir(fila.createCell(i), i < valores.length ? valores[i] : null, columnas[i].tipo(), true);
             }
+            return this;
+        }
+
+        /** Resúmenes compactos: sin filtros sobre subtotales ni paneles que consuman espacio. */
+        public Hoja resumen() { esResumen=true; hoja.createFreezePane(0,0);return this; }
+        public Hoja seccion(String titulo) {
+            Row fila=hoja.createRow(siguienteFila++); fila.setHeightInPoints(27);
+            filasSeccion.add(fila.getRowNum());
+            for(int i=0;i<columnas.length;i++) fila.createCell(i).setCellStyle(estiloSeccion);
+            fila.getCell(0,Row.MissingCellPolicy.RETURN_NULL_AND_BLANK).setCellValue(titulo);
+            if(columnas.length>1) hoja.addMergedRegion(new CellRangeAddress(fila.getRowNum(),fila.getRowNum(),0,columnas.length-1));
+            return this;
+        }
+        public Hoja destacar(Object... valores) {
+            Row fila=hoja.createRow(siguienteFila++); fila.setHeightInPoints(28);
+            for(int i=0;i<columnas.length;i++) escribir(fila.createCell(i),i<valores.length?valores[i]:null,columnas[i].tipo(),true);
             return this;
         }
 
@@ -293,10 +273,14 @@ public class ExcelBuilder {
         }
 
         private void escribir(Cell celda, Object valor, Tipo tipo, boolean total) {
-            Tipo formato = valor != null && !(valor instanceof Number) && !(valor instanceof LocalDate)
+            Tipo formato = valor != null && !(valor instanceof Number) && !(valor instanceof Formula) && !(valor instanceof LocalDate)
                     ? Tipo.TEXTO : tipo;
             celda.setCellStyle(total ? estilosTotales[formato.ordinal()]
                     : estilosDatos[(celda.getRowIndex() - FILA_ENCABEZADO - 1) % 2][formato.ordinal()]);
+            if (valor instanceof Formula f) {
+                celda.setCellFormula(f.expresion());
+                return;
+            }
             if (valor == null) {
                 return;
             }
@@ -312,14 +296,25 @@ public class ExcelBuilder {
         }
 
         private void cerrar() {
-            if (cantidadFilas() > 0) {
+            if (!esResumen && cantidadFilas() > 0) {
                 hoja.setAutoFilter(new CellRangeAddress(FILA_ENCABEZADO, siguienteFila - 1, 0, columnas.length - 1));
             }
-            for (int i = 0; i < columnas.length; i++) {
+            for(int i=0;i<columnas.length;i++) {
                 hoja.autoSizeColumn(i);
-                // Límites para que un nombre muy largo no deje una columna inmanejable
-                int ancho = Math.max(hoja.getColumnWidth(i), (columnas[i].tipo() == Tipo.MONEDA ? 16 : 14) * 256);
-                hoja.setColumnWidth(i, Math.min(ancho + 512, 60 * 256));
+                int min=columnas[i].tipo()==Tipo.MONEDA?16:columnas[i].tipo()==Tipo.FECHA?14:10;
+                int max=columnas[i].tipo()==Tipo.TEXTO?36:columnas[i].tipo()==Tipo.MONEDA?20:16;
+                String nombre=columnas[i].titulo().toLowerCase(java.util.Locale.ROOT);
+                if(nombre.contains("cliente")||nombre.contains("proveedor")||nombre.contains("producto")||nombre.contains("concepto")) {min=28;max=46;}
+                if(esResumen && i==0) {min=54;max=54;}
+                if(nombre.contains("moneda")) {min=12;max=16;}
+                hoja.setColumnWidth(i,Math.max(min*256,Math.min(hoja.getColumnWidth(i)+768,max*256)));
+            }
+            // Los rótulos de totales no se comprimen dentro de la estrecha columna de ID.
+            for(int r=siguienteFila+1;r<=siguienteFila+filasTotal;r++) {
+                Row total=hoja.getRow(r);if(total==null) continue;
+                int fin=0;
+                while(fin+1<columnas.length && total.getCell(fin+1,Row.MissingCellPolicy.RETURN_BLANK_AS_NULL)==null) fin++;
+                if(fin>0) hoja.addMergedRegion(new CellRangeAddress(r,r,0,fin));
             }
             if (logo >= 0) {
                 ClientAnchor ancla = libro.getCreationHelper().createClientAnchor();
@@ -328,7 +323,7 @@ public class ExcelBuilder {
                 ancla.setAnchorType(ClientAnchor.AnchorType.MOVE_DONT_RESIZE);
                 // El PNG corporativo no declara una resolución utilizable por resize().
                 // Fijar sus dimensiones conserva la proporción y evita imágenes de tamaño cero.
-                double restante = 230;
+                double restante = 190;
                 int columnaFinal = 0;
                 while (restante > hoja.getColumnWidthInPixels(columnaFinal)) {
                     restante -= hoja.getColumnWidthInPixels(columnaFinal++);
@@ -336,20 +331,24 @@ public class ExcelBuilder {
                 ancla.setCol2(columnaFinal);
                 ancla.setDx2(org.apache.poi.util.Units.pixelToEMU((int)restante));
                 ancla.setRow2(2);
-                ancla.setDy2(org.apache.poi.util.Units.pixelToEMU(10));
+                ancla.setDy2(org.apache.poi.util.Units.pixelToEMU(0));
                 hoja.createDrawingPatriarch().createPicture(ancla, logo);
             }
-            // Ajustar las filas descriptivas al ancho final, también en nombres largos.
-            for (Row fila : hoja) {
-                if (fila.getRowNum() <= FILA_ENCABEZADO) continue;
-                int lineas = 1;
-                for (Cell celda : fila) {
-                    if (celda.getCellType() == CellType.STRING) {
-                        int capacidad = Math.max(1, hoja.getColumnWidth(celda.getColumnIndex()) / 256 - 2);
-                        lineas = Math.max(lineas, (int) Math.ceil((double) celda.getStringCellValue().length() / capacidad));
+            // El contenido determina la altura, sin cortar nombres ni inflar todos los registros.
+            for(Row fila:hoja) {
+                if(fila.getRowNum()<=FILA_ENCABEZADO || filasSeccion.contains(fila.getRowNum())) continue;
+                int lineas=1;
+                for(Cell celda:fila) if(celda.getCellType()==CellType.STRING) {
+                    int capacidad=hoja.getColumnWidth(celda.getColumnIndex())/256;
+                    for(var region:hoja.getMergedRegions()) if(region.isInRange(celda)) {
+                        capacidad=0; for(int c=region.getFirstColumn();c<=region.getLastColumn();c++) capacidad+=hoja.getColumnWidth(c)/256;
                     }
+                    int cantidad=0;
+                    for(String parrafo:celda.getStringCellValue().split("\\R",-1))
+                        cantidad+=Math.max(1,(int)Math.ceil((double)parrafo.length()/Math.max(1,capacidad-3)));
+                    lineas=Math.max(lineas,cantidad);
                 }
-                fila.setHeightInPoints(Math.max(fila.getHeightInPoints(), 15 * lineas + 10));
+                fila.setHeightInPoints(Math.max(fila.getHeightInPoints(),15*lineas+8));
             }
             for (String nota : notas) {
                 Row fila = hoja.createRow(hoja.getLastRowNum() + 2);
@@ -365,6 +364,7 @@ public class ExcelBuilder {
                 fila.setHeightInPoints(15 * (float)Math.ceil((double)nota.length() / Math.max(1, capacidad - 2)) + 10);
             }
             libro.setPrintArea(libro.getSheetIndex(hoja), 0, columnas.length - 1, 0, hoja.getLastRowNum());
+            if (presentacion != null) presentacion.accept((XSSFSheet) hoja);
         }
     }
 }

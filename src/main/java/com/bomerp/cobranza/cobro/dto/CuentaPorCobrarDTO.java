@@ -26,5 +26,7 @@ public record CuentaPorCobrarDTO(
         BigDecimal deduccionPendiente,
         BigDecimal netoPorCobrar,
         BigDecimal montoDetraccionSoles,
-        BigDecimal tipoCambio
+        BigDecimal tipoCambio,
+        BigDecimal creditoDevoluciones,
+        java.util.List<com.bomerp.ventas.venta.entity.Venta.CuotaSaldo> cuotas
 ) {}

@@ -1,0 +1,8 @@
+-- Como propietario del esquema; conserva los registros e importes anteriores.
+WHENEVER SQLERROR EXIT SQL.SQLCODE
+DECLARE n NUMBER;
+BEGIN
+ SELECT COUNT(*) INTO n FROM user_tab_columns WHERE table_name='VENTAS' AND column_name='DEVUELTA_TOTALMENTE';
+ IF n=0 THEN EXECUTE IMMEDIATE 'ALTER TABLE VENTAS ADD (DEVUELTA_TOTALMENTE BOOLEAN DEFAULT FALSE)'; END IF;
+END;
+/

@@ -57,9 +57,33 @@ public class NotaCredito {
     private String enlaceXml;
 
     /** Comprobante que esta nota anula (una sola nota por comprobante: anulación total). */
-    @OneToOne
-    @JoinColumn(name = "comprobante_id", nullable = false, unique = true)
+    @ManyToOne
+    @JoinColumn(name = "comprobante_id", nullable = false)
     private Comprobante comprobanteReferencia;
+
+    @Column(name = "codigo_motivo", nullable = false, length = 2)
+    private String codigoMotivo = "01";
+
+    /** Evita duplicar una devolución si el navegador repite la solicitud. */
+    @Column(name = "solicitud_id", unique = true, length = 36)
+    private String solicitudId;
+
+    @Column(name = "registrado_por", length = 100)
+    private String registradoPor;
+
+    @ElementCollection
+    @CollectionTable(name = "LINEAS_NOTA_CREDITO", joinColumns = @JoinColumn(name = "nota_id"))
+    @OrderColumn(name = "orden")
+    private java.util.List<LineaNotaCredito> lineas = new java.util.ArrayList<>();
+
+    public boolean parcial() { return "07".equals(codigoMotivo); }
+
+    public BigDecimal calcularBase() {
+        return parcial() ? lineas.stream().map(LineaNotaCredito::getBase).reduce(BigDecimal.ZERO, BigDecimal::add)
+                : comprobanteReferencia.getVenta().calcularSubtotal();
+    }
+
+    public BigDecimal calcularIgv() { return total.subtract(calcularBase()); }
 
     /** Respuesta de SUNAT al último envío (código, mensaje, XML firmado y CDR). */
     @Embedded

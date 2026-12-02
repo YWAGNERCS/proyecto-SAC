@@ -79,6 +79,14 @@ public class MantenimientoService {
         return lista.stream().map(MantenimientoResponseDTO::desdeEntidad).toList();
     }
 
+    /** No limita el calendario a próximos días: conserva también el historial realizado/cancelado. */
+    @Transactional(readOnly = true)
+    public List<MantenimientoResponseDTO> deVenta(Long ventaId) {
+        if (ventaId == null || ventaId <= 0) throw new IllegalArgumentException("La venta no es válida.");
+        return mantenimientoRepository.buscarPorVenta(ventaId).stream()
+                .map(MantenimientoResponseDTO::desdeEntidad).toList();
+    }
+
     /** Cuántos hay por atender: vencidos y próximos 7 y 30 días. */
     @Transactional(readOnly = true)
     public Map<String, Integer> resumen() {
@@ -330,9 +338,12 @@ public class MantenimientoService {
      * @return cuántos mantenimientos se cancelaron
      */
     @Transactional
-    public int cancelarPendientesDeVenta(Long ventaId) {
+    public int cancelarPendientesDeVenta(Long ventaId) { return cancelarPendientesDeVenta(ventaId,"Venta anulada"); }
+
+    @Transactional
+    public int cancelarPendientesDeVenta(Long ventaId, String motivo) {
         List<Long> pendientes = mantenimientoRepository.idsDeVenta(
                 ventaId, Mantenimiento.EstadoMantenimiento.PENDIENTE);
-        return cancelar(pendientes, "Venta anulada");
+        return cancelar(pendientes, motivo);
     }
 }

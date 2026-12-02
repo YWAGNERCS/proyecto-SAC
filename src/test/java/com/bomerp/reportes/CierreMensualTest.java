@@ -38,8 +38,85 @@ class CierreMensualTest {
         original.setFechaEmision(LocalDate.of(2026,10,15));when(fs.comprobantesEntre(any(),any())).thenReturn(List.of());when(vs.buscar(any(),any(),any(),any())).thenReturn(List.of());
         assertThat(servicio.obtener(2026,11).resumen().getFirst().igvDocumentosNeto()).isEqualByComparingTo("-180");
         var bytes=new CierreMensualController(servicio).exportar(2026,11).getBody();
-        try(var wb=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(bytes))){assertThat(wb.getSheet("Movimientos").getLastRowNum()).isEqualTo(com.bomerp.config.exportacion.ExcelBuilder.FILA_ENCABEZADO + 2);assertThat(wb.getSheet("Resumen")).isNotNull();}
+        try(var wb=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(bytes))){assertThat(wb.getSheet("Operaciones").getCTWorksheet().getAutoFilter().getRef()).isEqualTo("A7:L9");assertThat(wb.getSheet("Resumen mensual")).isNotNull();}
         java.nio.file.Files.write(java.nio.file.Path.of("target/cierre_mensual_demo.xlsx"),bytes);
         assertThatThrownBy(()->servicio.obtener(2026,13)).isInstanceOf(IllegalArgumentException.class);
     }
+    @Test void exportaSoloLaManoDeObraElegidaSinModificarLaVentaNiElCierreCompleto() throws Exception {
+        var vs=mock(VentaService.class); var cs=mock(CompraService.class); var fs=mock(FacturacionService.class);
+        var servicio=new CierreMensualService(vs,cs,fs);
+        var cliente=new Cliente(); cliente.setNombreORazonSocial("Cliente selección");
+        var equipo=new Producto(); equipo.setNombre("Equipo no seleccionado"); equipo.setTipoProducto(Producto.TipoProducto.EQUIPO);
+        var mano=new Producto(); mano.setNombre("Mano de obra seleccionada"); mano.setTipoProducto(Producto.TipoProducto.SERVICIO);
+        var v=new Venta();v.setId(1L);v.setCliente(cliente);v.setFechaVenta(LocalDate.of(2026,11,1));v.setMoneda(Venta.Moneda.SOLES);
+        var a=new DetalleVenta(equipo,1,new BigDecimal("900"));a.setId(11L);v.getDetalles().add(a);
+        var b=new DetalleVenta(mano,1,new BigDecimal("100"));b.setId(12L);v.getDetalles().add(b);
+        when(vs.buscar(any(),any(),any(),any())).thenReturn(List.of(v));
+        when(cs.buscar(any(),any(),any())).thenReturn(List.of());
+        when(fs.comprobantesEntre(any(),any())).thenReturn(List.of());when(fs.notasEntre(any(),any())).thenReturn(List.of());
+        var completo=servicio.obtener(2026,11);
+        var seleccionado=servicio.seleccionar(completo,List.of("VENTA:1:12","VENTA:1:12"));
+        assertThat(seleccionado.movimientos()).hasSize(1);
+        assertThat(seleccionado.movimientos().getFirst().detalles()).extracting(CierreMensualService.Linea::descripcion)
+                .containsExactly("Mano de obra seleccionada");
+        assertThat(seleccionado.resumen().getFirst().ventasVigentes()).isEqualByComparingTo("118.00");
+        assertThat(seleccionado.resumen().getFirst().igvVentasVigentes()).isEqualByComparingTo("18.00");
+        assertThat(completo.resumen().getFirst().ventasVigentes()).isEqualByComparingTo("1180.00");
+        assertThat(v.calcularTotal()).isEqualByComparingTo("1180.00");
+        assertThat(seleccionado.cuadros().getFirst().rentaEstimada()).isEqualByComparingTo("1");
+        var tasaPersonalizada=servicio.seleccionar(servicio.obtener(2026,11,new BigDecimal("1.5")),List.of("VENTA:1:12"));
+        assertThat(tasaPersonalizada.tasaRentaPorcentaje()).isEqualByComparingTo("1.5");
+        assertThat(tasaPersonalizada.cuadros().getFirst().rentaEstimada()).isEqualByComparingTo("2");
+        assertThatThrownBy(()->servicio.seleccionar(completo,List.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(()->servicio.seleccionar(completo,List.of("VENTA:999:12"))).isInstanceOf(IllegalArgumentException.class);
+        var todo=servicio.seleccionar(completo,completo.movimientos().getFirst().detalles().stream().map(CierreMensualService.Linea::clave).toList());
+        assertThat(todo.resumen()).isEqualTo(completo.resumen());
+        byte[] bytes=new CierreMensualController(servicio).exportarSeleccion(2026,11,
+                new CierreMensualController.Seleccion(List.of("VENTA:1:12"))).getBody();
+        java.nio.file.Files.write(java.nio.file.Path.of("target/panel_mensual_video_demo.xlsx"),bytes);
+        try(var wb=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(bytes))) {
+            var hoja=wb.getSheet("Productos y servicios");
+            assertThat(hoja.getCTWorksheet().getAutoFilter().getRef()).isEqualTo("A7:J8");
+            assertThat(hoja.getRow(com.bomerp.config.exportacion.ExcelBuilder.FILA_ENCABEZADO+1).getCell(4).getStringCellValue())
+                    .isEqualTo("Mano de obra seleccionada");
+            assertThat(hoja.getRow(com.bomerp.config.exportacion.ExcelBuilder.FILA_ENCABEZADO+1).getCell(9).getNumericCellValue()).isEqualTo(118.0);
+            assertThat(wb.getSheet("Resumen mensual").getRow(3).getCell(0).getStringCellValue()).contains("Resumen de la selección");
+            assertThat(wb.getSheetAt(0).getSheetName()).isEqualTo("Resumen mensual");
+            var panel=wb.getSheet("Resumen mensual");
+            assertThat(panel.getRow(10).getCell(6).getNumericCellValue()).isEqualTo(118.0);
+            assertThat(panel.getRow(13).getCell(15).getNumericCellValue()).isEqualTo(19.0);
+            // Los totales al pie coinciden con el resumen y no se suman por segunda vez.
+            assertThat(panel.getRow(24).getCell(0).getStringCellValue()).isEqualTo("TOTAL COMPRAS");
+            assertThat(panel.getRow(24).getCell(7).getNumericCellValue()).isZero();
+            assertThat(panel.getRow(24).getCell(14).getNumericCellValue()).isEqualTo(100.0);
+            assertThat(panel.getRow(24).getCell(15).getNumericCellValue()).isEqualTo(18.0);
+            assertThat(panel.getRow(24).getCell(16).getNumericCellValue()).isEqualTo(118.0);
+            assertThat(panel.getRow(18).getCell(12).getStringCellValue()).isEqualTo("Mano de obra seleccionada");
+            var manual=wb.getSheet("Plantilla manual");
+            assertThat(manual.getProtect()).isTrue();
+            assertThat(manual.getRow(18).getCell(0,org.apache.poi.ss.usermodel.Row.MissingCellPolicy.RETURN_NULL_AND_BLANK).getCellStyle().getLocked()).isFalse();
+            assertThat(manual.getRow(18).getCell(5).getCellStyle().getLocked()).isTrue();
+            assertThat(manual.getDataValidations()).hasSize(10);
+            assertThat(manual.getRow(18).getCell(5).getCellType()).isEqualTo(org.apache.poi.ss.usermodel.CellType.FORMULA);
+            // Dos registros manuales: compra de 50 sin IGV y venta de 100 sin IGV.
+            for(int inicio:new int[]{0,9}) {
+                manual.getRow(18).getCell(inicio,org.apache.poi.ss.usermodel.Row.MissingCellPolicy.CREATE_NULL_AS_BLANK).setCellValue(LocalDate.of(2026,11,10));
+                manual.getRow(18).getCell(inicio+1,org.apache.poi.ss.usermodel.Row.MissingCellPolicy.CREATE_NULL_AS_BLANK).setCellValue("Registro manual de prueba");
+                manual.getRow(18).getCell(inicio+3,org.apache.poi.ss.usermodel.Row.MissingCellPolicy.CREATE_NULL_AS_BLANK).setCellValue(1);
+                manual.getRow(18).getCell(inicio+4,org.apache.poi.ss.usermodel.Row.MissingCellPolicy.CREATE_NULL_AS_BLANK).setCellValue(inicio==0?50:100);
+            }
+            wb.getCreationHelper().createFormulaEvaluator().evaluateAll();
+            assertThat(manual.getRow(10).getCell(6).getNumericCellValue()).isCloseTo(59.0,org.assertj.core.data.Offset.offset(.000001));
+            assertThat(manual.getRow(13).getCell(15).getNumericCellValue()).isCloseTo(10.0,org.assertj.core.data.Offset.offset(.000001));
+            assertThat(panel.getRow(13).getCell(15).getNumericCellValue()).isEqualTo(19.0);
+            assertThat(wb.getNumberOfSheets()).isEqualTo(4);
+            assertThat(java.util.stream.IntStream.range(0,4).mapToObj(wb::getSheetName).toList())
+                .containsExactly("Resumen mensual","Operaciones","Productos y servicios","Plantilla manual");
+            assertThat(panel.getRow(12).getCell(15).getCellFormula()).contains("ROUND");
+            assertThat(panel.getRow(12).getCell(15).getNumericCellValue()).isEqualTo(1.0);
+            assertThat(panel.getProtect()).isTrue();
+            try(var salida=java.nio.file.Files.newOutputStream(java.nio.file.Path.of("target/panel_mensual_video_demo.xlsx"))) { wb.write(salida); }
+        }
+    }
+
 }

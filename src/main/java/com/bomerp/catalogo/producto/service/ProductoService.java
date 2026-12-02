@@ -104,12 +104,40 @@ public class ProductoService {
     }
 
     private void aplicar(ProductoRequestDTO dto, Producto producto) {
+        Producto.TipoProducto tipo = dto.tipoProducto();
+        if (tipo == null && dto.sector() == null)
+            throw new ReglaNegocioException("Seleccione el tipo de producto.");
+        if (tipo != null && dto.areaId() == null)
+            throw new ReglaNegocioException("Seleccione el área del producto.");
+        if (dto.areaId() != null) {
+            var area = entityManager.find(com.bomerp.catalogo.area.AreaProducto.class, dto.areaId());
+            if (area == null) throw new RecursoNoEncontradoException("Área no encontrada: " + dto.areaId());
+            producto.setArea(area);
+        }
+        if (tipo == null) {
+            producto.setSector(dto.sector());
+            producto.setTipoProducto(null);
+            tipo = producto.getTipoProducto();
+        }
+        producto.setTipoProducto(tipo);
+        boolean preventivo = tipo == Producto.TipoProducto.EQUIPO && (dto.mantenimientoPreventivo() != null
+                ? dto.mantenimientoPreventivo() : dto.tipoProducto() != null && producto.getMantenimientoPreventivo() != null
+                ? producto.getMantenimientoPreventivo() : dto.sector() == Producto.Sector.CLIMATIZACION
+                        || dto.sector() == Producto.Sector.REFRIGERACION);
+        producto.setMantenimientoPreventivo(preventivo);
+        // El sector antiguo se conserva para integraciones anteriores; las reglas usan el tipo.
+        producto.setSector(switch (tipo) {
+            case MATERIAL -> Producto.Sector.MATERIAL_SERVICIO;
+            case SERVICIO -> Producto.Sector.SERVICIO;
+            case EQUIPO -> preventivo
+                    ? (dto.sector() == Producto.Sector.REFRIGERACION ? Producto.Sector.REFRIGERACION : Producto.Sector.CLIMATIZACION)
+                    : Producto.Sector.VENTILACION_FORZADA;
+        });
         Categoria categoria = categoriaService.obtenerPorId(dto.categoriaId());   // 404 si no existe
         producto.setNombre(dto.nombre().trim());
         producto.setDescripcion(dto.descripcion());
         producto.setCategoria(categoria);
-        producto.setSector(dto.sector());
-        producto.setClasificacionDetraccion(dto.sector() == Producto.Sector.SERVICIO ? dto.clasificacionDetraccion() : null);
+        producto.setClasificacionDetraccion(producto.esServicio() ? dto.clasificacionDetraccion() : null);
         producto.setCostoBase(dto.costoBase());
         producto.setMargenPorcentaje(dto.margenPorcentaje());
         producto.setMoneda(dto.moneda());

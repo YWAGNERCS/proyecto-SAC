@@ -40,8 +40,19 @@ public final class OrdenDTO {
             Integer duracionMinutos,
             @NotBlank(message = "Indique el técnico") @Size(max = 100) String tecnico,
             @Size(max = 200) String direccion,
-            @NotBlank(message = "Describa el trabajo a realizar") @Size(max = 500) String descripcion
-    ) {}
+            @NotBlank(message = "Describa el trabajo a realizar") @Size(max = 500) String descripcion,
+            OrdenTrabajo.CondicionCobro condicionCobro,
+            @Size(max = 300) String motivoCobertura
+    ) {
+        public Request(OrdenTrabajo.Tipo tipo, Long clienteId, Long sedeId, Long ventaId, Long mantenimientoId,
+                       Long equipoId, LocalDate fechaProgramada, String horaInicio, Integer duracionMinutos,
+                       String tecnico, String direccion, String descripcion) {
+            this(tipo, clienteId, sedeId, ventaId, mantenimientoId, equipoId, fechaProgramada, horaInicio,
+                    duracionMinutos, tecnico, direccion, descripcion, null, null);
+        }
+    }
+    public record Cobertura(@NotNull OrdenTrabajo.CondicionCobro condicionCobro,
+                             @Size(max = 300) String motivoCobertura) {}
 
     public record MaterialRequest(
             @NotNull Long productoId,
@@ -128,7 +139,12 @@ public final class OrdenDTO {
             String registradoPor,
             String cerradoPor,
             String motivoCancelacion,
-            TarifaContrato tarifaContrato
+            TarifaContrato tarifaContrato,
+            OrdenTrabajo.CondicionCobro condicionCobro,
+            String motivoCobertura,
+            String coberturaPor,
+            java.time.LocalDateTime coberturaFecha,
+            LocalDate garantiaHasta
     ) {
         public static Response desdeEntidad(OrdenTrabajo o, List<EquipoDTO.Response> equiposInstalados,
                                           TarifaContrato tarifaContrato, boolean ventaFacturadaAnulada, List<Long> ventasAnuladas) {
@@ -167,7 +183,9 @@ public final class OrdenDTO {
                     o.getRegistradoPor(),
                     o.getCerradoPor(),
                     o.getMotivoCancelacion(),
-                    tarifaContrato);
+                    tarifaContrato,
+                    o.getCondicionCobro(), o.getMotivoCobertura(), o.getCoberturaPor(), o.getCoberturaFecha(),
+                    o.getEquipo() != null ? o.getEquipo().garantiaHasta() : null);
         }
     }
 }

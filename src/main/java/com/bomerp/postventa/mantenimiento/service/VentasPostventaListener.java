@@ -39,4 +39,8 @@ public class VentasPostventaListener {
         int canceladas = mantenimientoService.cancelarPendientesDeVenta(evento.ventaId());
         log.info("Venta {} anulada: {} mantenimientos cancelados", evento.ventaId(), canceladas);
     }
+    @EventListener
+    public void alCerrarDevolucionTotal(com.bomerp.ventas.venta.event.VentaDevueltaTotalEvent evento) {
+        mantenimientoService.cancelarPendientesDeVenta(evento.ventaId(),evento.motivo());
+    }
 }

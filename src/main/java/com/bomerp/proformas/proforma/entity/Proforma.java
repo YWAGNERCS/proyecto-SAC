@@ -74,6 +74,14 @@ public class Proforma {
     @Column(name = "enviado_correo")
     private boolean enviadoCorreo;
 
+    @Column(name="ultimo_estado_correo", length=24)
+    private String ultimoEstadoCorreo;
+    @Column(name="ultimo_intento_correo")
+    private java.time.LocalDateTime ultimoIntentoCorreo;
+    @Column(name="ultimo_destinatario_correo", length=320)
+    private String ultimoDestinatarioCorreo;
+
+
     /** Venta generada al convertirla (solo si estado = CONVERTIDA). */
     @Column(name = "venta_id")
     private Long ventaId;

@@ -105,6 +105,7 @@ public class OrdenTrabajoService {
         OrdenTrabajo o = new OrdenTrabajo();
         o.setRegistradoPor(usuario);
         aplicar(o, dto);
+        aplicarCobertura(o, dto.condicionCobro(), dto.motivoCobertura(), usuario);
         OrdenTrabajo guardada = ordenRepository.save(o);
         if (guardada.getMantenimientoId() != null) {
             mantenimientoService.programarPorOrden(guardada.getMantenimientoId(), guardada.getFechaProgramada(), guardada.getTecnico(), guardada.getId());
@@ -115,9 +116,13 @@ public class OrdenTrabajoService {
     }
 
     public OrdenDTO.Response actualizar(Long id, OrdenDTO.Request dto) {
+        return actualizar(id, dto, null);
+    }
+    public OrdenDTO.Response actualizar(Long id, OrdenDTO.Request dto, String usuario) {
         OrdenTrabajo o = bloquearParaCambiar(id, "editar", dto.mantenimientoId());
         Long visitaAnterior = o.getMantenimientoId();
         aplicar(o, dto);
+        aplicarCobertura(o, dto.condicionCobro(), dto.motivoCobertura(), usuario);
         if (visitaAnterior != null && !visitaAnterior.equals(o.getMantenimientoId())) {
             mantenimientoService.asignarTecnico(visitaAnterior, null);
         }
@@ -151,7 +156,7 @@ public class OrdenTrabajoService {
             Producto p = productoService.obtenerPorId(m.productoId());
             if (!p.controlaStock()) {
                 throw new IllegalArgumentException("'" + p.getNombre() + "' no es un material con stock (es "
-                        + p.getSector() + "): los equipos se registran como equipos instalados y la mano de obra se factura.");
+                        + p.descripcionTipoArea() + "): los equipos se registran como equipos instalados y la mano de obra se factura.");
             }
             productos.add(p);
         }
@@ -230,6 +235,10 @@ public class OrdenTrabajoService {
         if (o.getEstado() != OrdenTrabajo.Estado.REALIZADA) {
             throw new ReglaNegocioException("Solo se factura una orden REALIZADA. La #" + id + " está " + o.getEstado() + ".");
         }
+        if (!o.esFacturable()) {
+            throw new ReglaNegocioException("La orden #" + id + " está registrada como " + o.getCondicionCobro()
+                    + ": no corresponde generar una venta ni una deuda nueva.");
+        }
         Long ventaAnterior = o.getVentaFacturadaId();
         if (ventaAnterior != null) {
             if (ventaService.obtenerPorIdPublico(ventaAnterior).getEstado() != Venta.EstadoVenta.ANULADA) {
@@ -245,6 +254,36 @@ public class OrdenTrabajoService {
         o.setVentaFacturadaId(venta.id());
         log.info("Orden de trabajo {} facturada con la venta {}", id, venta.id());
         return aDtoConFacturacion(ordenRepository.save(o), tarifa);
+    }
+
+    /** Clasificación comercial sin modificar el cierre técnico, materiales ni pagos. */
+    public OrdenDTO.Response cobertura(Long id, OrdenDTO.Cobertura dto, String usuario) {
+        OrdenTrabajo o = ordenRepository.bloquear(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Orden de trabajo no encontrada: " + id));
+        if (o.getEstado() == OrdenTrabajo.Estado.CANCELADA)
+            throw new ReglaNegocioException("No se cambia la cobertura de una orden cancelada.");
+        if (o.getVentaFacturadaId() != null)
+            throw new ReglaNegocioException("Esta orden ya tiene una venta emitida: su condición de cobro no se puede cambiar. Revise la venta o registre una nueva atención.");
+        aplicarCobertura(o, dto.condicionCobro(), dto.motivoCobertura(), usuario);
+        return aDtoConFacturacion(ordenRepository.save(o), tarifaContrato(o));
+    }
+
+    private void aplicarCobertura(OrdenTrabajo o, OrdenTrabajo.CondicionCobro condicion, String motivo, String usuario) {
+        if (condicion == null) { condicion = o.getCondicionCobro(); motivo = o.getMotivoCobertura(); }
+        String limpio = vacioANulo(motivo);
+        if (condicion != OrdenTrabajo.CondicionCobro.FACTURABLE) {
+            if (limpio == null || limpio.length() < 5 || limpio.length() > 300)
+                throw new IllegalArgumentException("Explique la cobertura o el motivo de no cobrar (5 a 300 caracteres).");
+            if (condicion == OrdenTrabajo.CondicionCobro.GARANTIA && o.getEquipo() == null && o.getVenta() == null)
+                throw new IllegalArgumentException("Vincule el equipo instalado o la venta que respalda la garantía.");
+            if (condicion == OrdenTrabajo.CondicionCobro.INCLUIDO && o.getVenta() == null && o.getMantenimientoId() == null)
+                throw new IllegalArgumentException("Vincule la venta o visita de mantenimiento que incluye esta atención.");
+        } else limpio = null;
+        if (condicion == o.getCondicionCobro() && Objects.equals(limpio, o.getMotivoCobertura())) return;
+        o.setCondicionCobro(condicion);
+        o.setMotivoCobertura(limpio);
+        o.setCoberturaPor(usuario);
+        o.setCoberturaFecha(java.time.LocalDateTime.now());
     }
 
     private VentaResponseDTO facturarVisitaDeContrato(OrdenTrabajo orden, OrdenDTO.Facturacion dto,

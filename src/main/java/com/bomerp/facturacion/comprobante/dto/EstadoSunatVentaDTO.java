@@ -19,7 +19,17 @@ import java.util.List;
  *                     si la venta todavía no tiene comprobante
  */
 public record EstadoSunatVentaDTO(Long ventaId, Documento comprobante, Documento notaCredito, List<Documento> reemplazados,
-                                  String porEmitir, com.bomerp.facturacion.correo.dto.EntregaCorreoDTO correo) {
+                                  String porEmitir, com.bomerp.facturacion.correo.dto.EntregaCorreoDTO correo, List<Documento> notasCredito) {
+
+    public EstadoSunatVentaDTO(Long ventaId, Documento comprobante, Documento notaCredito, List<Documento> reemplazados,
+                              String porEmitir, com.bomerp.facturacion.correo.dto.EntregaCorreoDTO correo) {
+        this(ventaId, comprobante, notaCredito, reemplazados, porEmitir, correo, List.of());
+    }
+
+    public EstadoSunatVentaDTO conNotas(List<NotaCredito> notas) {
+        return new EstadoSunatVentaDTO(ventaId, comprobante, notaCredito, reemplazados, porEmitir, correo,
+                notas.stream().map(Documento::de).toList());
+    }
 
     public static EstadoSunatVentaDTO porEmitir(Long ventaId, String motivo) {
         return new EstadoSunatVentaDTO(ventaId, null, null, List.of(), motivo, null);

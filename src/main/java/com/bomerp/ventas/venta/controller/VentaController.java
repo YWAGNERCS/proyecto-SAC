@@ -56,6 +56,11 @@ public class VentaController {
         return ventaService.listar(estado, desde, hasta, clienteId);
     }
 
+    @GetMapping("/{id}")
+    public VentaResponseDTO detalle(@PathVariable Long id) {
+        return ventaService.detalle(id);
+    }
+
     /** Mismo reporte en Excel (.xlsx): hoja "Ventas" y hoja "Detalle". Acepta los mismos filtros. */
     @GetMapping("/exportar")
     public ResponseEntity<byte[]> exportarExcel(
@@ -83,11 +88,19 @@ public class VentaController {
         return ventaService.anular(id, request.motivo(), jwt.getClaimAsString("preferred_username"));
     }
 
+    @PatchMapping("/{id}/cerrar-devolucion")
+    public VentaResponseDTO cerrarDevolucion(@PathVariable Long id, @Valid @RequestBody AnulacionVentaRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ventaService.cerrarDevolucionTotal(id,request.motivo(),jwt.getClaimAsString("preferred_username"));
+    }
+
     public record AnulacionVentaRequest(
             @NotBlank(message = "Indique el motivo de la anulación")
             @Size(min = 5, max = 300, message = "El motivo debe tener entre 5 y 300 caracteres") String motivo) {}
 
     /** Endpoint estrella: conversión de proforma aceptada en venta */
+    @GetMapping("/desde-proforma/{proformaId}/credito")
+    public VentaService.ResumenCredito credito(@PathVariable Long proformaId) { return ventaService.creditoDeProforma(proformaId); }
     @PostMapping("/desde-proforma/{proformaId}")
     public VentaResponseDTO convertirDesdeProforma(
             @PathVariable Long proformaId,
@@ -99,14 +112,14 @@ public class VentaController {
         return ventaService.convertirProformaEnVenta(proformaId, tipoPago, diasCredito,
                 jwt.getSubject(), jwt.getClaimAsString("preferred_username"),
                 cuerpo != null ? cuerpo.rutinaMantenimiento() : null,
-                cuerpo != null ? cuerpo.fechaVenta() : null);
+                cuerpo != null ? cuerpo.fechaVenta() : null, cuerpo != null ? cuerpo.cuotas() : null);
     }
 
     /**
      * Cuerpo opcional de la conversión: la rutina de mantenimiento elegida (null = sin mantenimientos) y la fecha
      * real de la venta (null = hoy; con otra fecha, hasta 30 días atrás y con permiso: auditoría M3).
      */
-    public record ConversionRequest(RutinaMantenimiento rutinaMantenimiento, LocalDate fechaVenta) {}
+    public record ConversionRequest(RutinaMantenimiento rutinaMantenimiento, LocalDate fechaVenta, List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas) {}
 
     /**
      * Venta directa. @Valid aplica las restricciones del cuerpo (auditoría B9): antes no se aplicaban y una
@@ -119,7 +132,7 @@ public class VentaController {
                 request.clienteId(), request.items(), request.tipoPago(), request.diasCredito(),
                 request.moneda(), request.tipoCambio(),
                 jwt.getSubject(), jwt.getClaimAsString("preferred_username"), request.rutinaMantenimiento(),
-                request.fechaVenta());
+                request.fechaVenta(),request.cuotas());
     }
 
     @GetMapping("/pagos-atrasados")
@@ -135,6 +148,7 @@ public class VentaController {
             Venta.Moneda moneda,                     // opcional: moneda en la que se cobra
             java.math.BigDecimal tipoCambio,         // opcional: soles por dólar (null = SUNAT del día)
             RutinaMantenimiento rutinaMantenimiento, // opcional: botón "Implementar rutinas de mantenimiento"
-            LocalDate fechaVenta                     // opcional: fecha real (null = hoy; hasta 30 días atrás, con permiso)
+            LocalDate fechaVenta,
+            List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas // opcional: fecha real (null = hoy; hasta 30 días atrás, con permiso)
     ) {}
 }

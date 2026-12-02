@@ -107,6 +107,7 @@ def main():
         print("realm creado")
     pedir("PUT", f"/admin/realms/{REALM}", t, {
         "displayName": "SGE-JD · JD Refrigeración",
+        "loginTheme": "sgejd",
         "internationalizationEnabled": True,
         "supportedLocales": ["es", "en"],
         "defaultLocale": "es",

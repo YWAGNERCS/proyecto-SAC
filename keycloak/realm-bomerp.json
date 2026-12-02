@@ -2,6 +2,7 @@
   "id" : "cf91f60a-85a9-4fc2-8f6a-919b351a274f",
   "realm" : "bomerp",
   "displayName" : "SGE-JD · JD Refrigeración",
+  "loginTheme" : "sgejd",
   "notBefore" : 0,
   "defaultSignatureAlgorithm" : "RS256",
   "revokeRefreshToken" : false,

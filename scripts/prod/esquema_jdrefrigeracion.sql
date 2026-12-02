@@ -824,4 +824,22 @@ BEGIN
 END;
 /
 
+-- Las extensiones deben ejecutarse antes de cerrar SQL*Plus.
+
+-- Extensión: devoluciones por ítem, varias notas y reembolsos por venta.
+@@migracion_notas_credito_parciales.sql
+
+@@migracion_cuotas_venta.sql
+
+-- Cronograma pactado de ventas a crédito.
+@@migracion_cuotas_venta.sql
+
+@@migracion_cierre_devolucion.sql
+
+@@migracion_estado_correo_proforma.sql
+
+@@migracion_areas_producto.sql
+
+@@migracion_cobertura_orden.sql
+
 exit
