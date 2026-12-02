@@ -18,7 +18,7 @@
         @if (puedeServicios()) { <button type="button" class="btn btn-outline-secondary" (click)="abrirCancelar()">Cancelar orden</button> }
         <a [routerLink]="['/servicios/ordenes', o.id, 'editar']" class="btn btn-secondary">Editar</a>
         <button type="button" class="btn btn-primary" (click)="abrirCerrar()">Cerrar orden</button>
-      } @else if (o.estado === 'REALIZADA' && (!o.ventaFacturadaId || o.ventaFacturadaAnulada)) {
+      } @else if (o.estado === 'REALIZADA' && esFacturable(o) && (!o.ventaFacturadaId || o.ventaFacturadaAnulada)) {
         <button type="button" class="btn btn-primary" (click)="abrirFacturar()">Facturar servicio</button>
       }
     </div>
@@ -28,8 +28,7 @@
     <div class="card-body">
       <div class="campos">
         <div><span class="muted">Estado</span><div>
-          <span class="badge" [class.badge-success]="o.estado === 'REALIZADA'" [class.badge-danger]="o.estado === 'CANCELADA'"
-                [class.badge-warning]="o.estado === 'PROGRAMADA'">{{ o.estado }}</span></div></div>
+          <app-estado grupo="orden" [valor]="o.estado" /></div></div>
         <div><span class="muted">Fecha programada</span><div>{{ o.fechaProgramada }}@if (o.horaInicio) { · {{ o.horaInicio }} ({{ o.duracionMinutos / 60 }} h) }</div></div>
         <div><span class="muted">Técnico</span><div>{{ o.tecnico }}</div></div>
         <div><span class="muted">Contacto</span><div>{{ o.clienteTelefono ?? '—' }}</div></div>
@@ -54,6 +53,7 @@
           <div><span class="muted">Cerró</span><div>{{ o.cerradoPor ?? '—' }}</div></div>
           <div><span class="muted">Facturación</span><div>
             @if (o.ventaFacturadaId && !o.ventaFacturadaAnulada) { Venta #{{ o.ventaFacturadaId }} }
+            @else if (!esFacturable(o)) { <span class="badge badge-neutral">Sin cargo adicional · {{ etiquetaCobertura(o.condicionCobro) }}</span> }
             @else { <span class="badge badge-warning">Por facturar</span> }
             @if (o.ventasAnuladas?.length) {
               <div class="muted">Ventas anuladas: #{{ o.ventasAnuladas?.join(', #') }}</div>
@@ -69,6 +69,8 @@
       }
     </div>
   </div>
+
+  <app-cobertura-orden [orden]="o" (actualizada)="orden.set($event)" />
 
   @if (o.materiales.length > 0) {
     <div class="card">

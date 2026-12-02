@@ -118,7 +118,7 @@
                 @default { <span class="badge">Venta #{{ m.ventaId }}</span><div class="muted">{{ m.fechaVenta }}</div> }
               }
             </td>
-            <td class="text-center"><span class="badge" [class]="claseEstado(m.estado)">{{ m.estado }}</span></td>
+            <td class="text-center"><app-estado grupo="mantenimiento" [valor]="m.estado" [dias]="m.diasParaFecha" /></td>
             <td class="text-center">
               @if (m.estado === 'PENDIENTE') {
                 <div class="acciones">

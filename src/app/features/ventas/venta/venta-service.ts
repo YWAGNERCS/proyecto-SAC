@@ -34,6 +34,10 @@ export class VentaService {
     return this.http.get<VentaResponse[]>(this.api.buildUrl(this.endpoint), { params });
   }
 
+  obtener(id: number) {
+    return this.http.get<VentaResponse>(this.api.buildUrl(`${this.endpoint}/${id}`));
+  }
+
   /** Una página del reporte, con los totales calculados en el servidor sobre todo el filtro. */
   /** @param orden columna y dirección para el servidor, p. ej. "cliente,asc" (vacío = la más nueva primero) */
   reportePagina(filtro: FiltroVentas, pagina: number, tamano: number, orden = '') {
@@ -46,14 +50,15 @@ export class VentaService {
   }
 
   /** @param rutina "Implementar rutinas de mantenimiento" (null = la venta no programa visitas) */
+  netoCredito(id:number) { return this.http.get<{neto:number}>(this.api.buildUrl(`${this.endpoint}/desde-proforma/${id}/credito`)); }
   /** fechaVenta: fecha real de la venta (AAAA-MM-DD) o null para hoy (auditoría M3). */
   convertirDesdeProforma(proformaId: number, tipoPago: string, diasCredito?: number, rutina: RutinaMantenimiento | null = null,
-                         fechaVenta: string | null = null) {
+                         fechaVenta: string | null = null, cuotas: {vencimiento:string;monto:number}[] | null = null) {
     let url = `${this.api.buildUrl(this.endpoint)}/desde-proforma/${proformaId}?tipoPago=${tipoPago}`;
     if (diasCredito) {
       url += `&diasCredito=${diasCredito}`;
     }
-    return this.http.post<VentaResponse>(url, { rutinaMantenimiento: rutina, fechaVenta });
+    return this.http.post<VentaResponse>(url, { rutinaMantenimiento: rutina, fechaVenta, cuotas });
   }
 
   registrarVentaDirecta(request: VentaDirectaRequest) {
@@ -66,6 +71,9 @@ export class VentaService {
 
   /** REGISTRADA -> ANULADA. Body vacío: el backend ya sabe qué stock devolver. */
   /** Motivo obligatorio (5 a 300 caracteres); la venta guarda quién la anuló (auditoría M4). */
+  cerrarDevolucion(id:number,motivo:string) {
+    return this.http.patch<VentaResponse>(this.api.buildUrl(`${this.endpoint}/${id}/cerrar-devolucion`),{motivo});
+  }
   anular(id: number, motivo: string) {
     return this.http.patch<VentaResponse>(this.api.buildUrl(`${this.endpoint}/${id}/anular`), { motivo });
   }

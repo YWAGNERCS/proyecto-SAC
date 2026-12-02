@@ -60,7 +60,7 @@ export function claseSunat(d: DocumentoSunat): string {
 export function documentosSunat(s: EstadoSunatVenta): LineaSunat[] {
   if (!s.comprobante) return [];
   const docs: LineaSunat[] = [{ d: s.comprobante, esNota: false, titulo: 'Comprobante', reemplazado: false }];
-  if (s.notaCredito) docs.push({ d: s.notaCredito, esNota: true, titulo: 'Nota de crédito', reemplazado: false });
+  for (const d of s.notasCredito ?? (s.notaCredito ? [s.notaCredito] : [])) docs.push({ d, esNota: true, titulo: 'Nota de crédito', reemplazado: false });
   [...(s.reemplazados ?? [])].reverse().forEach((d) => docs.push({ d, esNota: false, titulo: 'Reemplazado', reemplazado: true }));
   return docs;
 }

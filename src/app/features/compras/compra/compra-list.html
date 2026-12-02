@@ -102,12 +102,14 @@
             </td>
             <td class="text-center">
               @if (c.tipoPago === 'CREDITO' && c.estadoPago === 'PENDIENTE') {
-                <a routerLink="/compras/por-pagar" class="badge badge-warning" title="Ver en Cuentas por pagar">
-                  Debe {{ (c.saldo ?? c.total) | currency: (c.moneda === 'SOLES' ? 'S/ ' : 'US$ ') }}
+                <app-estado grupo="pago" [valor]="fechaVencida(c.fechaVencimiento) ? 'ATRASADO' : 'PENDIENTE'" />
+                <a routerLink="/compras/por-pagar" class="btn btn-sm btn-outline-secondary" title="Ver en Cuentas por pagar">
+                  Ver cuenta por pagar
                 </a>
+                <small class="d-block muted">Saldo {{ (c.saldo ?? c.total) | currency: (c.moneda === 'SOLES' ? 'S/ ' : 'US$ ') }}</small>
                 @if (c.fechaVencimiento) { <small class="d-block muted">vence {{ c.fechaVencimiento | date: 'dd/MM/yyyy' }}</small> }
               } @else {
-                <span class="badge badge-success">{{ c.tipoPago === 'CREDITO' ? 'Pagada' : 'Al contado' }}</span>
+                <app-estado grupo="pago" [valor]="c.tipoPago === 'CREDITO' ? 'PAGADO' : 'CONTADO'" />
               }
             </td>
           </tr>

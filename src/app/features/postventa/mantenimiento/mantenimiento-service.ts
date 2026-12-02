@@ -16,6 +16,11 @@ export class MantenimientoService {
     return this.http.get<Mantenimiento[]>(this.api.buildUrl(this.endpoint), { params });
   }
 
+  /** Todas las visitas vinculadas a la venta, incluidas las de sus equipos y el historial. */
+  deVenta(ventaId: number) {
+    return this.http.get<Mantenimiento[]>(this.api.buildUrl(`${this.endpoint}/venta/${ventaId}`));
+  }
+
   resumen() {
     return this.http.get<ResumenPostventa>(this.api.buildUrl(`${this.endpoint}/resumen`));
   }

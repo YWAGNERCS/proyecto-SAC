@@ -1,3 +1,15 @@
+@if (error()) {
+  <div class="alert alert-danger" role="alert"><app-icono nombre="alerta" /> {{ error() }}</div>
+}
+@if (mensaje()) {
+  <div class="alert alert-info" role="status">{{ mensaje() }}
+    @if (devolucionPendiente()) {
+      <a routerLink="/cobranza" [queryParams]="{ vista: 'DEVOLUCIONES' }">Ver devoluciones</a>
+    }
+  </div>
+}
+
+@if (!esDetalle) {
   <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
     <h2 class="mb-0" style="font-weight: 700;">Reporte de Ventas</h2>
@@ -21,7 +33,7 @@
     <select id="fEstado" class="form-select" [(ngModel)]="estado">
       <option value="">Todos</option>
       <option value="REGISTRADA">Registrada</option>
-      <option value="ANULADA">Anulada</option>
+      <option value="ANULADA">Anuladas o devueltas</option>
     </select>
   </div>
   <div>
@@ -40,29 +52,19 @@
   </div>
 </div>
 
-@if (error()) {
-  <div class="alert alert-danger" role="alert"><app-icono nombre="alerta" /> {{ error() }}</div>
-}
-@if (mensaje()) {
-  <div class="alert alert-info" role="status">{{ mensaje() }}
-    @if (devolucionPendiente()) {
-      <a routerLink="/cobranza" [queryParams]="{ vista: 'DEVOLUCIONES' }">Ver devoluciones</a>
-    }
-  </div>
-}
-
 <!-- ── Agregados (computed) ─────────────────────────────── -->
 <div class="agregados">
   @for (a of agregados(); track a.moneda) {
     <div class="card kpi"><span>Ventas en {{ a.moneda === 'SOLES' ? 'soles' : 'dólares' }}</span><strong>{{ a.cantidad }}</strong></div>
-    <div class="card kpi"><span>Monto total</span><strong>{{ simbolo(a.moneda) }} {{ a.montoTotal | number: '1.2-2' }}</strong></div>
+    <div class="card kpi"><span>Monto vigente</span><strong>{{ simbolo(a.moneda) }} {{ a.montoTotal | number: '1.2-2' }}</strong></div>
     <div class="card kpi"><span>Ticket promedio</span><strong>{{ simbolo(a.moneda) }} {{ a.ticketPromedio | number: '1.2-2' }}</strong></div>
   } @empty {
     <div class="card kpi"><span>Ventas registradas</span><strong>0</strong></div>
   }
-  <div class="card kpi"><span>Anuladas (no suman)</span><strong>{{ cantidadAnuladas() }}</strong></div>
+  <div class="card kpi"><span>Anuladas o devueltas (no suman)</span><strong>{{ cantidadAnuladas() }}</strong></div>
 </div>
 
+<p class="muted">Pulsa «Ver detalle» para abrir la página de la venta y consultar sus mantenimientos y comprobantes.</p>
 <!-- ── Ventas con su detalle ────────────────────────────── -->
 <div class="card">
   <div class="table-responsive">
@@ -76,8 +78,8 @@
           <th class="text-center" style="width: 90px;">Pago</th>
           <th class="text-center" style="width: 110px;"><app-orden campo="estado" [orden]="orden()" (cambiar)="ordenar($event)">Estado</app-orden></th>
           <th class="text-center" style="width: 110px;">Cobro</th>
-          <th style="text-align: right; width: 130px;"><app-orden campo="total" primero="desc" [orden]="orden()" (cambiar)="ordenar($event)">Total</app-orden></th>
-          <th class="text-center" style="width: 220px;">Acciones</th>
+          <th style="text-align: right; width: 130px;"><app-orden campo="total" primero="desc" [orden]="orden()" (cambiar)="ordenar($event)">Importe vigente</app-orden></th>
+          <th class="text-center" style="width: 310px;">Acciones</th>
         </tr>
       </thead>
       <tbody>
@@ -89,7 +91,7 @@
             <td><span class="badge">#{{ v.id }}</span></td>
             <td><strong>{{ v.clienteNombre }}</strong>
               @if (v.estado === 'ANULADA' && (v.anuladoPor || v.motivoAnulacion)) {
-                <div class="motivo-anulacion">Anulada{{ v.fechaAnulacion ? ' el ' + v.fechaAnulacion : '' }}{{ v.anuladoPor ? ' por ' + v.anuladoPor : '' }}{{ v.motivoAnulacion ? ': ' + v.motivoAnulacion : '' }}</div>
+                <div class="motivo-anulacion">{{ v.devueltaTotalmente ? 'Devuelta totalmente' : 'Anulada' }}{{ v.fechaAnulacion ? ' el ' + v.fechaAnulacion : '' }}{{ v.anuladoPor ? ' por ' + v.anuladoPor : '' }}{{ v.motivoAnulacion ? ': ' + v.motivoAnulacion : '' }}</div>
               }
             </td>
             <td class="text-center muted">{{ v.fechaVenta }}</td>
@@ -102,7 +104,7 @@
             </td>
             <td class="text-center">{{ getTipoPagoLabel(v.tipoPago) }}</td>
             <td class="text-center">
-              <span class="badge" [class.badge-success]="v.estado === 'REGISTRADA'" [class.badge-danger]="v.estado === 'ANULADA'">{{ v.estado }}</span>
+              <span class="badge" [class.badge-info]="v.estado === 'REGISTRADA'" [class.badge-neutral]="v.estado === 'ANULADA'">{{ v.devueltaTotalmente ? 'Devuelta totalmente' : (totalmenteDevuelta(v) ? 'Devolución total por cerrar' : v.estado) }}</span>
               @if (sunat(v); as s) {
                 @if (s.comprobante; as c) {
                   <div class="sunat-corta"><span class="badge" [class]="claseSunat(c)"
@@ -113,65 +115,171 @@
               }
             </td>
             <td class="text-center">
-              <span class="badge" [class]="getEstadoPagoClass(v.estadoPago)">{{ v.estadoPago }}</span>
+              <span class="badge" [class]="claseCobro(v)">{{ etiquetaCobro(v) }}</span>
             </td>
-            <td style="text-align: right; font-weight: 700;">{{ simbolo(v.moneda) }} {{ v.total | number: '1.2-2' }}
-              @if (v.tipoDeduccion !== 'NINGUNA') {
-                <div class="muted" style="font-weight: 400;">{{ v.tipoDeduccion === 'DETRACCION' ? 'Detracción' : 'Retención' }}
-                  {{ v.porcentajeDeduccion | number: '1.0-2' }} %</div>
+            <td style="text-align: right; font-weight: 700;">
+              {{ simbolo(v.moneda) }} {{ importeVigente(v) | number:'1.2-2' }}
+              @if(v.creditoDevoluciones || v.estado==='ANULADA') {
+                <small class="muted" style="display:block;font-weight:400">Original: {{simbolo(v.moneda)}} {{v.total | number:'1.2-2'}}</small>
+                @if(v.creditoDevoluciones){<small style="display:block;font-weight:400">Devuelto: − {{simbolo(v.moneda)}} {{v.creditoDevoluciones | number:'1.2-2'}}</small>}
               }
             </td>
             <td class="text-center acciones">
+              <a class="btn btn-sm btn-outline-secondary detalle-accion" [routerLink]="['/ventas',v.id]">Ver detalle</a>
+              <ng-container *ngTemplateOutlet="accionesVenta; context: { $implicit: v }" />
+            </td>
+          </tr>
+
+        } @empty {
+          @if (!loading()) {
+            <tr><td colspan="9" class="vacio">No hay ventas con esos filtros.</td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (vista() === 'REPORTE') {
+    <app-paginador [pagina]="pagina()" [tamano]="tamano()" [total]="total()" [totalPaginas]="totalPaginas()"
+                   (paginaCambia)="irAPagina($event)" (tamanoCambia)="cambiarTamano($event)" />
+  }
+</div>
+
+
+} @else {
+  <div class="detalle-pagina-cabecera">
+    <div><h2>Venta #{{ ventaId() }}</h2><p class="muted">Información de la venta, mantenimientos y comprobantes.</p></div>
+    <a class="btn btn-outline-secondary" routerLink="/ventas">Volver a ventas</a>
+  </div>
+  @if (loading()) { <p class="alert alert-info" role="status">Cargando detalle de la venta…</p> }
+  @if (error()) { <button type="button" class="btn btn-secondary" (click)="cargarVentaDetalle()">Reintentar</button> }
+  @for (v of ventas(); track v.id) {
+    <div class="card detalle-pagina">
+      <div class="detalle-resumen">
+        <div><h3>{{ v.clienteNombre }}</h3><span class="badge" [class.badge-info]="v.estado === 'REGISTRADA'" [class.badge-neutral]="v.estado === 'ANULADA'">{{ v.devueltaTotalmente ? 'Devuelta totalmente' : v.estado === 'ANULADA' ? 'Anulada' : 'Registrada' }}</span>
+          <span class="badge" [class]="claseCobro(v)">Cobro: {{ etiquetaCobro(v) }}</span>
+        </div>
+        <div class="detalle-total"><span>Importe vigente con IGV</span><strong>{{ simbolo(v.moneda) }} {{ importeVigente(v) | number:'1.2-2' }}</strong></div>
+      </div>
+      @if (v.motivoAnulacion) { <p class="motivo-anulacion">{{ v.motivoAnulacion }}</p> }
+      <div class="detalle-pagina-acciones"><ng-container *ngTemplateOutlet="accionesVenta; context: { $implicit: v }" /></div>
+      <app-resumen-economico [ventaId]="v.id" />
+      <ng-container *ngTemplateOutlet="detalleVenta; context: { $implicit: v }" />
+    </div>
+  }
+}
+
+<ng-template #accionesVenta let-v>
               @if (v.comprobanteId) {
                 @if (!sunat(v)?.porEmitir) {
                   <button class="btn btn-sm btn-outline-secondary" (click)="descargarComprobante(v)" title="Descargar factura o boleta en PDF">PDF</button>
                 }
               }
               @if (v.estado === 'REGISTRADA') {
-                @if (v.estadoPago !== 'PAGADO') {
+                @if (v.estadoPago !== 'PAGADO' && !totalmenteDevuelta(v)) {
                   <a class="btn btn-sm btn-primary" routerLink="/cobranza" [queryParams]="{ clienteId: v.clienteId }"
                      title="Registrar un abono parcial o total en Cobranza">Cobrar</a>
                 }
                 @if (puedeAnular()) {
-                  <button class="btn btn-sm btn-danger" (click)="anular(v)" title="Anular venta">Anular</button>
+                  @if(totalmenteDevuelta(v)) {
+                    <button class="btn btn-sm btn-primary" (click)="abrirCierre(v)">Cerrar devolución total</button>
+                  } @else if(!v.creditoDevoluciones) {
+                    <button class="btn btn-sm btn-danger" (click)="anular(v)" title="Anular venta">Anular</button>
+                  }
                 }
               } @else {
                 @if (!v.comprobanteId) { <span class="muted">—</span> }
               }
-            </td>
-          </tr>
-          <!-- Detalle real de la venta (viene en la misma respuesta) -->
-          <tr class="detalle-row" [class.anulada]="v.estado === 'ANULADA'">
-            <td></td>
-            <td colspan="8">
+
+</ng-template>
+<ng-template #detalleVenta let-v>
+              <div class="venta-detalle-cabecera">
+                <h3>Detalle de la venta #{{ v.id }}</h3>
+                <div class="venta-datos">
+                  <span><strong>Fecha de venta:</strong> {{ v.fechaVenta | date:'dd/MM/yyyy' }}</span>
+                  <span><strong>Pago:</strong> {{ v.tipoPago === 'CREDITO' ? 'Crédito' : 'Contado' }}</span>
+                  @if (v.fechaLimitePago) { <span><strong>Vencimiento del pago:</strong> {{ v.fechaLimitePago | date:'dd/MM/yyyy' }}</span> }
+                  <span><strong>Origen:</strong> {{ v.proformaOrigenId ? 'Proforma #' + v.proformaOrigenId : 'Venta directa' }}</span>
+                </div>
+              </div>
+              <section class="venta-mantenimientos" [attr.aria-labelledby]="'titulo-visitas-'+v.id">
+                <div class="visitas-cabecera">
+                  <h4 [id]="'titulo-visitas-'+v.id">Mantenimientos de esta venta</h4>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cargarVisitas(v.id)" [disabled]="cargandoVisitas().has(v.id)">Actualizar visitas</button>
+                </div>
+                @if (cargandoVisitas().has(v.id)) {
+                  <p role="status" class="muted">Cargando fechas y estados de las visitas…</p>
+                } @else if (erroresVisitas()[v.id]) {
+                  <p role="alert" class="error-text">{{ erroresVisitas()[v.id] }}</p>
+                  <button type="button" class="btn btn-sm btn-secondary" (click)="cargarVisitas(v.id)">Reintentar</button>
+                } @else if (visitasPorVenta()[v.id]?.length) {
+                  <div class="visitas-tabla">
+                    <table class="detalle">
+                      <thead><tr><th>Visita / equipo</th><th>Fecha programada</th><th>Estado</th><th>Realizada el</th><th>Técnico / orden</th></tr></thead>
+                      <tbody>
+                        @for (m of visitasPorVenta()[v.id]; track m.id) {
+                          <tr>
+                            <td><strong>#{{ m.id }}</strong> · {{ m.equipos || 'Mantenimiento' }}
+                              @if (m.sedeNombre) { <small class="muted visita-nota">Sede: {{ m.sedeNombre }}</small> }
+                              @if (m.notas) { <small class="muted visita-nota">{{ m.notas }}</small> }
+                            </td>
+                            <td>{{ m.fechaProgramada | date:'dd/MM/yyyy' }}</td>
+                            <td><app-estado grupo="mantenimiento" [valor]="m.estado" [dias]="m.diasParaFecha" /></td>
+                            <td>{{ m.fechaRealizada ? (m.fechaRealizada | date:'dd/MM/yyyy') : '—' }}</td>
+                            <td>{{ m.tecnico || 'Sin técnico asignado' }}
+                              @if (m.ordenTrabajoId) { <a class="visita-nota" [routerLink]="['/servicios/ordenes',m.ordenTrabajoId]">Ver orden #{{ m.ordenTrabajoId }}</a> }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                } @else {
+                  <p class="muted">Esta venta no tiene visitas de mantenimiento vinculadas.</p>
+                }
+              </section>
+              <h4 class="detalle-productos-titulo">Productos y montos</h4>
+              <div class="visitas-tabla">
               <table class="detalle">
                 <thead>
-                  <tr><th>Producto</th><th class="num">Cant.</th><th class="num">P. Unit.</th><th class="num">Dscto.</th><th class="num">Subtotal</th></tr>
+                  <tr><th>Producto</th><th class="num">Cant. original</th><th class="num">P. Unit.</th><th class="num">Dscto.</th><th class="num">Subtotal original</th><th class="num">Vigente sin IGV</th></tr>
                 </thead>
                 <tbody>
                   @for (d of v.detalles; track $index) {
                     <tr>
-                      <td>{{ d.productoNombre }}</td>
-                      <td class="num">{{ d.cantidad }}</td>
+                      <td>{{ d.productoNombre }}
+                        @if(d.cantidadDevuelta){<small class="badge badge-neutral">{{cantidadConservada(d)===0 ? 'Devuelto' : 'Devolución parcial'}} · {{d.cantidadDevuelta}} unidad(es)</small>}
+                      </td>
+                      <td class="num">{{ d.cantidad }}
+                        @if(d.cantidadDevuelta){<small style="display:block">Conserva: {{cantidadConservada(d)}}</small>}
+                      </td>
                       <td class="num">{{ d.precioUnitario | number: '1.2-2' }}
                         @if (textoPrecio(d, v.moneda); as nota) { <small class="nota-precio">{{ nota }}</small> }
                       </td>
                       <td class="num">{{ d.descuentoPorcentaje > 0 ? (d.descuentoPorcentaje | number: '1.0-2') + ' %' : '—' }}</td>
-                      <td class="num">{{ d.subtotalDetalle | number: '1.2-2' }}</td>
+                      <td class="num">{{ d.subtotalDetalle | number: '1.2-2' }}</td><td class="num">{{subtotalConservado(d) | number:'1.2-2'}}</td>
                     </tr>
                   }
-                  <tr class="pie"><td colspan="4" class="num">Subtotal / IGV</td><td class="num">{{ v.subtotal | number: '1.2-2' }} / {{ v.igv | number: '1.2-2' }}</td></tr>
+                  <tr class="pie"><td colspan="5" class="num">Subtotal / IGV originales</td><td class="num">{{ v.subtotal | number: '1.2-2' }} / {{ v.igv | number: '1.2-2' }}</td></tr>
+                  @if(v.creditoDevoluciones) {
+                    <tr class="pie"><td colspan="5" class="num">Total original con IGV</td><td class="num">{{v.total | number:'1.2-2'}}</td></tr>
+                    <tr class="pie"><td colspan="5" class="num">Devoluciones con IGV</td><td class="num">− {{v.creditoDevoluciones | number:'1.2-2'}}</td></tr>
+                  }
+                  <tr class="pie"><td colspan="5" class="num"><strong>Importe vigente con IGV</strong></td><td class="num"><strong>{{importeVigente(v) | number:'1.2-2'}}</strong></td></tr>
+                  @if(v.pagosRegistrados != null){<tr class="pie"><td colspan="5" class="num">Importe aplicado al saldo (incluye constancias)</td><td class="num">{{v.pagosRegistrados | number:'1.2-2'}}</td></tr>}
+                  @if(v.saldoPendiente != null){<tr class="pie"><td colspan="5" class="num"><strong>Saldo pendiente</strong></td><td class="num"><strong>{{v.saldoPendiente | number:'1.2-2'}}</strong></td></tr>}
+
                   @if (v.tipoDeduccion !== 'NINGUNA') {
                     <tr class="pie">
-                      <td colspan="4" class="num">
+                      <td colspan="5" class="num">
                         {{ v.tipoDeduccion === 'DETRACCION' ? 'Detracción (la deposita el cliente en el Banco de la Nación)' : 'Retención del IGV (la retiene el cliente)' }}
-                        {{ v.porcentajeDeduccion | number: '1.0-2' }} % / Neto a cobrar
+                        {{ v.porcentajeDeduccion | number: '1.0-2' }} % / Neto original a JD
                       </td>
                       <td class="num">{{ v.montoDeduccion | number: '1.2-2' }} / <strong>{{ v.netoACobrar | number: '1.2-2' }}</strong></td>
                     </tr>
                   }
                 </tbody>
               </table>
+              </div>
               @if (sunat(v); as s) {
                 <div class="sunat">
                   @if (s.porEmitir) {
@@ -191,6 +299,10 @@
                       @if (!x.reemplazado && avisoPlazo(x.d); as plazo) { <span class="sunat-plazo">{{ plazo }}</span> }
                       @if (x.d.mensaje) { <span class="sunat-mensaje">{{ x.d.mensaje }}</span> }
                       <span class="sunat-acciones">
+                        @if (!x.esNota && !x.reemplazado && v.estado === 'REGISTRADA' && !totalmenteDevuelta(v) && puedeAnular() && (x.d.estado === 'ACEPTADO' || x.d.estado === 'OBSERVADO')) {
+                          <button class="btn btn-sm" (click)="abrirParcial(x.d.id)">Registrar devolución</button>
+                        }
+
                         @if (x.esNota) {
                           <button class="btn btn-sm btn-outline-secondary" (click)="descargarPdfComprobante(x.d, true)" title="Descargar la nota de crédito y consultar su estado">PDF nota de crédito</button>
                         }
@@ -303,16 +415,8 @@
                   }
                 </div>
               }
-            </td>
-          </tr>
-        } @empty {
-          @if (!loading()) {
-            <tr><td colspan="9" class="vacio">No hay ventas con esos filtros.</td></tr>
-          }
-        }
-      </tbody>
-    </table>
-  </div>
+
+</ng-template>
   <!-- ── Diálogo: anular una venta (motivo obligatorio, auditoría M4) ── -->
   @if (anulacionAbierta(); as a) {
     <div class="dialogo-fondo" (click)="cerrarAnulacion()">
@@ -345,8 +449,63 @@
     </div>
   }
 
-  @if (vista() === 'REPORTE') {
-    <app-paginador [pagina]="pagina()" [tamano]="tamano()" [total]="total()" [totalPaginas]="totalPaginas()"
-                   (paginaCambia)="irAPagina($event)" (tamanoCambia)="cambiarTamano($event)" />
-  }
-</div>
+@if (parcial; as p) {
+ <div class="dialogo-fondo devolucion-velo">
+  <form class="card dialogo devolucion-dialogo" appDialogoFoco tabindex="-1" [bloqueado]="enviandoParcial" (cerrar)="cerrarParcial()"
+    role="dialog" aria-modal="true" aria-labelledby="tituloParcial" aria-describedby="descripcionParcial" (ngSubmit)="guardarParcial()" novalidate>
+   <header class="devolucion-cabecera">
+    <span class="devolucion-icono"><app-icono nombre="proformas" [tamano]="24" /></span>
+    <div><span class="devolucion-eyebrow">VENTAS · NOTA DE CRÉDITO</span><h3 id="tituloParcial">Registrar devolución</h3><span class="devolucion-comprobante">Comprobante {{ p.numero }}</span></div>
+    <button type="button" class="devolucion-cerrar" aria-label="Cerrar devolución" (click)="cerrarParcial()" [disabled]="enviandoParcial">×</button>
+   </header>
+   <div class="devolucion-cuerpo">
+    <p id="descripcionParcial">Indica qué productos devuelve el cliente. Se conservarán los precios y descuentos de la venta original.</p>
+    <div class="devolucion-paso"><span>1</span><h4>Selecciona las cantidades</h4><small>0 = no devolver</small></div>
+    <div class="devolucion-lineas">
+     @for (l of p.lineas; track l.detalleVentaId) {
+      <div class="devolucion-linea" [class.devolucion-agotada]="l.disponible===0">
+       <div class="devolucion-producto"><strong>{{ l.descripcion }}</strong>
+        <span class="badge" [class.badge-neutral]="l.disponible===0" [class.badge-info]="l.disponible>0">{{ l.disponible===0 ? 'Ya devuelto por completo' : l.disponible + ' disponible(s) para devolver' }}</span>
+       </div>
+       <div class="devolucion-cantidad">
+        <label [for]="'devolver-'+l.detalleVentaId">Cantidad a devolver</label>
+        <input class="form-control" type="number" min="0" step="1" [max]="l.disponible" [id]="'devolver-'+l.detalleVentaId" [name]="'cantidad'+l.detalleVentaId" [(ngModel)]="cantidades[l.detalleVentaId]" [disabled]="enviandoParcial || l.disponible===0" [attr.aria-describedby]="'limite-'+l.detalleVentaId" />
+        <small [id]="'limite-'+l.detalleVentaId">Máximo {{ l.disponible }}</small>
+       </div>
+       <div class="devolucion-stock">
+        @if (l.permiteStock && l.disponible>0) {
+         <label [class.stock-inactivo]="!cantidades[l.detalleVentaId]">
+          <input type="checkbox" [name]="'stock'+l.detalleVentaId" [(ngModel)]="stock[l.detalleVentaId]" [disabled]="enviandoParcial || !cantidades[l.detalleVentaId]" [attr.aria-label]="'Reingresar al stock: '+l.descripcion" />
+          <span>Reingresar al inventario<small>Solo si el producto vuelve físicamente</small></span>
+         </label>
+        } @else { <small>{{ l.disponible===0 ? 'Sin unidades pendientes' : 'No corresponde reingreso de stock' }}</small> }
+       </div>
+      </div>
+     }
+    </div>
+    <div class="devolucion-paso"><span>2</span><label for="motivoParcial">Explica el motivo</label></div>
+    <textarea id="motivoParcial" class="form-control devolucion-motivo" name="motivoParcial" [(ngModel)]="motivoParcial" minlength="5" maxlength="250" rows="2" [disabled]="enviandoParcial" placeholder="Ej.: el cliente devolvió el producto porque no lo necesita." aria-describedby="ayudaMotivoParcial" required></textarea>
+    <div class="devolucion-ayuda"><small id="ayudaMotivoParcial">Entre 5 y 250 caracteres. Quedará registrado en la nota de crédito.</small><small>{{ motivoParcial.length }}/250</small></div>
+    <div class="devolucion-aviso"><app-icono nombre="alerta" /><p>La devolución ajusta el saldo de la venta. Si corresponde devolver dinero al cliente, aparecerá en <strong>Cobranza</strong>. Las visitas de mantenimiento se conservan.</p></div>
+    @if (errorParcial) { <div class="alert alert-danger devolucion-error" role="alert" aria-live="polite"><app-icono nombre="alerta" /> {{ errorParcial }}</div> }
+   </div>
+   <footer class="devolucion-pie">
+    <div class="devolucion-seleccion" aria-live="polite"><strong>{{ unidadesParcial() }} unidad(es)</strong><span>{{ productosParcial() }} producto(s) seleccionado(s)</span></div>
+    <div class="devolucion-botones"><button type="button" class="btn btn-secondary" (click)="cerrarParcial()" [disabled]="enviandoParcial">Cancelar</button><button type="submit" class="btn btn-primary" [disabled]="enviandoParcial"><app-icono nombre="proformas" /> {{ enviandoParcial ? 'Registrando…' : 'Registrar nota de crédito' }}</button></div>
+   </footer>
+  </form>
+ </div>
+}
+
+@if(cierreDevolucion(); as v) {
+ <div class="dialogo-fondo"><form class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloCierreDevolucion" (ngSubmit)="confirmarCierreDevolucion()" novalidate>
+  <h3 id="tituloCierreDevolucion">Cerrar devolución total · Venta #{{v.id}}</h3>
+  <p>Todos los productos de esta venta fueron devueltos y su saldo quedó compensado. Se conservarán las notas de crédito y el inventario ya registrado.</p>
+  <p>Al confirmar, se cancelarán las visitas de mantenimiento pendientes y sus órdenes programadas. Las atenciones realizadas permanecerán en el historial.</p>
+  <p>Si hay dinero pendiente de devolver, deberá registrarse el reembolso efectivo en Cobranza.</p>
+  <label for="motivoCierreDevolucion">Motivo del cierre</label>
+  <input id="motivoCierreDevolucion" class="form-control" name="motivoCierre" [(ngModel)]="motivoCierre" maxlength="300" [disabled]="cerrandoDevolucion()">
+  @if(errorCierre()){<div class="alert alert-danger" role="alert">{{errorCierre()}}</div>}
+  <div class="d-flex gap-2" style="margin-top:16px"><button class="btn btn-secondary" type="button" (click)="cerrarDialogoDevolucion()" [disabled]="cerrandoDevolucion()">Volver</button><button class="btn btn-primary" type="submit" [disabled]="cerrandoDevolucion()">{{cerrandoDevolucion() ? 'Cerrando…' : 'Cerrar y cancelar visitas pendientes'}}</button></div>
+ </form></div>
+}

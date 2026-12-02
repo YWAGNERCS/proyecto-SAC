@@ -6,7 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../auth/auth.service';
 import { ICONOS } from './menu';
 import { ProductoService } from '../../features/catalogo/producto/producto-service';
-import { Producto } from '../../features/catalogo/producto/producto.model';
+import { Producto, controlaStock } from '../../features/catalogo/producto/producto.model';
 import { MantenimientoService } from '../../features/postventa/mantenimiento/mantenimiento-service';
 import { ResumenPostventa } from '../../features/postventa/mantenimiento/mantenimiento.model';
 import { CobranzaService } from '../../features/cobranza/cobro/cobranza-service';
@@ -102,7 +102,7 @@ export class AlertasComponent implements OnInit {
         lista.push({ nivel: 'alta', titulo: plural(atrasadas.length, 'orden sin cerrar', 'órdenes sin cerrar'),
           detalle: 'Su fecha ya pasó y siguen programadas', ruta: '/servicios/ordenes' });
       }
-      const stockBajo = r.productos.filter((p) => p.sector === 'MATERIAL_SERVICIO' && (p.stockActual ?? 0) <= (p.stockMinimo ?? 0));
+      const stockBajo = r.productos.filter((p) => controlaStock(p) && (p.stockActual ?? 0) <= (p.stockMinimo ?? 0));
       if (stockBajo.length) {
         lista.push({ nivel: 'media', titulo: plural(stockBajo.length, 'material con stock bajo', 'materiales con stock bajo'),
           detalle: stockBajo.slice(0, 2).map((p) => p.nombre).join(', ') + (stockBajo.length > 2 ? '…' : ''), ruta: '/catalogo/productos' });

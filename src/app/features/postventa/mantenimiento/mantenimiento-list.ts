@@ -1,3 +1,4 @@
+import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -25,7 +26,7 @@ type Accion = 'REALIZADO' | 'REPROGRAMAR';
 @Component({
   selector: 'app-mantenimiento-list',
   standalone: true,
-  imports: [SelectBuscableDirective, IconoComponent, OrdenComponent, CommonModule, FormsModule, RouterLink],
+  imports: [EstadoEtiquetaComponent,SelectBuscableDirective, IconoComponent, OrdenComponent, CommonModule, FormsModule, RouterLink],
   templateUrl: './mantenimiento-list.html',
   styleUrl: './mantenimiento-list.css',
 })
@@ -156,13 +157,7 @@ export class MantenimientoListComponent implements OnInit {
     return m.diasParaFecha <= 7 ? 'badge-warning' : 'badge-info';
   }
 
-  claseEstado(estado: string): string {
-    switch (estado) {
-      case 'REALIZADO': return 'badge-success';
-      case 'CANCELADO': return 'badge-danger';
-      default: return '';
-    }
-  }
+
 
   /** Enlace de WhatsApp (Perú: +51) para coordinar la visita. */
   whatsapp(m: Mantenimiento): string | null {

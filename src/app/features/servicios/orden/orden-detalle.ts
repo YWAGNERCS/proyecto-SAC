@@ -1,3 +1,5 @@
+import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
+import { CoberturaOrdenComponent } from './cobertura-orden';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { RecordatorioServicioComponent } from './recordatorio-servicio';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -6,10 +8,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OrdenService } from './orden-service';
-import { OrdenTrabajo, etiquetaTipo } from './orden.model';
+import { OrdenTrabajo, esFacturable, etiquetaCobertura, etiquetaTipo } from './orden.model';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ProductoService } from '../../catalogo/producto/producto-service';
-import { Producto, esEquipo } from '../../catalogo/producto/producto.model';
+import { Producto, esEquipo, controlaStock, tipoProducto } from '../../catalogo/producto/producto.model';
 import { FRECUENCIAS, etiquetaFrecuencia } from '../../postventa/equipo/equipo.model';
 import { IconoComponent } from '../../../core/layout/icono';
 
@@ -30,7 +32,7 @@ type ServicioForm = FormGroup<{ productoId: FormControl<number | null>; cantidad
  */
 @Component({
   selector: 'app-orden-detalle',
-  imports: [RecordatorioServicioComponent, SelectBuscableDirective, IconoComponent, ReactiveFormsModule, RouterLink, DecimalPipe],
+  imports: [EstadoEtiquetaComponent,CoberturaOrdenComponent,RecordatorioServicioComponent, SelectBuscableDirective, IconoComponent, ReactiveFormsModule, RouterLink, DecimalPipe],
   templateUrl: './orden-detalle.html',
 })
 export class OrdenDetalleComponent {
@@ -50,13 +52,15 @@ export class OrdenDetalleComponent {
   readonly guardando = signal(false);
   readonly dialogo = signal<'CERRAR' | 'FACTURAR' | 'CANCELAR' | null>(null);
   readonly etiquetaTipo = etiquetaTipo;
+  readonly esFacturable = esFacturable;
+  readonly etiquetaCobertura = etiquetaCobertura;
   readonly etiquetaFrecuencia = etiquetaFrecuencia;
   readonly frecuencias = FRECUENCIAS;
   readonly hoy = this.isoHoy();
 
-  readonly materialesDisponibles = computed(() => this.productos().filter((p) => p.sector === 'MATERIAL_SERVICIO'));
-  readonly equiposCatalogo = computed(() => this.productos().filter((p) => esEquipo(p.sector)));
-  readonly servicios = computed(() => this.productos().filter((p) => p.sector === 'SERVICIO'));
+  readonly materialesDisponibles = computed(() => this.productos().filter((p) => controlaStock(p)));
+  readonly equiposCatalogo = computed(() => this.productos().filter((p) => esEquipo(p)));
+  readonly servicios = computed(() => this.productos().filter((p) => tipoProducto(p) === 'SERVICIO'));
 
   readonly cierreForm = this.fb.nonNullable.group({
     activarRecordatorio: [false],
@@ -152,11 +156,13 @@ export class OrdenDetalleComponent {
       equipos: v.equipos.map((e) => ({ productoId: e.productoId!, numeroSerie: e.numeroSerie.trim() || null,
         ubicacion: e.ubicacion.trim() || null, mesesGarantia: Number(e.mesesGarantia), frecuenciaMeses: e.frecuenciaMeses })),
     }), (r) => `Orden #${r.id} cerrada: ${r.materiales.length} material(es) descontado(s) del stock`
-      + (r.equiposInstalados.length ? ` y ${r.equiposInstalados.length} equipo(s) registrado(s).` : '.'));
+      + (r.equiposInstalados.length ? ` y ${r.equiposInstalados.length} equipo(s) registrado(s).` : '.')
+      + (!esFacturable(r) ? ' Atención sin cargo adicional: no se generó una venta ni una deuda nueva.' : ''));
   }
 
   // ── Facturar ──
   abrirFacturar() {
+    if (!this.orden() || !esFacturable(this.orden()!)) return;
     this.facturaForm.reset({ tipoPago: 'CREDITO', diasCredito: 30 });
     this.totalFactura.set(0);
     this.mezclaMonedas.set(false);
@@ -200,6 +206,7 @@ export class OrdenDetalleComponent {
       this.errorDialogo.set('Elija el servicio y la cantidad de cada línea.');
       return;
     }
+    if (!esFacturable(o)) { this.errorDialogo.set('Esta atención está cubierta: no corresponde generar un cobro nuevo.'); return; }
     const v = this.facturaForm.getRawValue();
     this.enviar(this.ordenService.facturar(o.id, {
       items: v.items.map((i) => ({ productoId: i.productoId!, cantidad: Number(i.cantidad), descuentoPorcentaje: null })),

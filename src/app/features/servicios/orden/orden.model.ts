@@ -3,6 +3,20 @@ import { Equipo } from '../../postventa/equipo/equipo.model';
 export type TipoOrden = 'INSTALACION' | 'MANTENIMIENTO' | 'REPARACION' | 'VISITA_TECNICA';
 export type EstadoOrden = 'PROGRAMADA' | 'REALIZADA' | 'CANCELADA';
 
+export type CondicionCobro = 'FACTURABLE' | 'GARANTIA' | 'CORTESIA' | 'INCLUIDO';
+export const CONDICIONES_COBRO: {valor:CondicionCobro;etiqueta:string;ayuda:string}[] = [
+ {valor:'FACTURABLE',etiqueta:'Servicio con cobro',ayuda:'Al terminar se podrá facturar la mano de obra.'},
+ {valor:'GARANTIA',etiqueta:'Garantía · sin cargo al cliente',ayuda:'Se registra el trabajo y los materiales sin crear una venta nueva. Vincule el equipo o la venta de respaldo.'},
+ {valor:'CORTESIA',etiqueta:'Cortesía · sin cargo al cliente',ayuda:'JD asume esta atención. Explique el motivo de la cortesía.'},
+ {valor:'INCLUIDO',etiqueta:'Incluido en venta o contrato',ayuda:'La atención ya está incluida en el acuerdo indicado. No se genera un cobro adicional.'},
+];
+export function etiquetaCobertura(condicion?: CondicionCobro): string {
+ return CONDICIONES_COBRO.find(c=>c.valor===(condicion ?? 'FACTURABLE'))!.etiqueta;
+}
+export function esFacturable(o: Pick<OrdenTrabajo,'condicionCobro'>): boolean {
+ return (o.condicionCobro ?? 'FACTURABLE') === 'FACTURABLE';
+}
+
 export const TIPOS_ORDEN: { valor: TipoOrden; etiqueta: string }[] = [
   { valor: 'INSTALACION', etiqueta: 'Instalación' },
   { valor: 'MANTENIMIENTO', etiqueta: 'Mantenimiento' },
@@ -17,6 +31,11 @@ export function etiquetaTipo(tipo: string): string {
 /** Orden de trabajo: refleja OrdenDTO.Response del backend. */
 export interface OrdenTrabajo {
   id: number;
+  condicionCobro?: CondicionCobro;
+  motivoCobertura?: string | null;
+  coberturaPor?: string | null;
+  coberturaFecha?: string | null;
+  garantiaHasta?: string | null;
   tipo: TipoOrden;
   estado: EstadoOrden;
   clienteId: number;
@@ -56,6 +75,8 @@ export interface OrdenTrabajo {
 }
 
 export interface OrdenRequest {
+  condicionCobro?: CondicionCobro;
+  motivoCobertura?: string | null;
   tipo: TipoOrden;
   clienteId: number;
   sedeId: number | null;

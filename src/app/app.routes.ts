@@ -104,6 +104,13 @@ export const routes: Routes = [
           import('./features/ventas/venta/venta-form').then((m) => m.VentaFormComponent),
         title: 'Nueva venta — SGE-JD',
       },
+      {
+        path: 'ventas/:id',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/ventas/venta/venta-list').then((m) => m.VentaListComponent),
+        title: 'Detalle de venta — SGE-JD',
+      },
       // ── Cobranza ───────────────────────────────────────
       {
         path: 'cobranza',

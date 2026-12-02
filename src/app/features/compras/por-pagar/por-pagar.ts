@@ -1,3 +1,4 @@
+import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
@@ -17,7 +18,7 @@ import {
  */
 @Component({
   selector: 'app-por-pagar',
-  imports: [SelectBuscableDirective, DatePipe, DecimalPipe, FormsModule, RouterLink],
+  imports: [EstadoEtiquetaComponent,SelectBuscableDirective, DatePipe, DecimalPipe, FormsModule, RouterLink],
   templateUrl: './por-pagar.html',
   styleUrl: './por-pagar.css',
 })

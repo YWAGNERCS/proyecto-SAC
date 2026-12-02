@@ -10,7 +10,7 @@ import { ClienteService } from '../../clientes/cliente/cliente-service';
 import { ProductoService } from '../../catalogo/producto/producto-service';
 import { VentaDirectaRequest } from './venta.model';
 import { Cliente } from '../../clientes/cliente/cliente.model';
-import { Producto, precioVenta, requiereMantenimiento } from '../../catalogo/producto/producto.model';
+import { Producto, precioVenta, requiereMantenimiento, controlaStock } from '../../catalogo/producto/producto.model';
 import { Moneda, TipoCambioService, convertir, simboloMoneda } from '../../../core/services/tipo-cambio-service';
 import { DescuentoService } from '../../../core/services/descuento-service';
 import { IconoComponent } from '../../../core/layout/icono';
@@ -141,7 +141,7 @@ export class VentaFormComponent implements OnInit {
   readonly esCredito = computed(() => this.tipoPago() === 'CREDITO');
 
   /** Hay un equipo de climatización o refrigeración: se muestra "Implementar rutinas de mantenimiento". */
-  readonly conEquipos = computed(() => this.productosPorLinea().some((p) => requiereMantenimiento(p?.sector)));
+  readonly conEquipos = computed(() => this.productosPorLinea().some((p) => requiereMantenimiento(p)));
   /** Rutina elegida; solo viaja si la venta sigue teniendo equipos (si se quitan, no se programa nada). */
   readonly rutina = signal<RutinaMantenimiento | null>(null);
   private readonly rutinaAEnviar = computed(() => (this.conEquipos() ? this.rutina() : null));
@@ -277,7 +277,7 @@ export class VentaFormComponent implements OnInit {
   }
 
   controlaStock(p: Producto | undefined): boolean {
-    return p?.sector === 'MATERIAL_SERVICIO';
+    return controlaStock(p);
   }
 
   /** Aviso anticipado; la validación definitiva de stock la hace el backend (409). */

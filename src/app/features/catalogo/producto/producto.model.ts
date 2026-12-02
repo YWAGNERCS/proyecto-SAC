@@ -6,6 +6,10 @@ export interface Producto {
   categoriaId?: number | null;
   categoriaNombre?: string | null;
   sector?: Sector;
+  tipoProducto?: TipoProducto;
+  areaId?: number | null;
+  areaNombre?: string | null;
+  mantenimientoPreventivo?: boolean;
   clasificacionDetraccion?: ClasificacionDetraccion | null;
   costoBase: number;
   margenPorcentaje: number;
@@ -20,6 +24,9 @@ export interface Producto {
   fechaUltimaCompra?: string | null;
 }
 
+export type TipoProducto = 'EQUIPO' | 'MATERIAL' | 'SERVICIO';
+export interface AreaProducto { id: number; nombre: string; }
+
 export type Sector = 'CLIMATIZACION' | 'REFRIGERACION' | 'VENTILACION_FORZADA' | 'MATERIAL_SERVICIO' | 'SERVICIO';
 export type ClasificacionDetraccion = 'MANTENIMIENTO_REPARACION' | 'OTROS_SERVICIOS_EMPRESARIALES' | 'DEMAS_SERVICIOS' | 'CONSTRUCCION' | 'ARRENDAMIENTO' | 'NO_SUJETO';
 export type Moneda = 'SOLES' | 'DOLARES';
@@ -29,7 +36,10 @@ export interface ProductoRequest {
   nombre: string;
   descripcion: string;
   categoriaId: number;
-  sector: Sector;
+  sector?: Sector;
+  tipoProducto?: TipoProducto;
+  areaId?: number | null;
+  mantenimientoPreventivo?: boolean;
   clasificacionDetraccion?: ClasificacionDetraccion | null;
   costoBase: number;
   margenPorcentaje: number;
@@ -47,19 +57,27 @@ export const SECTORES: { valor: Sector; etiqueta: string }[] = [
   { valor: 'SERVICIO', etiqueta: 'Servicio (mano de obra)' },
 ];
 
-/** Equipo que se instala en el local del cliente (puede registrarse como equipo instalado). */
-export function esEquipo(sector: Sector | undefined | null): boolean {
-  return sector === 'CLIMATIZACION' || sector === 'REFRIGERACION' || sector === 'VENTILACION_FORZADA';
+/** Acepta también el sector antiguo durante la transición de integraciones. */
+export function tipoProducto(p: Producto | Sector | undefined | null): TipoProducto | undefined {
+  if (typeof p === 'object' && p) return p.tipoProducto ?? tipoProducto(p.sector);
+  if (p === 'MATERIAL_SERVICIO') return 'MATERIAL';
+  if (p === 'SERVICIO') return 'SERVICIO';
+  return p ? 'EQUIPO' : undefined;
 }
-
-/** Equipos de climatización o refrigeración: al venderlos se ofrece "Implementar rutinas de mantenimiento". */
-export function requiereMantenimiento(sector: Sector | undefined | null): boolean {
-  return sector === 'CLIMATIZACION' || sector === 'REFRIGERACION';
+export function esEquipo(p: Producto | Sector | undefined | null): boolean {
+  return tipoProducto(p) === 'EQUIPO';
 }
-
-/** Solo los materiales controlan stock; los equipos no se almacenan. */
-export function controlaStock(sector: Sector | undefined | null): boolean {
-  return sector === 'MATERIAL_SERVICIO';
+export function requiereMantenimiento(p: Producto | Sector | undefined | null): boolean {
+  if (typeof p === 'object' && p) {
+    return esEquipo(p) && (p.mantenimientoPreventivo ?? requiereMantenimiento(p.sector));
+  }
+  return p === 'CLIMATIZACION' || p === 'REFRIGERACION';
+}
+export function controlaStock(p: Producto | Sector | undefined | null): boolean {
+  return tipoProducto(p) === 'MATERIAL';
+}
+export function etiquetaTipo(p: Producto): string {
+  return ({ EQUIPO: 'Equipo', MATERIAL: 'Material', SERVICIO: 'Servicio' })[tipoProducto(p) ?? 'EQUIPO'];
 }
 
 /** Precio de venta sin IGV: misma fórmula que Producto.calcularPrecioVenta() del backend. */

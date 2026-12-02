@@ -1,15 +1,24 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
+import { ResumenEconomicoComponent } from './resumen-economico';
+import { DialogoFocoDirective } from '../../../core/layout/dialogo-foco';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MantenimientoService } from '../../postventa/mantenimiento/mantenimiento-service';
+import { Mantenimiento } from '../../postventa/mantenimiento/mantenimiento.model';
+import { importeVigente,cantidadConservada,subtotalConservado } from './importes-venta';
+import { totalmenteDevuelta, etiquetaCobro, claseCobro } from './estado-devolucion';
+import { validarDevolucion } from './validar-devolucion';
+import { Component, ChangeDetectorRef, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { VentaService } from './venta-service';
 import { DetalleVentaResponse, EstadoVenta, VentaResponse } from './venta.model';
 import { textoPrecioEditado } from './precio-editado';
 import { claseCorreo, confirmacionReenvio, detalleEntrega, etiquetaAmbiente, etiquetaCorreo, fechaHora, origenEnvio, puedeReenviarCorreo,
   yaSeEnvio } from './entrega-correo';
-import { EntregaCorreo } from '../../../core/services/facturacion-service';
+import { OpcionesNota, EntregaCorreo } from '../../../core/services/facturacion-service';
 import { DescargaService } from '../../../core/services/descarga-service';
 import { DocumentoSunat, EnvioSunat, EstadoSunatVenta, FacturacionService } from '../../../core/services/facturacion-service';
 import {
@@ -28,7 +37,7 @@ const CAMPOS_ORDEN: CamposOrden<VentaResponse> = {
   fecha: (v) => v.fechaVenta,
   estado: (v) => v.estado,
   // En soles, para que US$ 20 000 quede por encima de S/ 66 000 (igual que el orden del servidor)
-  total: (v) => Number(v.total) * (v.moneda === 'DOLARES' && v.tipoCambio ? Number(v.tipoCambio) : 1),
+  total: (v) => importeVigente(v) * (v.moneda === 'DOLARES' && v.tipoCambio ? Number(v.tipoCambio) : 1),
 };
 
 interface Agregado {
@@ -41,11 +50,93 @@ interface Agregado {
 @Component({
   selector: 'app-venta-list',
   standalone: true,
-  imports: [PaginadorComponent, OrdenComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
+  imports: [EstadoEtiquetaComponent,ResumenEconomicoComponent, DialogoFocoDirective, PaginadorComponent, OrdenComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
   templateUrl: './venta-list.html',
-  styleUrl: './venta-list.css',
+  styleUrls: ['./venta-list.css', './devolucion-dialogo.css'],
 })
 export class VentaListComponent implements OnInit {
+  private readonly cambios = inject(ChangeDetectorRef);
+  cierreDevolucion=signal<VentaResponse|null>(null);
+  cerrandoDevolucion=signal(false);
+  errorCierre=signal('');
+  motivoCierre='Cierre por devolución total del cliente';
+  totalmenteDevuelta=totalmenteDevuelta;
+  abrirCierre(v:VentaResponse) { this.motivoCierre='Cierre por devolución total del cliente';this.errorCierre.set('');this.cierreDevolucion.set(v); }
+  cerrarDialogoDevolucion() { if(!this.cerrandoDevolucion()) this.cierreDevolucion.set(null); }
+  confirmarCierreDevolucion() {
+    const v=this.cierreDevolucion();if(!v || this.cerrandoDevolucion()) return;
+    if(this.motivoCierre.trim().length<5){this.errorCierre.set('Explique el motivo del cierre.');return;}
+    this.cerrandoDevolucion.set(true);this.errorCierre.set('');
+    this.ventaService.cerrarDevolucion(v.id,this.motivoCierre).subscribe({next:()=>{
+      this.cerrandoDevolucion.set(false);this.cierreDevolucion.set(null);
+      this.mensaje.set(`Venta #${v.id} devuelta totalmente. Se cancelaron las visitas pendientes y se conservaron las notas y devoluciones registradas.`);this.recargar();
+    },error:e=>{this.cerrandoDevolucion.set(false);this.errorCierre.set(e.error?.message ?? 'No se pudo cerrar la devolución.');}});
+  }
+  etiquetaCobro=etiquetaCobro;
+  claseCobro=claseCobro;
+  importeVigente=importeVigente;
+  cantidadConservada=cantidadConservada;
+  subtotalConservado=subtotalConservado;
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly esDetalle = this.route.snapshot.paramMap.has('id');
+  readonly ventaId = signal<number | null>(null);
+  private readonly mantenimientoService = inject(MantenimientoService);
+  readonly visitasPorVenta = signal<Record<number, Mantenimiento[]>>({});
+  readonly cargandoVisitas = signal<Set<number>>(new Set());
+  readonly erroresVisitas = signal<Record<number, string>>({});
+
+  cargarVisitas(id: number) {
+    if (this.cargandoVisitas().has(id)) return;
+    this.cargandoVisitas.update(actual => new Set(actual).add(id));
+    this.erroresVisitas.update(actual => ({ ...actual, [id]: '' }));
+    const terminar = () => this.cargandoVisitas.update(actual => {
+      const pendientes = new Set(actual); pendientes.delete(id); return pendientes;
+    });
+    this.mantenimientoService.deVenta(id).subscribe({
+      next: visitas => {
+        this.visitasPorVenta.update(actual => ({ ...actual, [id]: visitas }));
+        terminar();
+      },
+      error: () => {
+        this.erroresVisitas.update(actual => ({ ...actual, [id]: 'No se pudieron cargar las visitas de esta venta.' }));
+        terminar();
+      },
+    });
+  }
+
+  parcial: OpcionesNota | null = null;
+  motivoParcial = '';
+  cantidades: Record<number, number> = {};
+  stock: Record<number, boolean> = {};
+  solicitud = '';
+  enviandoParcial = false;
+  errorParcial = '';
+  abrirParcial(id: number) {
+    this.facturacion.opcionesNota(id).subscribe({next: o => {
+      this.parcial=o; this.motivoParcial=''; this.cantidades=Object.fromEntries(o.lineas.map(l=>[l.detalleVentaId,0])); this.stock={}; this.solicitud=crypto.randomUUID(); this.errorParcial=''; this.cambios.markForCheck();
+    }, error: e => this.error.set(e.error?.message ?? 'No se pudo cargar la devolución.')});
+  }
+  unidadesParcial(): number {
+    return this.parcial?.lineas.reduce((n,l)=> n + (Number.isInteger(this.cantidades[l.detalleVentaId]) && this.cantidades[l.detalleVentaId]>0 && this.cantidades[l.detalleVentaId]<=l.disponible ? this.cantidades[l.detalleVentaId] : 0),0) ?? 0;
+  }
+  productosParcial(): number {
+    return this.parcial?.lineas.filter(l=>Number.isInteger(this.cantidades[l.detalleVentaId]) && this.cantidades[l.detalleVentaId]>0 && this.cantidades[l.detalleVentaId]<=l.disponible).length ?? 0;
+  }
+  cerrarParcial() { if (!this.enviandoParcial) this.parcial=null; }
+  guardarParcial() {
+    if (!this.parcial || this.enviandoParcial) return;
+    this.errorParcial=validarDevolucion(this.parcial.lineas,this.cantidades,this.motivoParcial) ?? '';
+    if(this.errorParcial) return;
+    const validacion=validarDevolucion(this.parcial.lineas,this.cantidades,this.motivoParcial);
+    if(validacion) { this.errorParcial=validacion; return; }
+    this.errorParcial='';
+    const lineas=this.parcial.lineas.filter(l => (this.cantidades[l.detalleVentaId] ?? 0)>0).map(l => ({detalleVentaId:l.detalleVentaId,cantidad:this.cantidades[l.detalleVentaId],reingresarStock:this.stock[l.detalleVentaId] ?? false}));
+    this.enviandoParcial=true;
+    this.facturacion.emitirNota(this.parcial.comprobanteId, {solicitudId:this.solicitud,motivo:this.motivoParcial,lineas}).subscribe({next:()=> {
+      this.enviandoParcial=false; this.parcial=null; this.mensaje.set('Devolución registrada. Revise la nota de crédito y los reembolsos pendientes.'); this.recargar();
+    }, error:e=> {this.enviandoParcial=false; this.errorParcial=e.error?.message ?? (e.status===0 ? 'No se pudo conectar con el servidor. Revise la conexión antes de reintentar.' : 'No se pudo registrar la nota. Revise los datos e inténtelo de nuevo.'); this.cambios.markForCheck();}});
+  }
   /** Solo ADMIN modifica/elimina/anula (el backend lo vuelve a exigir con 403). */
   private readonly auth = inject(AuthService);
   /** ADMIN o asistente con el permiso ANULAR_VENTAS delegado (el backend exige lo mismo). */
@@ -98,7 +189,7 @@ export class VentaListComponent implements OnInit {
     return (['SOLES', 'DOLARES'] as const)
       .map((moneda) => {
         const ventas = vigentes.filter((v) => v.moneda === moneda);
-        const montoTotal = ventas.reduce((suma, v) => suma + Number(v.total), 0);
+        const montoTotal = ventas.reduce((suma, v) => suma + importeVigente(v), 0);
         return {
           moneda,
           cantidad: ventas.length,
@@ -114,6 +205,14 @@ export class VentaListComponent implements OnInit {
   );
 
   ngOnInit() {
+    if (this.esDetalle) {
+      this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(parametros => {
+        const id = Number(parametros.get('id'));
+        this.ventaId.set(id);
+        this.cargarVentaDetalle();
+      });
+      return;
+    }
     // Aviso que deja otra pantalla al navegar aquí (p. ej. "Convertir en venta" de una proforma).
     const aviso = history.state?.mensaje;
     if (typeof aviso === 'string') this.mensaje.set(aviso);
@@ -185,7 +284,35 @@ export class VentaListComponent implements OnInit {
     this.cargar(this.ventaService.listarPagosAtrasados());
   }
 
+  cargarVentaDetalle() {
+    const id = this.ventaId();
+    this.ventas.set([]);
+    this.estadosSunat.set(new Map());
+    this.error.set('');
+    if (!id || !Number.isSafeInteger(id) || id < 1) {
+      this.error.set('El número de venta no es válido.');
+      this.loading.set(false);
+      return;
+    }
+    this.loading.set(true);
+    this.ventaService.obtener(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: venta => {
+        if (this.ventaId() !== id) return;
+        this.ventas.set([venta]);
+        this.loading.set(false);
+        this.cargarEstadosSunat();
+        this.cargarVisitas(id);
+      },
+      error: (err: HttpErrorResponse) => {
+        if (this.ventaId() !== id) return;
+        this.loading.set(false);
+        this.error.set(err.status === 404 ? 'No se encontró esta venta.' : 'No se pudo cargar el detalle de la venta. Inténtelo nuevamente.');
+      },
+    });
+  }
+
   private recargar() {
+    if (this.esDetalle) { this.cargarVentaDetalle(); return; }
     if (this.vista() === 'ATRASADAS') this.verAtrasadas();
     else this.cargarPagina();   // se queda en la misma página
   }

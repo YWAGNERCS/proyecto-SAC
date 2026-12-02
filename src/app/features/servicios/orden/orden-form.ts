@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { OrdenService } from './orden-service';
-import { OrdenRequest, TIPOS_ORDEN, TipoOrden } from './orden.model';
+import { CondicionCobro, CONDICIONES_COBRO, OrdenRequest, TIPOS_ORDEN, TipoOrden } from './orden.model';
 import { ClienteService } from '../../clientes/cliente/cliente-service';
 import { Cliente } from '../../clientes/cliente/cliente.model';
 import { SedeService } from '../../clientes/sede/sede-service';
@@ -37,6 +37,7 @@ export class OrdenFormComponent {
   private readonly router = inject(Router);
 
   readonly tipos = TIPOS_ORDEN;
+  readonly condicionesCobro = CONDICIONES_COBRO;
   readonly id = signal<number | null>(null);
   readonly mantenimientoId = signal<number | null>(null);
   readonly clientes = signal<Cliente[]>([]);
@@ -48,6 +49,8 @@ export class OrdenFormComponent {
   readonly guardando = signal(false);
 
   readonly form = this.fb.group({
+    condicionCobro: this.fb.nonNullable.control<CondicionCobro>('FACTURABLE', Validators.required),
+    motivoCobertura: this.fb.nonNullable.control('', Validators.maxLength(300)),
     tipo: this.fb.nonNullable.control<TipoOrden>('INSTALACION', Validators.required),
     clienteId: this.fb.control<number | null>(null, Validators.required),
     sedeId: this.fb.control<number | null>(null),
@@ -78,7 +81,7 @@ export class OrdenFormComponent {
         next: (o) => {
           this.mantenimientoId.set(o.mantenimientoId);
           this.cargarDelCliente(o.clienteId, false);
-          this.form.patchValue({ tipo: o.tipo, clienteId: o.clienteId, sedeId: o.sedeId, ventaId: o.ventaId, equipoId: o.equipoId,
+          this.form.patchValue({ condicionCobro: o.condicionCobro ?? 'FACTURABLE', motivoCobertura: o.motivoCobertura ?? '', tipo: o.tipo, clienteId: o.clienteId, sedeId: o.sedeId, ventaId: o.ventaId, equipoId: o.equipoId,
             fechaProgramada: o.fechaProgramada, horaInicio: o.horaInicio ?? '', duracionMinutos: o.duracionMinutos, tecnico: o.tecnico, direccion: o.direccion ?? '', descripcion: o.descripcion }, { emitEvent: false });
           this.form.controls.tipo.setValue(o.tipo);
         },
@@ -121,7 +124,13 @@ export class OrdenFormComponent {
       return;
     }
     const v = this.form.getRawValue();
+    if (v.condicionCobro !== 'FACTURABLE' && v.motivoCobertura.trim().length < 5) {
+      this.error.set('Explique la cobertura o el motivo de no cobrar (5 a 300 caracteres).');
+      return;
+    }
     const orden: OrdenRequest = {
+      condicionCobro: v.condicionCobro,
+      motivoCobertura: v.condicionCobro === 'FACTURABLE' ? null : v.motivoCobertura.trim(),
       tipo: v.tipo,
       clienteId: v.clienteId!,
       sedeId: v.sedeId,

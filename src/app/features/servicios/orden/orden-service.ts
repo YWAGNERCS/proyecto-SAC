@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ApiService } from '../../../core/services/api-service';
-import { CierreRequest, EstadoOrden, FacturacionRequest, OrdenRequest, OrdenTrabajo } from './orden.model';
+import { CondicionCobro, CierreRequest, EstadoOrden, FacturacionRequest, OrdenRequest, OrdenTrabajo } from './orden.model';
 
 @Injectable({ providedIn: 'root' })
 export class OrdenService {
@@ -40,6 +40,10 @@ export class OrdenService {
 
   actualizar(id: number, orden: OrdenRequest) {
     return this.http.put<OrdenTrabajo>(this.api.buildUrl(`${this.endpoint}/${id}`), orden);
+  }
+
+  cobertura(id: number, condicionCobro: CondicionCobro, motivoCobertura: string | null) {
+    return this.http.patch<OrdenTrabajo>(this.api.buildUrl(`${this.endpoint}/${id}/cobertura`), {condicionCobro,motivoCobertura});
   }
 
   cerrar(id: number, cierre: CierreRequest) {

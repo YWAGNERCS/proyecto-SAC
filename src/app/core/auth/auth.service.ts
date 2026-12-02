@@ -148,6 +148,11 @@ export class AuthService {
     location.href = `${this.issuer}/protocol/openid-connect/auth?${parametros}`;
   }
 
+  /** Comprueba si esta pestaña inició un intercambio PKCE. */
+  tieneLoginPendiente(): boolean {
+    return !!sessionStorage.getItem(CLAVE_STATE) && !!sessionStorage.getItem(CLAVE_CODE_VERIFIER);
+  }
+
   /** Canjea el código que devolvió Keycloak por los tokens (se llama desde /auth/callback). */
   async completarLogin(code: string, stateRecibido: string): Promise<void> {
     const stateEsperado = sessionStorage.getItem(CLAVE_STATE);

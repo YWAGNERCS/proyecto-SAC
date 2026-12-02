@@ -12,6 +12,8 @@ export const METODOS_PAGO: { valor: MetodoPago; etiqueta: string }[] = [
 
 /** Venta a crédito con saldo pendiente. */
 export interface CuentaPorCobrar {
+  cuotas?: {numero:number;vencimiento:string;monto:number;ajuste:number;pagado:number;pendiente:number;estado:string}[];
+  creditoDevoluciones?: number;
   ventaId: number;
   comprobante: string | null;
   clienteId: number;

@@ -62,7 +62,7 @@ export class AjusteListComponent {
 
   constructor() {
     inject(ProductoService).listarTodos().subscribe({
-      next: (l) => this.materiales.set(l.filter((p) => controlaStock(p.sector)).sort((a, b) => a.nombre.localeCompare(b.nombre))),
+      next: (l) => this.materiales.set(l.filter((p) => controlaStock(p)).sort((a, b) => a.nombre.localeCompare(b.nombre))),
     });
     this.servicio.motivos().subscribe({ next: (m) => this.motivos.set(m) });
     this.buscar();

@@ -1,3 +1,5 @@
+import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
+import { estadoCorreo } from './estado-correo';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -21,7 +23,7 @@ import { errorFechaVenta, fechaLarga, fechaMinimaVenta, fechaParaEnviar, hoyIso 
 @Component({
   selector: 'app-proforma-list',
   standalone: true,
-  imports: [SelectBuscableDirective, PaginadorComponent, OrdenComponent, RutinaMantenimientoComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
+  imports: [EstadoEtiquetaComponent,SelectBuscableDirective, PaginadorComponent, OrdenComponent, RutinaMantenimientoComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
   templateUrl: './proforma-list.html',
   styleUrl: './proforma-list.css'
 })
@@ -62,6 +64,20 @@ export class ProformaListComponent implements OnInit {
   // Diálogo "Convertir en venta"
   aConvertir = signal<ProformaResponse | null>(null);
   tipoPago: 'CONTADO' | 'CREDITO' = 'CONTADO';
+  usarCuotas=false;
+  numeroCuotas=3;
+  netoCredito: number | null = null;
+  cuotas: {vencimiento:string;monto:number}[]=[];
+  generarCuotas() {
+    if(this.netoCredito===null) return;
+    const centimos=Math.round(this.netoCredito*100), cantidad=Math.min(36,Math.max(1,this.numeroCuotas));
+    this.cuotas=Array.from({length:cantidad},(_,i)=>{
+      const fecha=new Date(this.fechaVenta+'T12:00:00');fecha.setDate(fecha.getDate()+30*(i+1));
+      return {vencimiento:fecha.toISOString().slice(0,10),monto:(Math.floor(centimos/cantidad)+(i===cantidad-1?centimos%cantidad:0))/100};
+    });
+  }
+  readonly correoEnCurso=signal<number|null>(null);
+  estadoCorreo=estadoCorreo;
   diasCredito = 30;
   convirtiendo = signal(false);
   /** Rutina de mantenimiento elegida en el diálogo (solo si la proforma tiene equipos). */
@@ -115,17 +131,23 @@ export class ProformaListComponent implements OnInit {
   }
 
   /** Envía la proforma por correo con su PDF. */
-  enviar(id: number) {
+  enviar(proforma: ProformaResponse) {
+    if(this.correoEnCurso()!==null) return;
+    if(proforma.enviadoCorreo && !window.confirm(`La proforma #${proforma.id} ya tiene un envío de correo registrado. ¿Deseas enviarla nuevamente al cliente?`)) return;
+    const id=proforma.id;
+    this.correoEnCurso.set(id);
     this.limpiarAvisos();
     this.accionEnCurso.set(id);
     this.proformaService.enviar(id, false, true).subscribe({
       next: (r) => {
         this.accionEnCurso.set(null);
+        this.proformas.update(filas=>filas.map(p=>p.id===id ? {...p,enviadoCorreo:!!p.enviadoCorreo || r.correo.startsWith('ENVIADO'),ultimoEstadoCorreo:r.correo} : p));
+        this.correoEnCurso.set(null);
         if (r.correo === 'ENVIADO') this.mensaje.set(r.mensaje);
         else this.error.set(r.mensaje);
         this.cargarProformas();
       },
-      error: (err: HttpErrorResponse) => this.fallo(err, 'No se pudo enviar la proforma.')
+      error: (err: HttpErrorResponse) => {this.correoEnCurso.set(null);this.fallo(err, 'No se pudo enviar la proforma.');}
     });
   }
 
@@ -179,6 +201,8 @@ export class ProformaListComponent implements OnInit {
   }
 
   abrirConversion(proforma: ProformaResponse) {
+    this.usarCuotas=false;this.cuotas=[];this.netoCredito=null;
+    this.ventaService.netoCredito(proforma.id).subscribe({next:r=>this.netoCredito=r.neto,error:()=>this.errorConversion.set('No se pudo calcular el neto para las cuotas.')});
     this.tipoPago = 'CONTADO';
     this.diasCredito = 30;
     this.fechaVenta = hoyIso();
@@ -211,6 +235,7 @@ export class ProformaListComponent implements OnInit {
       this.errorConversion.set('Los días de crédito deben estar entre 1 y 365.');
       return;
     }
+    if(this.tipoPago==='CREDITO' && this.usarCuotas && (!this.cuotas.length || this.netoCredito===null || Math.round(this.cuotas.reduce((s,c)=>s+Number(c.monto),0)*100)!==Math.round(this.netoCredito*100))) { this.errorConversion.set('Las cuotas deben sumar el neto del crédito.'); return; }
     const errorFecha = this.puedeFechaPasada() ? errorFechaVenta(this.fechaVenta) : null;
     if (errorFecha) {
       this.errorConversion.set(errorFecha);
@@ -221,7 +246,7 @@ export class ProformaListComponent implements OnInit {
     this.convirtiendo.set(true);
     this.errorConversion.set('');
     const rutina = this.conEquipos(proforma) ? this.rutina() : null;
-    this.ventaService.convertirDesdeProforma(proforma.id, this.tipoPago, dias, rutina, fecha).subscribe({
+    this.ventaService.convertirDesdeProforma(proforma.id, this.tipoPago, dias, rutina, fecha, this.usarCuotas && this.tipoPago==='CREDITO' ? this.cuotas : null).subscribe({
       next: (venta) => {
         this.convirtiendo.set(false);
         this.aConvertir.set(null);
@@ -248,14 +273,6 @@ export class ProformaListComponent implements OnInit {
     return 'No se pudo registrar la venta. Intente nuevamente.';
   }
 
-  getEstadoClass(estado: string): string {
-    switch (estado) {
-      case 'ACEPTADA': return 'badge-success';
-      case 'RECHAZADA': return 'badge-danger';
-      case 'VENCIDA': return 'badge-warning';
-      case 'CONVERTIDA': return 'badge-info';
-      default: return '';
-    }
-  }
+
 }
 

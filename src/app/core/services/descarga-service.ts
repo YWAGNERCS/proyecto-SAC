@@ -13,21 +13,44 @@ export class DescargaService {
   private readonly api = inject(ApiService);
 
   /** Descarga `ruta` (relativa a /api) y la guarda con `nombreArchivo`. Solo envía los filtros con valor. */
-  descargar(ruta: string, nombreArchivo: string, filtros: Record<string, string | number | null | undefined> = {}): Observable<void> {
+  descargar(
+    ruta: string,
+    nombreArchivo: string,
+    filtros: Record<string, string | number | null | undefined> = {},
+  ): Observable<void> {
     let params = new HttpParams();
     for (const [clave, valor] of Object.entries(filtros)) {
       if (valor !== null && valor !== undefined && valor !== '') params = params.set(clave, valor);
     }
     return this.http.get(this.api.buildUrl(ruta), { params, responseType: 'blob' }).pipe(
       map((archivo) => {
-        const url = URL.createObjectURL(archivo);
-        const enlace = document.createElement('a');
-        enlace.href = url;
-        enlace.download = nombreArchivo;
-        enlace.click();
-        URL.revokeObjectURL(url);
+        this.guardar(archivo, nombreArchivo);
       }),
     );
+  }
+
+  /** Exportación con selección extensa en el cuerpo, sin límites de longitud de URL. */
+  descargarSeleccion(
+    ruta: string,
+    nombreArchivo: string,
+    cuerpo: unknown,
+    filtros: Record<string, string> = {},
+  ): Observable<void> {
+    return this.http
+      .post(this.api.buildUrl(ruta), cuerpo, {
+        params: filtros,
+        responseType: 'blob',
+      })
+      .pipe(map((archivo) => this.guardar(archivo, nombreArchivo)));
+  }
+
+  private guardar(archivo: Blob, nombreArchivo: string): void {
+    const url = URL.createObjectURL(archivo);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombreArchivo;
+    enlace.click();
+    URL.revokeObjectURL(url);
   }
 
   /**

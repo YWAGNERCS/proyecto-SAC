@@ -1,0 +1,40 @@
+.devolucion-dialogo { max-width: 960px; padding: 0; border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--sombra-panel); display: flex; flex-direction: column; overflow: hidden; }
+.devolucion-cabecera { display: flex; gap: 16px; align-items: center; padding: 24px 28px; border-bottom: 1px solid var(--border); }
+.devolucion-icono { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--info-light); color: var(--info-text); flex: none; }
+.devolucion-eyebrow { font-size: .65rem; font-weight: 700; letter-spacing: .1em; color: var(--text-muted); }
+.devolucion-cabecera h3 { font-size: 1.45rem; margin: 3px 0 4px; }
+.devolucion-comprobante { font-size: .83rem; color: var(--text-muted); }
+.devolucion-cerrar { align-self: flex-start; margin-left: auto; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); width: 34px; height: 34px; border-radius: 10px; font-size: 24px; line-height: 1; cursor: pointer; flex: none; }
+.devolucion-cerrar:hover { background: var(--surface-muted); color: var(--text-main); }
+.devolucion-cuerpo { padding: 20px 28px; overflow-y: auto; min-height: 0; }
+.devolucion-cuerpo > p { margin: 0 0 22px; color: var(--text-muted); max-width: 720px; }
+.devolucion-paso { display: flex; align-items: center; gap: 10px; margin: 18px 0 12px; }
+.devolucion-paso > span { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--neutral-light); color: var(--neutral-text); font-size: .75rem; font-weight: 700; }
+.devolucion-paso h4, .devolucion-paso label { font-size: .92rem; font-weight: 600; margin: 0; }
+.devolucion-paso > small { margin-left: auto; color: var(--text-muted); }
+.devolucion-lineas { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.devolucion-linea { display: grid; grid-template-columns: minmax(0,1.5fr) 140px minmax(0,1fr); gap: 22px; align-items: center; padding: 18px; background: var(--surface); }
+.devolucion-linea + .devolucion-linea { border-top: 1px solid var(--border); }
+.devolucion-producto { display: grid; justify-items: start; gap: 8px; }
+.devolucion-producto strong { font-size: .9rem; overflow-wrap: anywhere; }
+.devolucion-producto .badge { white-space: normal; font-size: .68rem; }
+.devolucion-cantidad label { display: block; font-size: .72rem; font-weight: 600; margin-bottom: 6px; }
+.devolucion-cantidad input { width: 100%; padding: 8px 12px; border-radius: 8px; font-weight: 600; }
+.devolucion-cantidad small, .devolucion-stock small { display: block; font-size: .72rem; margin-top: 4px; color: var(--text-muted); }
+.devolucion-stock label { display: flex; align-items: flex-start; gap: 10px; font-size: .78rem; line-height: 1.35; cursor: pointer; }
+.devolucion-stock input { width: 18px; height: 18px; accent-color: var(--primary); flex: none; margin-top: 1px; }
+.devolucion-stock .stock-inactivo { cursor: default; }
+.devolucion-agotada { background: var(--surface-muted); }
+.devolucion-agotada .devolucion-producto strong { color: var(--text-muted); }
+.devolucion-motivo { resize: vertical; min-height: 80px; border-radius: 10px; }
+.devolucion-ayuda { display: flex; justify-content: space-between; gap: 12px; color: var(--text-muted); margin-top: 7px; font-size: .78rem; }
+.devolucion-aviso { display: flex; gap: 10px; align-items: flex-start; margin-top: 20px; padding: 14px 16px; background: var(--info-light); border: 1px solid var(--info-border); border-radius: 10px; color: var(--info-text); font-size: .79rem; }
+.devolucion-aviso p { margin: 0; }
+.devolucion-aviso app-icono { margin-top: 2px; }
+.devolucion-error { margin: 14px 0 0; }
+.devolucion-pie { padding: 18px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--border); background: var(--surface-muted); }
+.devolucion-seleccion { display: grid; gap: 2px; font-size: .85rem; }
+.devolucion-seleccion span { font-size: .75rem; color: var(--text-muted); }
+.devolucion-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+.devolucion-botones .btn { border-radius: 10px; }
+@media(max-width:720px) { .devolucion-cabecera,.devolucion-cuerpo,.devolucion-pie { padding: 18px; } .devolucion-linea { grid-template-columns: minmax(0,1fr) 120px; gap: 12px; } .devolucion-stock { grid-column: 1 / -1; } .devolucion-paso > small { display: none; } .devolucion-botones { width: 100%; } .devolucion-botones .btn { flex: 1; } .devolucion-cabecera h3 { font-size: 1.2rem; } }

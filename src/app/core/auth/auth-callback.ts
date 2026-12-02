@@ -14,7 +14,7 @@ import { AuthService } from './auth.service';
         <p class="callback-error">{{ error() }}</p>
         <button type="button" class="btn btn-primary" (click)="reintentar()">Iniciar sesión de nuevo</button>
       } @else {
-        <p>Completando el inicio de sesión…</p>
+        <p>{{ mensaje() }}</p>
       }
     </div>
   `,
@@ -26,6 +26,7 @@ import { AuthService } from './auth.service';
 export class AuthCallback {
   private readonly auth = inject(AuthService);
   readonly error = signal('');
+  readonly mensaje = signal('Completando el inicio de sesión…');
 
   constructor() {
     const route = inject(ActivatedRoute);
@@ -35,8 +36,16 @@ export class AuthCallback {
     const state = parametros.get('state');
     const errorKeycloak = parametros.get('error_description') ?? parametros.get('error');
 
-    if (errorKeycloak || !codigo || !state) {
+    if (errorKeycloak || !codigo) {
       this.error.set(`Keycloak no completó el inicio de sesión${errorKeycloak ? ': ' + errorKeycloak : '.'}`);
+      return;
+    }
+    // Un enlace de recuperación puede abrir otra pestaña o proceder directamente
+    // de Keycloak. Su código no pertenece al intento PKCE de esta pestaña.
+    // Se descarta y se solicita otro con un state y verifier nuevos.
+    if (!state || !this.auth.tieneLoginPendiente()) {
+      this.mensaje.set('Volviendo a iniciar sesión de forma segura…');
+      this.reintentar();
       return;
     }
     this.auth
@@ -46,6 +55,8 @@ export class AuthCallback {
   }
 
   reintentar(): void {
-    this.auth.iniciarLogin('/');
+    this.auth.iniciarLogin('/').catch(() =>
+      this.error.set('No se pudo iniciar la sesión. Inténtalo de nuevo.'),
+    );
   }
 }

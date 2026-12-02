@@ -62,7 +62,7 @@ export class EquipoListComponent implements OnInit {
   readonly etiquetaFrecuencia = etiquetaFrecuencia;
   readonly hoy = this.isoHoy();
 
-  readonly equiposCatalogo = computed(() => this.productos().filter((p) => esEquipo(p.sector)));
+  readonly equiposCatalogo = computed(() => this.productos().filter((p) => esEquipo(p)));
 
   clienteId: number | null = null;
   estado = 'ACTIVO';

@@ -8,7 +8,7 @@ import { Cliente } from '../../features/clientes/cliente/cliente.model';
 import { ProveedorService } from '../../features/proveedores/proveedor/proveedor-service';
 import { Proveedor } from '../../features/proveedores/proveedor/proveedor.model';
 import { ProductoService } from '../../features/catalogo/producto/producto-service';
-import { Producto } from '../../features/catalogo/producto/producto.model';
+import { Producto, controlaStock } from '../../features/catalogo/producto/producto.model';
 import { GRUPOS, ICONOS } from './menu';
 
 interface Resultado {
@@ -90,7 +90,7 @@ export class BuscadorComponent {
     for (const p of this.productos()) {
       if (normalizar(p.nombre).includes(q)) {
         salida.push({ tipo: 'Producto', texto: p.nombre,
-          detalle: p.sector === 'MATERIAL_SERVICIO' ? `Stock ${p.stockActual ?? 0}` : (p.categoriaNombre ?? 'Producto'),
+          detalle: controlaStock(p) ? `Stock ${p.stockActual ?? 0}` : (p.categoriaNombre ?? 'Producto'),
           ruta: ['/catalogo/productos', String(p.id), 'kardex'], icono: ICONOS.productos });
       }
     }

@@ -50,6 +50,7 @@ export interface EstadoSunatVenta {
   /** null mientras la venta está por emitir (ver porEmitir). */
   comprobante: DocumentoSunat | null;
   notaCredito: DocumentoSunat | null;
+  notasCredito?: DocumentoSunat[];
   /** Comprobantes anteriores de la venta que SUNAT rechazó y se reemplazaron (historial de emisiones). */
   reemplazados: DocumentoSunat[];
   /**
@@ -128,8 +129,11 @@ export interface EnvioSunat {
 }
 
 /** Facturación electrónica: estado ante SUNAT de los comprobantes y reenvío manual. */
+export interface OpcionesNota { comprobanteId: number; numero: string; moneda: string; lineas: {detalleVentaId: number; descripcion: string; vendida: number; disponible: number; precioBase: number; permiteStock: boolean}[]; }
 @Injectable({ providedIn: 'root' })
 export class FacturacionService {
+  opcionesNota(id: number) { return this.http.get<OpcionesNota>(this.api.buildUrl(`${this.endpoint}/${id}/devolucion-parcial`)); }
+  emitirNota(id: number, cuerpo: unknown) { return this.http.post(this.api.buildUrl(`${this.endpoint}/${id}/devolucion-parcial`), cuerpo); }
   private api = inject(ApiService);
   private http = inject(HttpClient);
   private endpoint = '/v1/admin/facturacion';

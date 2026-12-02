@@ -1,3 +1,5 @@
+import { fechaVencida } from '../../../core/layout/estado';
+import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -15,10 +17,11 @@ import { Orden, OrdenComponent, ordenParaServidor } from '../../../core/layout/o
 @Component({
   selector: 'app-compra-list',
   standalone: true,
-  imports: [SelectBuscableDirective, PaginadorComponent, OrdenComponent, IconoComponent, CommonModule, RouterLink, FormsModule],
+  imports: [EstadoEtiquetaComponent,SelectBuscableDirective, PaginadorComponent, OrdenComponent, IconoComponent, CommonModule, RouterLink, FormsModule],
   templateUrl: './compra-list.html'
 })
 export class CompraListComponent implements OnInit {
+  readonly fechaVencida=fechaVencida;
   private compraService = inject(CompraService);
   private proveedorService = inject(ProveedorService);
   private descargaService = inject(DescargaService);

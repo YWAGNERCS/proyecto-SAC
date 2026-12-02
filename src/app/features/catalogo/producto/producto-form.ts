@@ -6,8 +6,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ProductoService } from './producto-service';
-import { ClasificacionDetraccion, Moneda, ProductoRequest, SECTORES, Sector, controlaStock } from './producto.model';
+import { ClasificacionDetraccion, Moneda, ProductoRequest, AreaProducto, TipoProducto, Sector, tipoProducto, requiereMantenimiento } from './producto.model';
 import { CategoriaService } from '../categoria/categoria-service';
+import { AreaProductoService } from './area-producto-service';
 import { Categoria } from '../categoria/categoria.model';
 import { IconoComponent } from '../../../core/layout/icono';
 
@@ -23,7 +24,14 @@ export class ProductoForm {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  protected readonly sectores = SECTORES;
+  private readonly areaService = inject(AreaProductoService);
+  protected readonly areas = signal<AreaProducto[]>([]);
+  protected readonly mostrarNuevaArea = signal(false);
+  protected readonly creandoArea = signal(false);
+  protected readonly errorArea = signal<string | null>(null);
+  protected readonly nuevaArea = this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(80)]);
+  private sectorAnterior: Sector | undefined;
+
   protected readonly id = signal<number | null>(null);
   protected readonly categorias = signal<Categoria[]>([]);
   protected readonly error = signal<string | null>(null);
@@ -36,7 +44,9 @@ export class ProductoForm {
     nombre: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(150)]),
     descripcion: this.fb.nonNullable.control('', [Validators.maxLength(500)]),
     categoriaId: this.fb.control<number | null>(null, [Validators.required]),
-    sector: this.fb.control<Sector | null>(null, [Validators.required]),
+    tipoProducto: this.fb.control<TipoProducto | null>(null, [Validators.required]),
+    areaId: this.fb.control<number | null>(null, [Validators.required]),
+    mantenimientoPreventivo: this.fb.nonNullable.control(true),
     clasificacionDetraccion: this.fb.control<ClasificacionDetraccion | null>(null),
     moneda: this.fb.nonNullable.control<Moneda>('SOLES'),
     costoBase: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
@@ -54,10 +64,14 @@ export class ProductoForm {
     return Number(v.costoBase ?? 0) * (1 + Number(v.margenPorcentaje ?? 0) / 100);
   });
   protected readonly simbolo = computed(() => (this.valor().moneda === 'DOLARES' ? 'US$' : 'S/'));
-  protected readonly esServicio = computed(() => this.valor().sector === 'SERVICIO');
-  protected readonly esMaterial = computed(() => controlaStock(this.valor().sector));
+  protected readonly esServicio = computed(() => this.valor().tipoProducto === 'SERVICIO');
+  protected readonly esMaterial = computed(() => this.valor().tipoProducto === 'MATERIAL');
 
   constructor() {
+    this.areaService.listar().subscribe({
+      next: data => this.areas.set(data),
+      error: () => this.error.set('No se pudieron cargar las áreas. Recargue la página antes de guardar.'),
+    });
     this.categoriaService.listar().subscribe({
       next: (data) => this.categorias.set(data),
       error: () => this.error.set('No se pudieron cargar las categorías.'),
@@ -70,11 +84,14 @@ export class ProductoForm {
       this.loading.set(true);
       this.productoService.obtener(id).subscribe({
         next: (p) => {
+          this.sectorAnterior = p.sector;
           this.form.patchValue({
             nombre: p.nombre,
             descripcion: p.descripcion ?? '',
             categoriaId: p.categoriaId ?? null,
-            sector: p.sector ?? null,
+            tipoProducto: tipoProducto(p) ?? null,
+            areaId: p.areaId ?? null,
+            mantenimientoPreventivo: requiereMantenimiento(p),
             clasificacionDetraccion: p.clasificacionDetraccion ?? null,
             moneda: p.moneda ?? 'SOLES',
             costoBase: p.costoBase,
@@ -100,8 +117,32 @@ export class ProductoForm {
     }
   }
 
+  crearArea(): void {
+    if (this.creandoArea()) return;
+    this.nuevaArea.setValue(this.nuevaArea.value.trim().replace(/\s+/g, ' '));
+    if (this.nuevaArea.invalid) {
+      this.nuevaArea.markAsTouched();
+      return;
+    }
+    this.errorArea.set(null);
+    this.creandoArea.set(true);
+    this.areaService.crear(this.nuevaArea.value).subscribe({
+      next: area => {
+        this.areas.update(actuales => [...actuales, area].sort((a, b) => a.nombre.localeCompare(b.nombre)));
+        this.form.controls.areaId.setValue(area.id);
+        this.nuevaArea.reset();
+        this.mostrarNuevaArea.set(false);
+        this.creandoArea.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.errorArea.set(err.error?.message ?? 'No se pudo crear el área. Intente nuevamente.');
+        this.creandoArea.set(false);
+      },
+    });
+  }
+
   guardar(): void {
-    if (this.loading() || this.errorCarga()) return;
+    if (this.loading() || this.errorCarga() || this.creandoArea()) return;
     this.error.set(null);
 
     const nombre = this.form.controls.nombre;
@@ -112,13 +153,16 @@ export class ProductoForm {
     }
 
     const v = this.form.getRawValue();
-    const material = controlaStock(v.sector);
+    const material = v.tipoProducto === 'MATERIAL';
     const request: ProductoRequest = {
       nombre: v.nombre,
       descripcion: v.descripcion,
       categoriaId: Number(v.categoriaId),
-      sector: v.sector!,
-      clasificacionDetraccion: v.sector === 'SERVICIO' ? v.clasificacionDetraccion : null,
+      sector: this.sectorAnterior,
+      tipoProducto: v.tipoProducto!,
+      areaId: v.areaId,
+      mantenimientoPreventivo: v.tipoProducto === 'EQUIPO' && v.mantenimientoPreventivo,
+      clasificacionDetraccion: v.tipoProducto === 'SERVICIO' ? v.clasificacionDetraccion : null,
       moneda: v.moneda,
       costoBase: Number(v.costoBase),
       margenPorcentaje: Number(v.margenPorcentaje),

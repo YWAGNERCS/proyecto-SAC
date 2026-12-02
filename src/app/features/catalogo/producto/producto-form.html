@@ -34,17 +34,43 @@
           <small style="color: var(--text-muted);">¿No está? <a routerLink="/catalogo/categorias/nueva">Crear categoría</a></small>
         </div>
         <div class="col-md-6 form-group">
-          <label class="form-label" for="sector">Sector <span style="color: var(--danger);">*</span></label>
-          <select id="sector" class="form-select" formControlName="sector"
-                  [class.is-invalid]="mensajeValidacion('sector')">
-            <option [ngValue]="null">-- Seleccione un sector --</option>
-            @for (s of sectores; track s.valor) {
-              <option [ngValue]="s.valor">{{ s.etiqueta }}</option>
-            }
+          <label class="form-label" for="tipoProducto">Tipo de producto *</label>
+          <select id="tipoProducto" class="form-select" formControlName="tipoProducto" [class.is-invalid]="mensajeValidacion('tipoProducto')">
+            <option [ngValue]="null">-- Seleccione un tipo --</option>
+            <option value="EQUIPO">Equipo</option>
+            <option value="MATERIAL">Material (con stock)</option>
+            <option value="SERVICIO">Servicio (mano de obra)</option>
           </select>
-          @if (mensajeValidacion('sector'); as m) { <span class="error-text">{{ m }}</span> }
+          @if (mensajeValidacion('tipoProducto'); as m) { <span class="error-text">{{ m }}</span> }
+          <small>El tipo determina el control de inventario y el uso del producto.</small>
         </div>
       </div>
+
+      <div class="form-group">
+        <label class="form-label" for="areaProducto">Área de trabajo *</label>
+        <select appBuscable="Área de trabajo" id="areaProducto" class="form-select" formControlName="areaId" [class.is-invalid]="mensajeValidacion('areaId')">
+          <option [ngValue]="null">-- Seleccione un área --</option>
+          @for (a of areas(); track a.id) { <option [ngValue]="a.id">{{ a.nombre }}</option> }
+        </select>
+        @if (mensajeValidacion('areaId'); as m) { <span class="error-text">{{ m }}</span> }
+        <small>Organiza equipos, materiales y servicios. Por ejemplo: refrigeración o electricidad.</small>
+        <button type="button" class="btn btn-sm btn-outline-secondary" style="margin-top: 8px; display: block;" (click)="mostrarNuevaArea.set(!mostrarNuevaArea())" [disabled]="creandoArea()">{{ mostrarNuevaArea() ? 'Cancelar nueva área' : '+ Nueva área' }}</button>
+        @if (mostrarNuevaArea()) {
+          <div style="margin-top: 12px; padding: 16px; background: var(--primary-light); border-radius: 12px;">
+            <label class="form-label" for="nuevaArea">Nombre de la nueva área</label>
+            <input id="nuevaArea" class="form-control" [formControl]="nuevaArea" maxlength="80" placeholder="Ej. Electricidad" (keydown.enter)="$event.preventDefault(); crearArea()" />
+            @if (nuevaArea.touched && nuevaArea.invalid) { <span class="error-text">Ingrese un nombre de hasta 80 caracteres.</span> }
+            @if (errorArea()) { <div class="error-text" role="alert">{{ errorArea() }}</div> }
+            <button type="button" class="btn btn-primary btn-sm" style="margin-top: 10px;" (click)="crearArea()" [disabled]="creandoArea()">{{ creandoArea() ? 'Guardando…' : 'Crear y seleccionar área' }}</button>
+          </div>
+        }
+      </div>
+      @if (form.controls.tipoProducto.value === 'EQUIPO') {
+        <div class="form-group">
+          <label style="display: flex; align-items: center; gap: 8px;"><input type="checkbox" formControlName="mantenimientoPreventivo" /> Ofrecer rutinas de mantenimiento al vender este equipo</label>
+          <small>No agenda visitas automáticamente: la rutina se confirma al registrar la venta.</small>
+        </div>
+      }
 
       @if (esServicio()) {
         <div class="form-group">
@@ -118,7 +144,7 @@
           </div>
         </div>
       } @else {
-        <p style="color: var(--text-muted); font-size: 0.88rem;">Los equipos no controlan stock (no se almacenan).</p>
+        <p style="color: var(--text-muted); font-size: 0.88rem;">Los equipos y servicios no controlan stock.</p>
       }
 
       <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
@@ -128,7 +154,7 @@
 
       <div class="d-flex justify-content-end gap-2 mt-4">
         <a routerLink="/catalogo/productos" class="btn btn-outline-secondary">Cancelar</a>
-        <button type="submit" class="btn btn-primary" [disabled]="loading() || errorCarga()">
+        <button type="submit" class="btn btn-primary" [disabled]="loading() || errorCarga() || creandoArea()">
           {{ id() ? 'Actualizar Producto' : 'Guardar Producto' }}
         </button>
       </div>

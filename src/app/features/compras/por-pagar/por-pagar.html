@@ -57,6 +57,7 @@
               <td>#{{ c.compraId }}<small class="d-block muted">{{ c.numeroFactura }} · {{ c.fechaCompra | date: 'dd/MM/yyyy' }}</small></td>
               <td>{{ c.proveedor }}@if (c.proveedorTelefono) { <small class="d-block muted">{{ c.proveedorTelefono }}</small> }</td>
               <td>{{ c.fechaVencimiento | date: 'dd/MM/yyyy' }}
+                <app-estado grupo="pago" [valor]="c.diasAtraso > 0 ? 'ATRASADO' : 'PENDIENTE'" />
                 @if (c.diasAtraso > 0) { <small class="d-block texto-vencido">{{ c.diasAtraso }} {{ c.diasAtraso === 1 ? 'día' : 'días' }} vencida</small> }
               </td>
               <td class="text-end">{{ simbolo(c.moneda) }} {{ c.total | number: '1.2-2' }}</td>
@@ -80,7 +81,8 @@
               <td>#{{ p.compraId }} <small class="muted">{{ p.numeroFactura }}</small></td>
               <td>{{ etiquetaMetodo(p.metodo) }}@if (p.numeroOperacion) { <small class="d-block muted">{{ p.numeroOperacion }}</small> }</td>
               <td class="text-end"><span class="monto">{{ simbolo(p.moneda) }} {{ p.monto | number: '1.2-2' }}</span>
-                @if (p.estado === 'ANULADO') { <small class="d-block texto-vencido" [title]="p.motivoAnulacion ?? ''">Anulado por {{ p.anuladoPor }}</small> }
+                <div><app-estado grupo="movimiento" [valor]="p.estado" /></div>
+                @if (p.estado === 'ANULADO') { <small class="d-block muted" [title]="p.motivoAnulacion ?? ''">Anulado por {{ p.anuladoPor }}</small> }
               </td>
               <td>{{ p.registradoPor ?? '—' }}</td>
               <td class="text-end">

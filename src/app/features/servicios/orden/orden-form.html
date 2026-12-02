@@ -88,6 +88,19 @@
         </div>
       </div>
 
+      <div class="form-group" style="padding:18px;border:1px solid var(--border);border-radius:12px;margin-bottom:20px;">
+        <label class="form-label" for="condicionCobro">Condición de cobro</label>
+        <select id="condicionCobro" class="form-select" formControlName="condicionCobro">
+          @for(c of condicionesCobro; track c.valor) { <option [value]="c.valor">{{ c.etiqueta }}</option> }
+        </select>
+        @for(c of condicionesCobro; track c.valor) { @if(form.controls.condicionCobro.value === c.valor) { <p class="muted">{{ c.ayuda }}</p> } }
+        @if(form.controls.condicionCobro.value !== 'FACTURABLE') {
+          <label class="form-label" for="motivoCobertura">Motivo o acuerdo que respalda la atención *</label>
+          <textarea id="motivoCobertura" class="form-control" formControlName="motivoCobertura" maxlength="300" rows="2" placeholder="Ej.: reparación cubierta por la garantía del equipo instalado."></textarea>
+          <small class="muted">Entre 5 y 300 caracteres. Cerrar la orden registra los materiales usados, aunque no se cobre al cliente.</small>
+        }
+      </div>
+
       <div class="row">
         <div class="col-md-6 form-group">
           <label class="form-label" for="tecnico">Técnico <span style="color: var(--danger);">*</span></label>

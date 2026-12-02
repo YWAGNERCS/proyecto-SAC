@@ -1,5 +1,9 @@
 import { RutinaMantenimiento } from '../../postventa/mantenimiento/rutina-mantenimiento';
 export interface DetalleVentaResponse {
+  detalleId?: number;
+  cantidadDevuelta?: number;
+  cantidadVigente?: number;
+  subtotalVigente?: number;
   productoNombre: string;
   cantidad: number;
   precioUnitario: number;
@@ -15,6 +19,11 @@ export interface DetalleVentaResponse {
 export type EstadoVenta = 'REGISTRADA' | 'ANULADA';
 
 export interface VentaResponse {
+  importeVigente?: number;
+  pagosRegistrados?: number | null;
+  saldoPendiente?: number | null;
+  creditoDevoluciones?: number;
+  devueltaTotalmente?: boolean;
   id: number;
   clienteId: number;
   clienteNombre: string;

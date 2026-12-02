@@ -1,3 +1,4 @@
+import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -23,7 +24,7 @@ const CAMPOS_ORDEN: CamposOrden<OrdenTrabajo> = {
 /** Órdenes de trabajo: agenda de los técnicos, con filtros por estado, cliente, técnico y fechas. */
 @Component({
   selector: 'app-orden-list',
-  imports: [SelectBuscableDirective, IconoComponent, OrdenComponent, FormsModule, RouterLink],
+  imports: [EstadoEtiquetaComponent,SelectBuscableDirective, IconoComponent, OrdenComponent, FormsModule, RouterLink],
   templateUrl: './orden-list.html',
 })
 export class OrdenListComponent implements OnInit {
@@ -72,7 +73,5 @@ export class OrdenListComponent implements OnInit {
     this.cargar();
   }
 
-  claseEstado(estado: EstadoOrden): string {
-    return estado === 'REALIZADA' ? 'badge badge-success' : estado === 'CANCELADA' ? 'badge badge-danger' : 'badge badge-warning';
-  }
+
 }

@@ -73,8 +73,9 @@
               <div>{{ o.descripcion }}</div>
               @if (o.equipoNombre) { <div class="muted">{{ o.equipoNombre }}</div> }</td>
             <td>{{ o.tecnico }}</td>
-            <td><span [class]="claseEstado(o.estado)">{{ o.estado }}</span>
+            <td><app-estado grupo="orden" [valor]="o.estado" />
               @if (o.ventaFacturadaId) { <div class="muted">Última venta: #{{ o.ventaFacturadaId }}</div> }
+              @else if (o.condicionCobro && o.condicionCobro !== 'FACTURABLE') { <div class="muted">Sin cargo · {{ o.condicionCobro === 'GARANTIA' ? 'Garantía' : o.condicionCobro === 'CORTESIA' ? 'Cortesía' : 'Incluido' }}</div> }
               @else if (o.estado === 'REALIZADA') { <div class="muted">Por facturar</div> }</td>
             <td class="text-end"><a class="btn btn-sm btn-outline-secondary" [routerLink]="['/servicios/ordenes', o.id]">Ver</a></td>
           </tr>

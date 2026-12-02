@@ -28,6 +28,9 @@ export interface ProformaResponse {
   /** Venta generada al convertirla (estado CONVERTIDA). */
   ventaId?: number | null;
   enviadoCorreo?: boolean;
+  ultimoEstadoCorreo?: string | null;
+  ultimoIntentoCorreo?: string | null;
+  ultimoDestinatarioCorreo?: string | null;
   enviadoWhatsApp?: boolean;
   items?: { productoNombre: string; cantidad: number; precioUnitario: number; descuentoPorcentaje: number; subtotalItem: number;
     /** Equipo de climatización o refrigeración: al convertir se ofrece la rutina de mantenimiento. */

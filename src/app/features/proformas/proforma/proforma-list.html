@@ -34,7 +34,8 @@
           <th><app-orden campo="cliente" [orden]="orden()" (cambiar)="ordenar($event)">Cliente</app-orden></th>
           <th class="text-center" style="width: 130px;"><app-orden campo="fecha" primero="desc" [orden]="orden()" (cambiar)="ordenar($event)">Fecha Emisión</app-orden></th>
           <th class="text-center" style="width: 110px;">Moneda</th>
-          <th class="text-center" style="width: 130px;"><app-orden campo="estado" [orden]="orden()" (cambiar)="ordenar($event)">Estado</app-orden></th>
+          <th class="text-center" style="width: 130px;"><app-orden campo="estado" [orden]="orden()" (cambiar)="ordenar($event)">Estado de proforma</app-orden></th>
+          <th class="text-center" style="width:190px;">Correo al cliente</th>
           <th style="text-align: right; width: 140px;"><app-orden campo="total" primero="desc" [orden]="orden()" (cambiar)="ordenar($event)">Total</app-orden></th>
           <th class="text-center" style="width: 220px;">Acciones</th>
         </tr>
@@ -57,9 +58,13 @@
               </span>
             </td>
             <td class="text-center">
-              <span class="badge" [class]="getEstadoClass(c.estado)">
-                {{ c.estado }}
-              </span>
+              <app-estado grupo="proforma" [valor]="c.estado" />
+            </td>
+            <td class="text-center">
+              @let envio = estadoCorreo(c,correoEnCurso()===c.id);
+              <span class="badge" [class]="envio.clase" [title]="envio.detalle">{{envio.texto}}</span>
+              @if(c.ultimoIntentoCorreo){<small class="muted" style="display:block">Último intento: {{c.ultimoIntentoCorreo | date:'dd/MM/yyyy HH:mm'}}</small>}
+              @if(c.ultimoDestinatarioCorreo){<small class="muted" style="display:block;overflow-wrap:anywhere">A: {{c.ultimoDestinatarioCorreo}}</small>}
             </td>
             <td style="text-align: right; font-weight: 700; color: var(--text-main);">
               {{ c.total | currency: (c.moneda === 'SOLES' ? 'PEN ' : 'USD ') }}
@@ -68,25 +73,25 @@
               <div class="d-flex justify-content-center gap-1" style="flex-wrap: wrap; gap: 4px;">
                 <button class="btn btn-sm btn-outline-secondary" (click)="verPdf(c.id)" title="Ver el PDF de la proforma (el mismo que se adjunta al correo)">PDF</button>
                 @if (c.estado === 'PENDIENTE') {
-                  <button class="btn btn-sm btn-secondary" (click)="enviar(c.id)" [disabled]="accionEnCurso() === c.id" title="Enviar la proforma por correo">
-                    <app-icono nombre="enviar" [tamano]="14" /> Enviar por correo
+                  <button class="btn btn-sm btn-secondary" (click)="enviar(c)" [disabled]="accionEnCurso() !== null || correoEnCurso() !== null" [title]="c.enviadoCorreo ? 'Volver a enviar la proforma por correo' : 'Enviar la proforma por correo'">
+                    <app-icono nombre="enviar" [tamano]="14" /> {{ correoEnCurso()===c.id ? 'Enviando…' : (c.enviadoCorreo ? 'Reenviar por correo' : 'Enviar por correo') }}
                   </button>
-                  <button class="btn btn-sm badge-success-btn" (click)="aceptar(c.id)" [disabled]="accionEnCurso() === c.id" title="Marcar como aceptada" aria-label="Aceptar">
-                    <app-icono nombre="aceptar" [tamano]="14" />
+                  <button class="btn btn-sm btn-primary" (click)="aceptar(c.id)" [disabled]="accionEnCurso() === c.id" title="Marcar como aceptada" aria-label="Aceptar">
+                    <app-icono nombre="aceptar" [tamano]="14" /> Aceptar
                   </button>
-                  <button class="btn btn-sm badge-danger-btn" (click)="rechazar(c)" [disabled]="accionEnCurso() === c.id" title="Marcar como rechazada" aria-label="Rechazar">
-                    <app-icono nombre="rechazar" [tamano]="14" />
+                  <button class="btn btn-sm btn-outline-secondary" (click)="rechazar(c)" [disabled]="accionEnCurso() === c.id" title="Marcar como rechazada" aria-label="Rechazar">
+                    <app-icono nombre="rechazar" [tamano]="14" /> Rechazar
                   </button>
                 }
-                @if (c.estado === 'CONVERTIDA') {
-                  <a routerLink="/ventas" class="badge badge-info" title="Ver en el reporte de ventas">Venta #{{ c.ventaId }}</a>
+                @if (c.estado === 'CONVERTIDA' && c.ventaId) {
+                  <a [routerLink]="['/ventas',c.ventaId]" class="btn btn-sm btn-outline-secondary" title="Ver el detalle de esta venta">Ver venta #{{ c.ventaId }}</a>
                 }
                 @if (c.estado === 'ACEPTADA') {
                   <button class="btn btn-sm btn-primary" (click)="abrirConversion(c)" title="Convertir en venta">
                     <app-icono nombre="ventas" [tamano]="14" /> Convertir en venta
                   </button>
-                  <button class="btn btn-sm badge-danger-btn" (click)="rechazar(c)" [disabled]="accionEnCurso() === c.id" title="El cliente se echó atrás: marcar como rechazada" aria-label="Rechazar">
-                    <app-icono nombre="rechazar" [tamano]="14" />
+                  <button class="btn btn-sm btn-outline-secondary" (click)="rechazar(c)" [disabled]="accionEnCurso() === c.id" title="El cliente se echó atrás: marcar como rechazada" aria-label="Rechazar">
+                    <app-icono nombre="rechazar" [tamano]="14" /> Rechazar
                   </button>
                 }
               </div>
@@ -94,7 +99,7 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="7" style="text-align: center; padding: 40px; color: var(--text-muted);">
+            <td colspan="8" style="text-align: center; padding: 40px; color: var(--text-muted);">
               No se encontraron proformas registradas.
             </td>
           </tr>
@@ -153,11 +158,16 @@
         <label><input type="radio" name="tipoPago" value="CONTADO" [(ngModel)]="tipoPago"> Contado <small>(queda como pagada)</small></label>
         <label><input type="radio" name="tipoPago" value="CREDITO" [(ngModel)]="tipoPago"> Crédito <small>(queda pendiente de cobro)</small></label>
         @if (tipoPago === 'CREDITO') {
-          <div class="d-flex align-items-center gap-2" style="margin-top: 8px;">
-            <label for="diasCredito" class="form-label" style="margin: 0;">Días de crédito</label>
-            <input id="diasCredito" name="diasCredito" type="number" min="1" max="365" class="form-control" style="width: 100px;" [(ngModel)]="diasCredito">
-            <small style="color: var(--text-muted);">vence el {{ fechaLimitePago() }}</small>
-          </div>
+          <label style="margin-top:8px"><input type="checkbox" [(ngModel)]="usarCuotas" (change)="generarCuotas()"> Pagar en cuotas</label>
+          @if (usarCuotas) {
+            <p>Neto a pagar a JD: {{ netoCredito | number:'1.2-2' }}. Las cuotas deben sumar ese importe.</p>
+            <div><label>Número de cuotas <input class="form-control" type="number" min="1" max="36" [(ngModel)]="numeroCuotas"></label><button type="button" (click)="generarCuotas()">Distribuir importe</button></div>
+            <table><thead><tr><th>Cuota</th><th>Vencimiento</th><th>Importe</th></tr></thead><tbody>
+            @for(c of cuotas; track $index) {<tr><td>{{ $index+1 }}</td><td><input class="form-control" type="date" [(ngModel)]="c.vencimiento" [attr.aria-label]="'Vencimiento cuota '+($index+1)"></td><td><input class="form-control" type="number" min="0.01" step="0.01" [(ngModel)]="c.monto" [attr.aria-label]="'Importe cuota '+($index+1)"></td></tr>}
+            </tbody></table>
+          } @else {
+            <label for="diasCredito">Días de crédito</label><input id="diasCredito" type="number" min="1" max="365" [(ngModel)]="diasCredito"><small>vence el {{ fechaLimitePago() }}</small>
+          }
         }
       </fieldset>
 

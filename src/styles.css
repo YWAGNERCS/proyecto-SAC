@@ -1,20 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@300;400;500;600&display=swap');
 
-/* ══════════════════════════════════════════════════════════════
-   SGE-JD · Sistema de diseño "tablero" (referencia Quixotic):
-     azul marino #102A43 (acento) y #081B2C (texto y tono más oscuro), con la escala azul-celeste
-     #03045E · #033E8A · #0078B7 (secundario) · #0096C8 · #00B4D7 · #48CAE4 · #91E0EF (celeste: barras y bordes).
-     Las superficies grandes usan tintes muy claros de esos celestes para que el texto se lea bien.
-   · Fondo celeste muy claro; tarjetas blancas muy redondeadas, sin borde marcado.
-   · Un solo color de acento (azul marino) para lo accionable y lo activo; rojo y ámbar solo para alertas.
-   · Botones, pestañas, filtros y etiquetas en forma de píldora.
-   · Cifras grandes en Outfit con los decimales más claros; el texto en Inter.
-   Los nombres de variables y clases se mantienen: cada pantalla los hereda.
-   ══════════════════════════════════════════════════════════════ */
+/* SGE-JD: superficies neutras y acento azul de JD. Los colores de estado tienen
+   un significado estable: verde completado, ámbar pendiente, rojo error y gris inactivo.
+   Las etiquetas de texto identifican el estado también sin depender del color. */
 :root {
-  --primary: #50779b;
-  --primary-hover: #081B2C;
-  --primary-light: #E0F3F9;
+  --primary: #285D85;
+  --primary-hover: #194465;
+  --primary-light: #EAF2F8;
   --primary-soft: #C2EAF4;
   --primary-pastel: #48CAE4;
   --primary-text: #102A43;
@@ -22,23 +14,28 @@
   --suave: #DDF3F8;
   --celeste: #91E0EF;
   --celeste-medio: #48CAE4;
+  --neutral-light: #EEF1F5;
+  --neutral-text: #46566A;
+  --info-light: #EAF2FC;
+  --info-text: #25598A;
+  --info-border: #C8DBF0;
   --primary-ring: rgba(16, 42, 67, 0.18);
   --primary-gradient: var(--primary);   /* compatibilidad: ya no hay degradados */
   --success: #059669;
-  --success-light: #ECFDF5;
+  --success-light: #E9F6EF;
   --danger: #DC2626;
   --danger-hover: #B91C1C;
   --danger-light: #FEF2F2;
   --warning: #D97706;
-  --warning-light: #FFFBEB;
-  --bg-color: #EFF7FA;
+  --warning-light: #FFF4DB;
+  --bg-color: #F3F6F9;
   --surface: #FFFFFF;
-  --surface-muted: #F6FBFD;
+  --surface-muted: #F7F9FC;
   --text-main: #081B2C;
-  --text-muted: #5C6E7E;
+  --text-muted: #526478;
   --text-soft: #9AA5AF;
-  --border-color: #D9ECF3;
-  --border: #D9ECF3;
+  --border-color: #DCE4ED;
+  --border: #DCE4ED;
   --border-strong: #B5DCEA;
   --border-focus: var(--primary-pastel);
   --radius-sm: 8px;
@@ -54,14 +51,14 @@
   --fila-hover: #FAFAFB;
   --linea-tabla: #F0F1F3;
   --linea-suave: #E8F3F8;
-  --borde-tarjeta: #E2F0F6;
+  --borde-tarjeta: #DCE4ED;
   --texto-etiqueta: #374151;
   --texto-peligro: #991B1B;
   --texto-exito: #047857;
-  --texto-aviso: #B45309;
+  --texto-aviso: #875000;
   --borde-peligro: #FECACA;
   --borde-aviso: #FDE68A;
-  --fondo-velo: rgba(17, 24, 39, 0.4);
+  --fondo-velo: rgba(15, 28, 45, 0.48);
   --sombra-panel: 0 12px 32px rgba(8, 27, 44, 0.14);
   --tooltip-fondo: #081B2C;
   /* Botón de aviso: amarillo manteca pastel */
@@ -94,6 +91,11 @@
   --suave: #292F3D;
   --celeste: #9AA3AF;
   --celeste-medio: #D1D5DB;
+  --neutral-light: #2A3443;
+  --neutral-text: #CFD8E5;
+  --info-light: #20354C;
+  --info-text: #A9D4FF;
+  --info-border: #3B5775;
   --primary-ring: rgba(209, 213, 219, 0.3);
   --success: #34D399;
   --success-light: rgba(52, 211, 153, 0.12);
@@ -521,10 +523,10 @@ hr {
   padding: 2px 9px;
   border-radius: 9999px;
   font-size: 0.74rem;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.6;
-  background-color: var(--primary-light);
-  color: var(--primary-text);
+  background-color: var(--neutral-light);
+  color: var(--neutral-text);
   white-space: nowrap;
 }
 
@@ -1062,3 +1064,8 @@ img, video, canvas, svg { max-width: 100%; }
 @media (max-width: 380px) {
   .kpis { grid-template-columns: 1fr; }
 }
+
+/* Estados semánticos: azul informativo, gris inactivo, verde completado, ámbar pendiente y rojo error. */
+.badge-info { background: var(--info-light); color: var(--info-text); }
+.badge-neutral, .badge-neutro { background: var(--neutral-light); color: var(--neutral-text); }
+:where(button, a, input, textarea, select):focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }

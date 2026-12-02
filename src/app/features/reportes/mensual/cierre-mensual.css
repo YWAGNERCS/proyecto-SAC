@@ -1,0 +1,61 @@
+input[type='checkbox'] {
+  width: 1.1rem;
+  height: 1.1rem;
+  cursor: pointer;
+  accent-color: var(--primary, #315e83);
+}
+.detalle-movimiento {
+  padding: 0.3rem 1rem 0.8rem;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.5rem 0;
+}
+details[open] summary {
+  margin-bottom: 0.5rem;
+}
+.detalle-movimiento .table {
+  margin-bottom: 0;
+}
+
+.cuadros-mes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.cuadros-mes .card {
+  min-width: 0;
+}
+.cuadro-etiqueta {
+  color: var(--muted, #51647a);
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+.cuadros-mes h2 {
+  font-size: 1.15rem;
+  margin-bottom: 1rem;
+}
+.cuadros-mes th {
+  font-weight: 500;
+  white-space: normal;
+}
+.cuadros-mes td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cuadros-mes .fila-resultado th,
+.cuadros-mes .fila-resultado td {
+  font-weight: 700;
+  border-top: 2px solid var(--primary, #315e83);
+}
+.conciliacion-mensual > summary {
+  padding: 1rem;
+}
+@media (max-width: 900px) {
+  .cuadros-mes {
+    grid-template-columns: 1fr;
+  }
+}

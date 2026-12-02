@@ -6,7 +6,7 @@
 </div>
 <div class="card">
   <div class="card-body">
-    <form class="d-flex gap-2 align-items-end" (ngSubmit)="consultar()">
+    <form class="d-flex gap-2 align-items-end flex-wrap" (ngSubmit)="consultar()">
       <div>
         <label for="periodo" class="form-label">Mes y año</label
         ><input
@@ -21,18 +21,50 @@
           [disabled]="cargando()"
         />
       </div>
-      <button class="btn btn-primary" [disabled]="cargando()">
+      <div>
+        <label for="tasa-renta" class="form-label">Tasa de renta para estimar (%)</label>
+        <input
+          id="tasa-renta"
+          name="tasaRenta"
+          type="number"
+          class="form-control"
+          min="0"
+          max="100"
+          step="0.0001"
+          required
+          [(ngModel)]="tasaRenta"
+          [disabled]="cargando() || exportando()"
+          aria-describedby="ayuda-tasa"
+        />
+      </div>
+      <button class="btn btn-primary" [disabled]="cargando() || exportando()">
         {{ cargando() ? 'Consultando…' : 'Consultar' }}
       </button>
       <button
         type="button"
         class="btn btn-secondary"
-        (click)="exportar()"
+        (click)="exportar(true)"
         [disabled]="!datos() || exportando() || cargando()"
       >
-        {{ exportando() ? 'Exportando…' : 'Descargar Excel' }}
+        Descargar cierre completo
+      </button>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        (click)="exportar()"
+        [disabled]="!datos() || !seleccion().size || exportando() || cargando()"
+      >
+        {{ exportando() ? 'Exportando…' : 'Exportar selección a Excel' }}
       </button>
     </form>
+    <p class="muted">
+      El Excel organiza el cierre en Resumen mensual, Operaciones y Productos y servicios. La
+      Plantilla manual queda al final y sus ediciones no se guardan en SGE-JD.
+    </p>
+    <p id="ayuda-tasa" class="muted">
+      1 % es la referencia del Excel de Lucy. Confirme la tasa aplicable con el contador. Cambiarla
+      requiere pulsar Consultar; los cuadros y el Excel usan la tasa de la consulta mostrada.
+    </p>
   </div>
 </div>
 @if (error()) {
@@ -40,67 +72,230 @@
 }
 @if (datos(); as r) {
   <div class="alert alert-info">
-    <strong>Reporte preliminar de {{ r.periodo }}.</strong> El IGV registrado en compras requiere
-    revisión. No es una declaración ni el impuesto definitivo a pagar.
+    <strong>Resumen completo del mes. Reporte preliminar de {{ r.periodo }}.</strong> El IGV
+    registrado en compras requiere revisión. No es una declaración ni el impuesto definitivo a
+    pagar.
   </div>
-  @for (s of r.resumen; track s.moneda) {
-    <div class="card">
-      <div class="card-body">
-        <h2>{{ s.moneda === 'SOLES' ? 'Soles (PEN)' : 'Dólares (USD), sin convertir a soles' }}</h2>
-        <div class="table-responsive">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Operación comercial</th>
-                <th class="text-end">Importe</th>
-                <th class="text-end">IGV registrado</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Ventas vigentes, excluye anuladas</td>
-                <td class="text-end">{{ s.ventasVigentes | number: '1.2-2' }}</td>
-                <td class="text-end">{{ s.igvVentasVigentes | number: '1.2-2' }}</td>
-              </tr>
-              <tr>
-                <td>Compras registradas</td>
-                <td class="text-end">{{ s.compras | number: '1.2-2' }}</td>
-                <td class="text-end">{{ s.igvComprasRegistradas | number: '1.2-2' }}</td>
-              </tr>
-            </tbody>
-          </table>
+  @for (c of r.cuadros ?? []; track c.moneda) {
+    @if (c.moneda === 'SOLES' || c.ventasConIgv !== 0 || c.comprasConIgv !== 0) {
+      <section class="cuadros-mes" [attr.aria-label]="'Cuadros mensuales de ' + c.moneda">
+        <div class="card cuadro-comercial">
+          <div class="card-body">
+            <p class="cuadro-etiqueta">01 · Resumen comercial · {{ r.periodo }}</p>
+            <h2>
+              {{
+                c.moneda === 'SOLES' ? 'Ventas y compras en soles' : 'Ventas y compras en dólares'
+              }}
+            </h2>
+            <table class="table">
+              <tbody>
+                <tr>
+                  <th scope="row">Ventas con IGV</th>
+                  <td class="text-end">{{ c.ventasConIgv | number: '1.2-2' }}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Compras con IGV</th>
+                  <td class="text-end">{{ c.comprasConIgv | number: '1.2-2' }}</td>
+                </tr>
+                <tr class="fila-resultado">
+                  <th scope="row">Diferencia comercial</th>
+                  <td class="text-end">{{ c.diferenciaComercial | number: '1.2-2' }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="muted">
+              Ventas vigentes menos compras del mes. Incluye productos y servicios vendidos, como
+              mano de obra. Esta diferencia no equivale a la utilidad del negocio.
+            </p>
+          </div>
         </div>
-        <p>
-          <strong
-            >Diferencia operativa preliminar de IGV:
-            {{ s.diferenciaIgvOperativa | number: '1.2-2' }}</strong
-          >
-          (IGV de ventas vigentes menos IGV de compras registrado).
-        </p>
-        <h3>Documentos aceptados en producción</h3>
-        <p>
-          Comprobantes: {{ s.documentosValidos | number: '1.2-2' }} · Notas de crédito:
-          {{ s.notasValidas | number: '1.2-2' }} · IGV neto:
-          {{ s.igvDocumentosNeto | number: '1.2-2' }}
-        </p>
-        <p>
-          Diferencia documental referencial de IGV:
-          {{ s.diferenciaIgvReferencial | number: '1.2-2' }} (IGV neto de documentos menos IGV de
-          compras registrado; puede ser negativa).
-        </p>
-      </div>
-    </div>
+        <div class="card cuadro-impuestos">
+          <div class="card-body">
+            <p class="cuadro-etiqueta">
+              02 · Estimación mensual · {{ c.moneda === 'SOLES' ? 'PEN' : 'USD' }}
+            </p>
+            <h2>IGV y renta estimados</h2>
+            <table class="table">
+              <tbody>
+                <tr>
+                  <th scope="row">IGV de ventas vigentes</th>
+                  <td class="text-end">{{ c.igvVentas | number: '1.2-2' }}</td>
+                </tr>
+                <tr>
+                  <th scope="row">IGV de compras registrado</th>
+                  <td class="text-end">{{ c.igvCompras | number: '1.2-2' }}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Diferencia de IGV</th>
+                  <td class="text-end">{{ c.diferenciaIgv | number: '1.2-2' }}</td>
+                </tr>
+                <tr>
+                  <th scope="row">IGV positivo estimado</th>
+                  <td class="text-end">{{ c.igvEstimadoAPagar | number: '1.2-2' }}</td>
+                </tr>
+                @if (c.saldoIgvFavor > 0) {
+                  <tr>
+                    <th scope="row">Saldo de IGV a favor referencial</th>
+                    <td class="text-end">{{ c.saldoIgvFavor | number: '1.2-2' }}</td>
+                  </tr>
+                }
+                <tr>
+                  <th scope="row">Ingresos netos (ventas sin IGV)</th>
+                  <td class="text-end">{{ c.ingresosNetos | number: '1.2-2' }}</td>
+                </tr>
+                @if (c.tasaRentaPorcentaje !== null) {
+                  <tr>
+                    <th scope="row">Tasa de renta aplicada</th>
+                    <td class="text-end">{{ c.tasaRentaPorcentaje | number: '1.0-4' }} %</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Renta estimada</th>
+                    <td class="text-end">{{ c.rentaEstimada | number: '1.2-2' }}</td>
+                  </tr>
+                  <tr class="fila-resultado">
+                    <th scope="row">
+                      {{
+                        c.estimacionParcial ? 'Total estimado parcial (solo PEN)' : 'Total estimado'
+                      }}
+                    </th>
+                    <td class="text-end">S/ {{ c.totalEstimado | number: '1.2-2' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (c.moneda === 'SOLES') {
+              <p class="muted">
+                Ingresos netos × tasa aplicada; renta redondeada a soles como en el modelo. El total
+                suma el IGV positivo y la renta. Un saldo a favor de IGV se muestra aparte.
+              </p>
+              @if (c.estimacionParcial) {
+                <p class="alert alert-warning">
+                  Existen operaciones en dólares sin consolidar. Este estimado solo cubre las
+                  operaciones registradas en soles.
+                </p>
+              }
+            } @else {
+              <p class="alert alert-info">
+                Los dólares se muestran por separado. La renta y el total requieren conversión
+                fiscal por documento a soles.
+              </p>
+            }
+          </div>
+        </div>
+      </section>
+    }
   }
+  <p class="muted">
+    Estos cuadros usan ventas operativas y compras registradas, incluidas las pruebas. Las casillas
+    de exportación no cambian este resumen completo. El cálculo no presenta declaraciones ante
+    SUNAT.
+  </p>
+  <details class="card conciliacion-mensual">
+    <summary>Ver conciliación y documentos aceptados en producción</summary>
+    @for (s of r.resumen; track s.moneda) {
+      <div class="card">
+        <div class="card-body">
+          <h2>
+            {{ s.moneda === 'SOLES' ? 'Soles (PEN)' : 'Dólares (USD), sin convertir a soles' }}
+          </h2>
+          <div class="table-responsive">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Operación comercial</th>
+                  <th class="text-end">Importe</th>
+                  <th class="text-end">IGV registrado</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Ventas vigentes, netas de devoluciones</td>
+                  <td class="text-end">{{ s.ventasVigentes | number: '1.2-2' }}</td>
+                  <td class="text-end">{{ s.igvVentasVigentes | number: '1.2-2' }}</td>
+                </tr>
+                <tr>
+                  <td>Compras registradas</td>
+                  <td class="text-end">{{ s.compras | number: '1.2-2' }}</td>
+                  <td class="text-end">{{ s.igvComprasRegistradas | number: '1.2-2' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <strong
+              >Diferencia operativa preliminar de IGV:
+              {{ s.diferenciaIgvOperativa | number: '1.2-2' }}</strong
+            >
+            (IGV de ventas vigentes menos IGV de compras registrado).
+          </p>
+          <h3>Documentos aceptados en producción</h3>
+          <p>
+            Comprobantes: {{ s.documentosValidos | number: '1.2-2' }} · Notas de crédito:
+            {{ s.notasValidas | number: '1.2-2' }} · IGV neto:
+            {{ s.igvDocumentosNeto | number: '1.2-2' }}
+          </p>
+          <p>
+            Diferencia documental referencial de IGV:
+            {{ s.diferenciaIgvReferencial | number: '1.2-2' }} (IGV neto de documentos menos IGV de
+            compras registrado; puede ser negativa).
+          </p>
+        </div>
+      </div>
+    }
+  </details>
   <div class="card">
     <div class="card-body">
       <h2>Movimientos del periodo</h2>
       <p class="muted">
         Ventas y comprobantes son vistas distintas de la misma operación. No se suman entre sí.
       </p>
+      <p>
+        Marque cada movimiento o despliegue sus productos y servicios para elegirlos
+        individualmente. La selección solo afecta al Excel; no cambia el resumen completo mostrado
+        arriba ni los documentos registrados.
+      </p>
+      <div class="d-flex gap-2 flex-wrap" aria-label="Seleccionar movimientos por tipo">
+        @for (tipo of ['VENTA', 'COMPRA', 'COMPROBANTE', 'NOTA_CREDITO']; track tipo) {
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="seleccionarTipo(tipo)"
+            [disabled]="exportando()"
+          >
+            Solo {{ nombreTipo(tipo).toLowerCase() }}
+          </button>
+        }
+      </div>
+      <p aria-live="polite">
+        <strong
+          >{{ seleccion().size }} de {{ claves().length }} detalles o movimientos
+          seleccionados.</strong
+        >
+        Excel personalizado: no representa una declaración ni el cierre completo.
+      </p>
+      @if (vistaPrevia().length) {
+        <div class="d-flex gap-2 flex-wrap">
+          @for (g of vistaPrevia(); track g.tipo + g.moneda) {
+            <p>
+              <strong>{{ g.tipo }} · {{ g.moneda }}:</strong> {{ g.total | number: '1.2-2' }}
+            </p>
+          }
+        </div>
+      }
       <div class="table-responsive">
         <table class="table">
           <thead>
             <tr>
+              <th>
+                <input
+                  type="checkbox"
+                  aria-label="Seleccionar todos los movimientos y detalles"
+                  [checked]="todas()"
+                  [indeterminate]="parcial()"
+                  [disabled]="exportando() || !claves().length"
+                  (change)="cambiar(claves(), $any($event.target).checked)"
+                />
+              </th>
               <th>Fecha / tipo</th>
               <th>Documento / referencia</th>
               <th>Cliente o proveedor</th>
@@ -108,18 +303,36 @@
               <th>Moneda</th>
               <th class="text-end">Base</th>
               <th class="text-end">IGV</th>
-              <th class="text-end">Total</th>
-              <th>Incluido en su bloque</th>
+              <th class="text-end">Importe</th>
+              <th>Computa en resumen completo</th>
             </tr>
           </thead>
           <tbody>
             @for (f of r.movimientos; track f.tipo + f.id) {
               <tr>
                 <td>
+                  <input
+                    type="checkbox"
+                    [attr.aria-label]="'Exportar ' + f.tipo + ' ' + (f.numero ?? f.id)"
+                    [checked]="marcada(f)"
+                    [indeterminate]="incompleta(f)"
+                    [disabled]="exportando()"
+                    (change)="cambiar(clavesFila(f), $any($event.target).checked)"
+                  />
+                </td>
+                <td>
                   {{ f.fecha }}
                   <div class="muted">{{ f.tipo }}</div>
+                  @if (f.tipo === 'VENTA') {
+                    <small class="muted">Importe vigente</small>
+                  }
+                  @if (f.tipo === 'COMPROBANTE') {
+                    <small class="muted">Importe original</small>
+                  }
                 </td>
-                <td>{{ f.numero ?? '#' + f.id }}</td>
+                <td>
+                  {{ f.numero ?? '#' + f.id }}
+                </td>
                 <td>{{ f.tercero ?? '—' }}</td>
                 <td>
                   {{ f.estado }}
@@ -131,9 +344,58 @@
                 <td class="text-end">{{ f.total | number: '1.2-2' }}</td>
                 <td>{{ f.incluido ? 'Sí' : 'No' }}</td>
               </tr>
+              @if (f.detalles?.length) {
+                <tr>
+                  <td colspan="10" class="detalle-movimiento">
+                    <details>
+                      <summary>Elegir productos y servicios ({{ f.detalles?.length }})</summary>
+                      <div class="table-responsive">
+                        <table class="table">
+                          <thead>
+                            <tr>
+                              <th>Excel</th>
+                              <th>Producto / servicio</th>
+                              <th>Tipo</th>
+                              <th>Cant.</th>
+                              <th>Total con IGV ({{ f.moneda }})</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (d of f.detalles; track d.clave) {
+                              <tr>
+                                <td>
+                                  <input
+                                    type="checkbox"
+                                    [attr.aria-label]="
+                                      'Exportar ' + d.descripcion + ' de ' + (f.numero ?? f.id)
+                                    "
+                                    [checked]="seleccion().has(d.clave)"
+                                    [disabled]="exportando()"
+                                    (change)="cambiar([d.clave], $any($event.target).checked)"
+                                  />
+                                </td>
+                                <td>{{ d.descripcion }}</td>
+                                <td>
+                                  {{
+                                    d.tipoProducto === 'SERVICIO'
+                                      ? 'Servicio / mano de obra'
+                                      : d.tipoProducto
+                                  }}
+                                </td>
+                                <td>{{ d.cantidad }}</td>
+                                <td>{{ d.total | number: '1.2-2' }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    </details>
+                  </td>
+                </tr>
+              }
             } @empty {
               <tr>
-                <td colspan="9">No hay movimientos en este periodo.</td>
+                <td colspan="10">No hay movimientos en este periodo.</td>
               </tr>
             }
           </tbody>

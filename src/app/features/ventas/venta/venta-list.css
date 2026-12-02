@@ -147,11 +147,11 @@
 /* Comprobante electrónico: estado ante SUNAT bajo el detalle de la venta */
 .sunat-corta { margin-top: 4px; }
 .sunat-corta .badge { font-size: 0.7rem; }
-.badge-neutro { background: var(--suave); color: var(--text-muted); }
+.badge-neutro { background: var(--neutral-light); color: var(--neutral-text); }
 .sunat { margin-top: 8px; display: grid; gap: 6px; }
-.sunat-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--suave); font-size: 0.85rem; }
+.sunat-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); font-size: 0.85rem; }
 .sunat-problema { outline: 1px solid var(--aviso-borde, #e0b84d); }
-.sunat-doc { font-weight: 600; }
+.sunat-doc { font-weight: 600; border-right: 1px solid var(--border); padding-right: 12px; }
 .sunat-mensaje { flex: 1 1 260px; color: var(--text-muted); }
 .sunat-acciones { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
 /* Comprobante rechazado y sustituido: queda solo como historial */
@@ -177,3 +177,26 @@
 .entrega-acciones { display: flex; flex-wrap: wrap; gap: 6px; }
 .entrega-adjuntos { flex-basis: 100%; word-break: break-all; }
 @media (max-width: 600px) { .entrega { margin-left: 0; } }
+
+.acciones { white-space: normal; min-width: 240px; }
+.acciones .btn { margin-bottom: 4px; }
+.venta-detalle-cabecera { margin: 12px 0 16px; }
+.venta-detalle-cabecera h3 { font-size: 1rem; margin: 0 0 10px; }
+.venta-datos { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: .85rem; color: var(--text-muted); }
+.venta-mantenimientos { padding: 16px; border: 1px solid var(--borde-tarjeta); border-radius: 12px; margin-bottom: 20px; background: var(--surface-muted); }
+.visitas-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+.visitas-cabecera h4, .detalle-productos-titulo { font-size: .95rem; margin: 0; }
+.detalle-productos-titulo { margin-bottom: 10px; }
+.visitas-tabla { overflow-x: auto; }
+.visitas-tabla table { min-width: 680px; }
+.visita-nota { display: block; margin-top: 4px; white-space: normal; overflow-wrap: anywhere; }
+
+.detalle-pagina-cabecera, .detalle-resumen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.detalle-pagina-cabecera h2, .detalle-resumen h3 { margin: 0 0 6px; }
+.detalle-pagina { padding: clamp(16px, 3vw, 32px); }
+.detalle-pagina-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.detalle-total { display: grid; gap: 6px; text-align: right; }
+.detalle-total span { font-size: .85rem; color: var(--text-muted); }
+.detalle-total strong { font-size: 1.5rem; color: var(--primary); }
+.detalle-pagina .detalle { width: 100%; }
+.detalle-pagina .venta-detalle-cabecera h3 { display: none; }

@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { ProductoService } from './producto-service';
-import { Producto, SECTORES, controlaStock } from './producto.model';
+import { Producto, etiquetaTipo, controlaStock } from './producto.model';
 import { CategoriaService } from '../categoria/categoria-service';
 import { Categoria } from '../categoria/categoria.model';
 import { IconoComponent } from '../../../core/layout/icono';
@@ -46,10 +46,11 @@ export class ProductoList implements OnInit {
   private readonly camposOrden: CamposOrden<Producto> = {
     nombre: (p) => p.nombre,
     categoria: (p) => p.categoriaNombre,
-    sector: (p) => this.etiquetaSector(p.sector),
+    tipo: (p) => etiquetaTipo(p),
+    area: (p) => p.areaNombre,
     // En soles con el tipo de cambio de hoy, para comparar productos en dólares con los de soles
     precio: (p) => (p.moneda === 'DOLARES' ? (p.precioVenta ?? 0) * (this.tipoCambioHoy() ?? 1) : p.precioVenta),
-    stock: (p) => (controlaStock(p.sector) ? (p.stockActual ?? 0) : null),
+    stock: (p) => (controlaStock(p) ? (p.stockActual ?? 0) : null),
   };
 
   /** Con el filtro "sin categoría" se traen todos y se filtra aquí (el backend filtra por id). */
@@ -110,9 +111,7 @@ export class ProductoList implements OnInit {
     });
   }
 
-  protected etiquetaSector(sector?: string): string {
-    return SECTORES.find((s) => s.valor === sector)?.etiqueta ?? sector ?? '—';
-  }
+  protected readonly etiquetaTipo = etiquetaTipo;
 
   protected simbolo(moneda?: string): string {
     return moneda === 'DOLARES' ? 'US$' : 'S/';
