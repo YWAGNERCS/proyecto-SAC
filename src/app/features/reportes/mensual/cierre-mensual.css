@@ -59,3 +59,19 @@ details[open] summary {
     grid-template-columns: 1fr;
   }
 }
+
+.cuadros-mes .total-impuestos th,
+.cuadros-mes .total-impuestos td {
+  background: #ffff00;
+  color: #172b3a;
+}
+.leyenda-cierre { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0; }
+.leyenda-cierre span { padding: .45rem .7rem; border-radius: .6rem; font-weight: 600; }
+.leyenda-total { background: #ffff00; color: #172b3a; }
+.leyenda-calculo { background: #dceaf3; color: #173b56; }
+.leyenda-totales,
+.cuadro-comercial tbody tr:not(.fila-resultado) th,
+.cuadro-comercial tbody tr:not(.fila-resultado) td { background: #e4f2ed; color: #215c4b; }
+.leyenda-editable { background: #fff5db; color: #173b56; }
+.leyenda-consulta { background: #eef1f4; color: #566574; }
+.indicadores-secundarios { margin-top: 1rem; }

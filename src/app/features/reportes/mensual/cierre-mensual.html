@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">Cierre mensual</h1>
-    <p class="page-sub">Compras, ventas y documentos del periodo para revisar con Lucy.</p>
+    <p class="page-sub">Resumen de compras, ventas e impuestos del periodo.</p>
   </div>
 </div>
 <div class="card">
@@ -62,7 +62,7 @@
       Plantilla manual queda al final y sus ediciones no se guardan en SGE-JD.
     </p>
     <p id="ayuda-tasa" class="muted">
-      1 % es la referencia del Excel de Lucy. Confirme la tasa aplicable con el contador. Cambiarla
+      La tasa inicial es 1 %. Confirme la tasa aplicable según el régimen tributario. Cambiarla
       requiere pulsar Consultar; los cuadros y el Excel usan la tasa de la consulta mostrada.
     </p>
   </div>
@@ -90,15 +90,15 @@
             <table class="table">
               <tbody>
                 <tr>
-                  <th scope="row">Ventas con IGV</th>
+                  <th scope="row">VENTAS</th>
                   <td class="text-end">{{ c.ventasConIgv | number: '1.2-2' }}</td>
                 </tr>
                 <tr>
-                  <th scope="row">Compras con IGV</th>
+                  <th scope="row">COMPRAS</th>
                   <td class="text-end">{{ c.comprasConIgv | number: '1.2-2' }}</td>
                 </tr>
                 <tr class="fila-resultado">
-                  <th scope="row">Diferencia comercial</th>
+                  <th scope="row">DIFERENCIA</th>
                   <td class="text-end">{{ c.diferenciaComercial | number: '1.2-2' }}</td>
                 </tr>
               </tbody>
@@ -117,6 +117,37 @@
             <h2>IGV y renta estimados</h2>
             <table class="table">
               <tbody>
+                <tr>
+                  <th scope="row">IGV</th>
+                  <td class="text-end">{{ c.igvEstimadoAPagar | number: '1.2-2' }}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Ingresos netos</th>
+                  <td class="text-end">{{ c.ingresosNetos | number: '1.2-2' }}</td>
+                </tr>
+                @if (c.tasaRentaPorcentaje !== null) {
+                  <tr>
+                    <th scope="row">Tasa RMT</th>
+                    <td class="text-end">{{ c.tasaRentaPorcentaje | number: '1.0-4' }} %</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Renta a pagar (estimada)</th>
+                    <td class="text-end">{{ c.rentaEstimada | number: '1.2-2' }}</td>
+                  </tr>
+                  <tr class="fila-resultado total-impuestos">
+                    <th scope="row">
+                      {{
+                        c.estimacionParcial ? 'Total estimado de impuestos (parcial PEN)' : 'Total estimado de impuestos'
+                      }}
+                    </th>
+                    <td class="text-end">S/ {{ c.totalEstimado | number: '1.2-2' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <details class="indicadores-secundarios">
+              <summary>Ver indicadores adicionales</summary>
+              <table class="table"><tbody>
                 <tr>
                   <th scope="row">IGV de ventas vigentes</th>
                   <td class="text-end">{{ c.igvVentas | number: '1.2-2' }}</td>
@@ -139,33 +170,11 @@
                     <td class="text-end">{{ c.saldoIgvFavor | number: '1.2-2' }}</td>
                   </tr>
                 }
-                <tr>
-                  <th scope="row">Ingresos netos (ventas sin IGV)</th>
-                  <td class="text-end">{{ c.ingresosNetos | number: '1.2-2' }}</td>
-                </tr>
-                @if (c.tasaRentaPorcentaje !== null) {
-                  <tr>
-                    <th scope="row">Tasa de renta aplicada</th>
-                    <td class="text-end">{{ c.tasaRentaPorcentaje | number: '1.0-4' }} %</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Renta estimada</th>
-                    <td class="text-end">{{ c.rentaEstimada | number: '1.2-2' }}</td>
-                  </tr>
-                  <tr class="fila-resultado">
-                    <th scope="row">
-                      {{
-                        c.estimacionParcial ? 'Total estimado parcial (solo PEN)' : 'Total estimado'
-                      }}
-                    </th>
-                    <td class="text-end">S/ {{ c.totalEstimado | number: '1.2-2' }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+              </tbody></table>
+            </details>
             @if (c.moneda === 'SOLES') {
               <p class="muted">
-                Ingresos netos × tasa aplicada; renta redondeada a soles como en el modelo. El total
+                Ingresos netos × tasa aplicada; renta redondeada a soles. El total
                 suma el IGV positivo y la renta. Un saldo a favor de IGV se muestra aparte.
               </p>
               @if (c.estimacionParcial) {
@@ -185,6 +194,19 @@
       </section>
     }
   }
+  <div class="leyenda-cierre" aria-label="Leyenda de colores del cierre">
+    <span class="leyenda-calculo">Azul: encabezados y secciones</span>
+    <span class="leyenda-totales">Verde suave: totales de compras y ventas</span>
+    <span class="leyenda-total">Amarillo intenso: total estimado de impuestos</span>
+    <span class="leyenda-editable">Amarillo claro: celdas editables en Plantilla manual del Excel</span>
+    <span class="leyenda-consulta">Gris: información de consulta</span>
+  </div>
+  <div class="alert alert-warning">
+    <strong>Revisión contable pendiente:</strong> validar las compras con derecho a crédito fiscal,
+    el periodo de aplicación de las notas de crédito y los saldos anteriores antes de determinar el impuesto definitivo.
+    VENTAS y COMPRAS incluyen IGV. Ingresos Netos son ventas sin IGV.
+    Tasa RMT es la tasa consultada; debe confirmarse según el régimen del negocio.
+  </div>
   <p class="muted">
     Estos cuadros usan ventas operativas y compras registradas, incluidas las pruebas. Las casillas
     de exportación no cambian este resumen completo. El cálculo no presenta declaraciones ante

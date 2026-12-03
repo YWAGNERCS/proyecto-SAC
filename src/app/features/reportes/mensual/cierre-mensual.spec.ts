@@ -186,9 +186,9 @@ describe('Cierre mensual', () => {
     });
     await fixture.whenStable();
     const texto = fixture.nativeElement.textContent;
-    expect(texto).toContain('Diferencia comercial');
+    expect(texto).toContain('DIFERENCIA');
     expect(texto).toContain('Saldo de IGV a favor referencial');
-    expect(texto).toContain('Total estimado parcial');
+    expect(texto).toContain('Total estimado de impuestos (parcial PEN)');
     expect(texto).toContain('conversión fiscal por documento');
     expect(fixture.nativeElement.querySelectorAll('.cuadro-comercial').length).toBe(2);
     expect(fixture.nativeElement.querySelectorAll('.cuadro-impuestos').length).toBe(2);
