@@ -13,7 +13,7 @@ import java.util.*;
 final class PanelMensualExcel {
     static final int INICIO=18, FIN_MANUAL=217;
     private XSSFWorkbook libro;
-    private CellStyle texto,numero,fecha,encabezado,seccion,resultado,entradaTexto,entradaNumero,entradaFecha,porcentaje,entradaPorcentaje,titulo,nota;
+    private CellStyle texto,numero,fecha,encabezado,seccion,resultado,entradaTexto,entradaNumero,entradaFecha,porcentaje,entradaPorcentaje,titulo,nota,totalImpuestos,totalTabla,consulta;
 
     void agregar(ExcelBuilder excel,CierreMensualService.Reporte reporte,boolean seleccion) {
         var principal=excel.hojaLibre("Resumen mensual"); preparar(principal.getWorkbook());
@@ -32,11 +32,14 @@ final class PanelMensualExcel {
         encabezado=estilo("173B56","E9EFF4",true,null,false);encabezado.setAlignment(HorizontalAlignment.CENTER);
         seccion=estilo("FFFFFF","244D69",true,null,false);
         resultado=estilo("173B56","E5EEF5",true,"#,##0.00",false);resultado.setAlignment(HorizontalAlignment.RIGHT);
-        entradaTexto=estilo("173B56","FFF5DB",false,null,true);
-        entradaNumero=estilo("173B56","FFF5DB",false,"#,##0.00",true);entradaNumero.setAlignment(HorizontalAlignment.RIGHT);
-        entradaFecha=estilo("173B56","FFF5DB",false,"dd/mm/yyyy",true);
+        totalImpuestos=estilo("172B3A","FFFF00",true,"#,##0.00",false);totalImpuestos.setAlignment(HorizontalAlignment.RIGHT);
+        totalTabla=estilo("215C4B","B7DFC5",true,"#,##0.00",false);totalTabla.setAlignment(HorizontalAlignment.RIGHT);
+        consulta=estilo("253342","D3DAE2",false,null,false);
+        entradaTexto=estilo("173B56","FFE29A",false,null,true);
+        entradaNumero=estilo("173B56","FFE29A",false,"#,##0.00",true);entradaNumero.setAlignment(HorizontalAlignment.RIGHT);
+        entradaFecha=estilo("173B56","FFE29A",false,"dd/mm/yyyy",true);
         porcentaje=estilo("253342",null,false,"0.00%",false);
-        entradaPorcentaje=estilo("173B56","FFF5DB",false,"0.00%",true);
+        entradaPorcentaje=estilo("173B56","FFE29A",false,"0.00%",true);
         titulo=estilo("173B56",null,true,null,false);var f=libro.createFont();f.setFontName("Arial");f.setFontHeightInPoints((short)17);f.setBold(true);titulo.setFont(f);
         nota=estilo("566574",null,false,null,false);
     }
@@ -85,22 +88,57 @@ final class PanelMensualExcel {
     }
     private void resumen(Sheet s,int fin,boolean usd) {
         int ultima=fin+1;
-        indicador(s,8,0,"Ventas con IGV",formula("ROUND(SUM(Q19:Q"+ultima+"),2)"),false);
-        indicador(s,9,0,"Compras con IGV",formula("ROUND(SUM(H19:H"+ultima+"),2)"),false);
-        indicador(s,10,0,"Diferencia comercial",formula("ROUND(G9-G10,2)"),true);
-        indicador(s,11,0,"Diferencia / ventas (no es utilidad)",formula("IF(G9=0,0,G11/G9)"),false);s.getRow(11).getCell(6).setCellStyle(porcentaje);
+        indicador(s,8,0,"Ventas",formula("ROUND(SUM(Q19:Q"+ultima+"),2)"),false);
+        indicador(s,9,0,"Compras",formula("ROUND(SUM(H19:H"+ultima+"),2)"),false);
+        indicador(s,10,0,"Diferencia",formula("ROUND(G9-G10,2)"),true);
+        bloque(s,11,0,7,"Ventas y compras incluyen IGV. La diferencia no es la utilidad.",nota);
         if(usd) {
             s.getRow(7).getCell(9).setCellValue("Operaciones en dólares");
             bloque(s,8,9,16,"Los dólares no se suman directamente a soles.",nota);
             bloque(s,9,9,16,"La estimación fiscal requiere conversión por documento a PEN.",nota);return;
         }
-        indicador(s,8,9,"IGV de ventas",formula("ROUND(SUM(P19:P"+ultima+"),2)"),false);
-        indicador(s,9,9,"IGV de compras registrado",formula("ROUND(SUM(G19:G"+ultima+"),2)"),false);
-        indicador(s,10,9,"IGV positivo estimado",formula("MAX(ROUND(P9-P10,2),0)"),false);
-        indicador(s,11,9,"Ingresos netos sin IGV",formula("ROUND(SUM(O19:O"+ultima+"),2)"),false);
-        indicador(s,12,9,"Renta estimada (redondeada a soles)",formula("ROUND(MAX(P12,0)*G13,0)"),false);
-        indicador(s,13,9,"Total estimado (solo PEN)",formula("ROUND(P11+P13,2)"),true);
-        indicador(s,14,9,"Saldo de IGV a favor referencial",formula("MAX(ROUND(P10-P9,2),0)"),false);
+        indicador(s,8,9,"IGV",formula("MAX(ROUND(SUM(P19:P"+ultima+")-SUM(G19:G"+ultima+"),2),0)"),false);
+        indicador(s,9,9,"Ingresos netos",formula("ROUND(SUM(O19:O"+ultima+"),2)"),false);
+        indicador(s,10,9,"Tasa RMT",formula("G13"),false);s.getRow(10).getCell(15).setCellStyle(porcentaje);
+        indicador(s,11,9,"Renta a pagar (estimada)",formula("ROUND(MAX(P10,0)*G13,0)"),false);
+        indicador(s,12,9,"Total estimado de impuestos",formula("ROUND(P9+P12,2)"),true);
+        for(int c=9;c<=16;c++)s.getRow(12).getCell(c,Row.MissingCellPolicy.CREATE_NULL_AS_BLANK).setCellStyle(totalImpuestos);
+        s.getRow(12).setHeightInPoints(28);
+        bloque(s,13,9,16,"Importes en soles. Ingresos netos: ventas sin IGV.",nota);
+    }
+    private int secundarios(Sheet s,int fila,int fin,boolean usd) {
+        int ultima=fin+1;
+        bloque(s,fila++,0,16,"Indicadores adicionales",seccion);
+        indicador(s,fila,0,"Diferencia / ventas (no es utilidad)",formula("IF(G9=0,0,G11/G9)"),false);
+        s.getRow(fila).getCell(6).setCellStyle(porcentaje);
+        if(!usd) {
+            indicador(s,fila++,9,"IGV de ventas",formula("ROUND(SUM(P19:P"+ultima+"),2)"),false);
+            indicador(s,fila,0,"IGV de compras registrado",formula("ROUND(SUM(G19:G"+ultima+"),2)"),false);
+            indicador(s,fila++,9,"Saldo de IGV a favor referencial",formula("MAX(ROUND(SUM(G19:G"+ultima+")-SUM(P19:P"+ultima+"),2),0)"),false);
+        } else fila++;
+        return fila;
+    }
+    private int leyenda(Sheet s,int fila) {
+        var tituloLeyenda=estilo("FFFFFF","244D69",true,null,false);
+        var fuenteTitulo=libro.createFont();fuenteTitulo.setFontName("Arial");fuenteTitulo.setFontHeightInPoints((short)13);fuenteTitulo.setBold(true);fuenteTitulo.setColor(IndexedColors.WHITE.getIndex());tituloLeyenda.setFont(fuenteTitulo);
+        bloque(s,fila,0,16,"Leyenda de colores",tituloLeyenda);s.getRow(fila++).setHeightInPoints(34);
+        String[] fondos={"244D69","B7DFC5","FFFF00","FFE29A","D3DAE2"};
+        String[] nombres={"Azul","Verde suave","Amarillo intenso","Amarillo claro","Gris"};
+        String[] usos={"Encabezados y secciones.","Totales de compras y ventas.","Total estimado de impuestos.",
+            "Celdas editables únicamente en Plantilla manual. Las demás hojas son de consulta.","Información de consulta y aclaraciones."};
+        for(int i=0;i<nombres.length;i++) {
+            // La leyenda es de consulta: ninguna de sus celdas es editable.
+            for(int parte=0;parte<2;parte++) {
+                var muestra=estilo(i==0?"FFFFFF":"172B3A",fondos[i],parte==0,null,false);
+                var fuente=libro.createFont();fuente.setFontName("Arial");fuente.setFontHeightInPoints((short)(parte==0?13:12));
+                fuente.setBold(parte==0);fuente.setColor(new XSSFColor(java.util.HexFormat.of().parseHex(i==0?"FFFFFF":"172B3A"),new DefaultIndexedColorMap()));muestra.setFont(fuente);
+                muestra.setAlignment(HorizontalAlignment.LEFT);muestra.setIndention((short)1);
+                muestra.setBorderBottom(BorderStyle.MEDIUM);muestra.setBottomBorderColor(IndexedColors.WHITE.getIndex());
+                bloque(s,fila,parte==0?0:2,parte==0?1:16,parte==0?nombres[i]:usos[i],muestra);
+            }
+            s.getRow(fila++).setHeightInPoints(38);
+        }
+        return fila-1;
     }
     private void cabeceras(Sheet s,boolean manual) {
         bloque(s,16,0,7,manual?"Compras / gastos manuales":"Compras exportadas",seccion);
@@ -124,7 +162,7 @@ final class PanelMensualExcel {
                 (seleccion?"SELECCIÓN PERSONALIZADA. ":"")+"Datos exportados de SGE-JD. Para editar use Plantilla manual; sus cambios no regresan al sistema.");
         var compras=lineas(r,moneda,"COMPRA");var ventas=lineas(r,moneda,"VENTA");
         int fin=INICIO+Math.max(6,Math.max(compras.size(),ventas.size()))-1;
-        indicador(s,12,0,"Tasa de renta consultada",r.tasaRentaPorcentaje().movePointLeft(2),false);
+        indicador(s,12,0,"Tasa RMT aplicada",r.tasaRentaPorcentaje().movePointLeft(2),false);
         s.getRow(12).getCell(6).setCellStyle(porcentaje);
         resumen(s,fin,moneda.equals("DOLARES"));cabeceras(s,false);
         if(r.cuadros().stream().anyMatch(CuadrosMensuales.Cuadro::estimacionParcial))
@@ -141,7 +179,7 @@ final class PanelMensualExcel {
             }
         }
         totales(s,fin);
-        int ultima=fin+3;
+        int ultima=secundarios(s,fin+3,fin,moneda.equals("DOLARES"))+1;
         bloque(s,ultima++,0,16,"Documentos aceptados en producción · "+(moneda.equals("SOLES")?"PEN":"USD"),seccion);
         var conciliacion=r.resumen().stream().filter(x->x.moneda().equals(moneda)).findFirst();
         if(conciliacion.isPresent()) {
@@ -158,16 +196,19 @@ final class PanelMensualExcel {
             bloque(s,++ultima,0,16,observacion,nota);
             s.getRow(ultima).setHeightInPoints(32);
         }
+        bloque(s,++ultima,0,16,"Pendiente de validar con Lucy: compras con derecho a crédito fiscal, periodo de las notas de crédito y saldos anteriores. El total es una estimación.",consulta);
+        s.getRow(ultima).setHeightInPoints(32);
+        ultima=leyenda(s,ultima+2);
         s.setTabColor(new XSSFColor(java.util.HexFormat.of().parseHex("285F86"),new DefaultIndexedColorMap()));
         s.protectSheet("");libro.setPrintArea(libro.getSheetIndex(s),0,16,0,ultima);
     }
     private void totales(Sheet s,int fin) {
         int fila=fin+1;
         for(int inicio:new int[]{0,9}) {
-            bloque(s,fila,inicio,inicio+4,inicio==0?"TOTAL COMPRAS":"TOTAL VENTAS VIGENTES",resultado);
+            bloque(s,fila,inicio,inicio+4,inicio==0?"TOTAL COMPRAS":"TOTAL VENTAS VIGENTES",totalTabla);
             for(int c=inicio+5;c<=inicio+7;c++) {
                 String columna=org.apache.poi.ss.util.CellReference.convertNumToColString(c);
-                celda(s,fila,c,formula("ROUND(SUM("+columna+"19:"+columna+(fin+1)+"),2)"),resultado);
+                celda(s,fila,c,formula("ROUND(SUM("+columna+"19:"+columna+(fin+1)+"),2)"),totalTabla);
             }
         }
         s.getRow(fila).setHeightInPoints(28);
@@ -177,7 +218,7 @@ final class PanelMensualExcel {
         for(int i=s.getNumMergedRegions()-1;i>=0;i--) if(s.getMergedRegion(i).getFirstRow()==4) s.removeMergedRegion(i);
         bloque(s,4,0,1,"Mes de trabajo",texto);celda(s,4,2,YearMonth.parse(r.periodo()).atDay(1),entradaFecha);
         bloque(s,12,0,1,"IGV de la plantilla",texto);celda(s,12,2,new BigDecimal("0.18"),entradaPorcentaje);
-        bloque(s,12,4,5,"Tasa de renta",texto);celda(s,12,6,r.tasaRentaPorcentaje().movePointLeft(2),entradaPorcentaje);
+        bloque(s,12,4,5,"Tasa RMT",texto);celda(s,12,6,r.tasaRentaPorcentaje().movePointLeft(2),entradaPorcentaje);
         resumen(s,FIN_MANUAL,false);cabeceras(s,true);
         bloque(s,15,0,16,"Importes en soles. Ingrese precios SIN IGV; las fórmulas calculan base, IGV y total. Los cambios son locales a este archivo; estimación sin efecto tributario.",nota);
         var ayuda=s.getDataValidationHelper();
@@ -197,7 +238,10 @@ final class PanelMensualExcel {
             validar(s,ayuda.createDecimalConstraint(DataValidationConstraint.OperatorType.BETWEEN,"0","1000000000"),INICIO,FIN_MANUAL,inicio+4,inicio+4,"Ingrese un precio sin IGV mayor o igual a cero.");
         }
         for(int col:new int[]{2,6})validar(s,ayuda.createDecimalConstraint(DataValidationConstraint.OperatorType.BETWEEN,"0","1"),12,12,col,col,"Use un porcentaje entre 0 % y 100 %.");
-        s.protectSheet("");libro.setPrintArea(libro.getSheetIndex(s),0,16,0,FIN_MANUAL);
+        totales(s,FIN_MANUAL);
+        int ultima=secundarios(s,FIN_MANUAL+3,FIN_MANUAL,false);
+        ultima=leyenda(s,ultima+2);
+        s.protectSheet("");libro.setPrintArea(libro.getSheetIndex(s),0,16,0,ultima);
     }
     private void validar(XSSFSheet s,DataValidationConstraint regla,int r1,int r2,int c1,int c2,String mensaje) {
         var v=s.getDataValidationHelper().createValidation(regla,new CellRangeAddressList(r1,r2,c1,c2));

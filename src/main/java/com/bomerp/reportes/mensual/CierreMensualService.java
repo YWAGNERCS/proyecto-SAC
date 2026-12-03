@@ -95,11 +95,11 @@ public class CierreMensualService {
                 "Ventas operativas: ventas del periodo por fecha de venta, con importes vigentes tras las devoluciones registradas al consultar; excluye anuladas o cerradas por devolución total.",
                 "El importe operativo puede actualizarse por una devolución posterior al mes consultado. Los comprobantes conservan sus importes originales y las notas se muestran por su propia fecha de emisión.",
                 "Bloque fiscal: solo comprobantes y notas aceptados/observados en PRODUCCION. Se calcula original menos notas del periodo; este neto es independiente del operativo y no vuelve a descontarse de él.",
-                "El IGV de compras es el registrado, pendiente de validar requisitos de crédito fiscal y documentos con Lucy. La diferencia no equivale al impuesto definitivo.",
+                "El IGV de compras es el registrado, pendiente de validar requisitos de crédito fiscal y documentos de respaldo. La diferencia no equivale al impuesto definitivo.",
                 "Monedas separadas: los cuadros en soles no consolidan operaciones en dólares. Se requiere validar el tipo de cambio de cada documento para la conversión fiscal.",
                 "La estimación usa ventas operativas vigentes y compras registradas; puede incluir pruebas BETA o SIMULADO. No sustituye el bloque documental de producción ni una declaración.",
-                "La tasa inicial de renta es la del modelo de Lucy (1 %). Verifique el régimen y la tasa aplicable con el contador; el límite de 300 UIT del RMT es anual, no mensual.",
-                "Renta estimada: ventas vigentes sin IGV por la tasa consultada, redondeada a soles como en el modelo. El total suma solo el IGV positivo más la renta; el saldo de IGV a favor se muestra aparte.",
+                "La tasa inicial de renta es 1 %. Verifique el régimen y la tasa aplicable con el contador; el límite de 300 UIT del RMT es anual, no mensual.",
+                "Renta estimada: ventas vigentes sin IGV por la tasa consultada, redondeada a soles. El total suma solo el IGV positivo más la renta; el saldo de IGV a favor se muestra aparte.",
                 "No incluye saldos fiscales anteriores, retenciones, percepciones, compensaciones ni deducción de pagos a cuenta. Detracciones y cobros no reducen el IGV de la operación.",
                 "Facturas, notas o ambientes pendientes, rechazados, BETA, SIMULADO o no registrados se muestran, pero no se incluyen como documentos válidos."),tasa,CuadrosMensuales.calcular(resumen,tasa));
     }

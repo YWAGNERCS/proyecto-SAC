@@ -84,7 +84,7 @@ class CierreMensualTest {
             assertThat(wb.getSheetAt(0).getSheetName()).isEqualTo("Resumen mensual");
             var panel=wb.getSheet("Resumen mensual");
             assertThat(panel.getRow(10).getCell(6).getNumericCellValue()).isEqualTo(118.0);
-            assertThat(panel.getRow(13).getCell(15).getNumericCellValue()).isEqualTo(19.0);
+            assertThat(panel.getRow(12).getCell(15).getNumericCellValue()).isEqualTo(19.0);
             // Los totales al pie coinciden con el resumen y no se suman por segunda vez.
             assertThat(panel.getRow(24).getCell(0).getStringCellValue()).isEqualTo("TOTAL COMPRAS");
             assertThat(panel.getRow(24).getCell(7).getNumericCellValue()).isZero();
@@ -107,13 +107,13 @@ class CierreMensualTest {
             }
             wb.getCreationHelper().createFormulaEvaluator().evaluateAll();
             assertThat(manual.getRow(10).getCell(6).getNumericCellValue()).isCloseTo(59.0,org.assertj.core.data.Offset.offset(.000001));
-            assertThat(manual.getRow(13).getCell(15).getNumericCellValue()).isCloseTo(10.0,org.assertj.core.data.Offset.offset(.000001));
-            assertThat(panel.getRow(13).getCell(15).getNumericCellValue()).isEqualTo(19.0);
+            assertThat(manual.getRow(12).getCell(15).getNumericCellValue()).isCloseTo(10.0,org.assertj.core.data.Offset.offset(.000001));
+            assertThat(panel.getRow(12).getCell(15).getNumericCellValue()).isEqualTo(19.0);
             assertThat(wb.getNumberOfSheets()).isEqualTo(4);
             assertThat(java.util.stream.IntStream.range(0,4).mapToObj(wb::getSheetName).toList())
                 .containsExactly("Resumen mensual","Operaciones","Productos y servicios","Plantilla manual");
-            assertThat(panel.getRow(12).getCell(15).getCellFormula()).contains("ROUND");
-            assertThat(panel.getRow(12).getCell(15).getNumericCellValue()).isEqualTo(1.0);
+            assertThat(panel.getRow(11).getCell(15).getCellFormula()).contains("ROUND");
+            assertThat(panel.getRow(11).getCell(15).getNumericCellValue()).isEqualTo(1.0);
             assertThat(panel.getProtect()).isTrue();
             try(var salida=java.nio.file.Files.newOutputStream(java.nio.file.Path.of("target/panel_mensual_video_demo.xlsx"))) { wb.write(salida); }
         }

@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
-/** Modelo de control solicitado por Lucy: no determina ni presenta una declaración. */
+/** Resumen de control mensual: no determina ni presenta una declaración. */
 public final class CuadrosMensuales {
     private CuadrosMensuales() {}
     public static final BigDecimal TASA_MODELO = new BigDecimal("1.0000");
