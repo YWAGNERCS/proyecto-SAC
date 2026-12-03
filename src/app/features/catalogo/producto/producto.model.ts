@@ -11,8 +11,9 @@ export interface Producto {
   areaNombre?: string | null;
   mantenimientoPreventivo?: boolean;
   clasificacionDetraccion?: ClasificacionDetraccion | null;
-  costoBase: number;
-  margenPorcentaje: number;
+  /** El servidor omite costos y márgenes cuando la cuenta no tiene permiso para consultarlos. */
+  costoBase?: number;
+  margenPorcentaje?: number;
   /** Precio sin IGV calculado por el backend. */
   precioVenta?: number;
   moneda?: Moneda;
@@ -80,7 +81,8 @@ export function etiquetaTipo(p: Producto): string {
   return ({ EQUIPO: 'Equipo', MATERIAL: 'Material', SERVICIO: 'Servicio' })[tipoProducto(p) ?? 'EQUIPO'];
 }
 
-/** Precio de venta sin IGV: misma fórmula que Producto.calcularPrecioVenta() del backend. */
+/** Precio sin IGV del servidor; cálculo local solo para respuestas antiguas sin precioVenta. */
 export function precioVenta(p: Producto): number {
+  if (p.precioVenta !== null && p.precioVenta !== undefined) return Number(p.precioVenta);
   return Number(p.costoBase) * (1 + Number(p.margenPorcentaje) / 100);
 }

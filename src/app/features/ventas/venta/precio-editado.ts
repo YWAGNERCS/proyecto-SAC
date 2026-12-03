@@ -40,7 +40,7 @@ export function textoPrecioEditado(d: PrecioDeLinea, simbolo: string, verbo = 's
 
 /** Datos del producto que necesita el aviso de la última compra. */
 export interface CostoDeProducto {
-  costoBase: number;
+  costoBase?: number;
   ultimoCostoCompra?: number | null;
   fechaUltimaCompra?: string | null;
 }
@@ -53,6 +53,7 @@ export interface CostoDeProducto {
  */
 export function avisoUltimaCompra(p: CostoDeProducto, precioCatalogo: number, simbolo: string): string | null {
   const costo = p.ultimoCostoCompra;
+  if (p.costoBase === null || p.costoBase === undefined) return null;
   if (costo === null || costo === undefined || redondear(costo) <= redondear(p.costoBase)) return null;
   const fecha = p.fechaUltimaCompra ? ` (${p.fechaUltimaCompra.slice(8, 10)}/${p.fechaUltimaCompra.slice(5, 7)})` : '';
   const ultima = `Última compra: ${simbolo} ${dinero(costo)} sin IGV${fecha}.`;
