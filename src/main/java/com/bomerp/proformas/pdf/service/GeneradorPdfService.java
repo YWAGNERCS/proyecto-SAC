@@ -29,17 +29,18 @@ public class GeneradorPdfService {
      */
     public byte[] generarProformaPdf(Proforma proforma) {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
-        try (Document document = new Document(PageSize.A4)) {
+        try (Document document = new Document(PageSize.A4, 32, 32, 26, 28)) {
             PdfWriter.getInstance(document, salida);
             document.open();
 
             // Tipografías
-            Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 22, Color.BLACK);
-            Font headerFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, Color.DARK_GRAY);
-            Font boldFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, Color.BLACK);
-            Font normalFont = FontFactory.getFont(FontFactory.HELVETICA, 12, Color.BLACK);
-            Font smallFont = FontFactory.getFont(FontFactory.HELVETICA, 10, Color.GRAY);
-            Font importeFont = FontFactory.getFont(FontFactory.HELVETICA, 10, Color.BLACK);
+            Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 19, Color.BLACK);
+            Font headerFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9.5f, Color.DARK_GRAY);
+            Font boldFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9.5f, Color.BLACK);
+            Font normalFont = FontFactory.getFont(FontFactory.HELVETICA, 9.5f, Color.BLACK);
+            Font smallFont = FontFactory.getFont(FontFactory.HELVETICA, 8.5f, Color.DARK_GRAY);
+            Font importeFont = FontFactory.getFont(FontFactory.HELVETICA, 9.5f, Color.BLACK);
+            Font encabezadoCompacto = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9.5f, Color.DARK_GRAY);
             String simbolo = proforma.getMoneda() == Proforma.Moneda.DOLARES ? "US$" : "S/";
 
             // Agregar Logo (desde resources si es posible, o usar texto si falla)
@@ -63,22 +64,21 @@ public class GeneradorPdfService {
             // Datos de JD (emisor)
             Paragraph emisor = new Paragraph(empresa.razonSocial() + " · RUC " + empresa.ruc() + "\n" + empresa.direccion(), smallFont);
             emisor.setAlignment(Element.ALIGN_RIGHT);
-            emisor.setSpacingAfter(10f);
+            emisor.setSpacingAfter(4f);
             document.add(emisor);
 
             // Título
-            Paragraph titulo = new Paragraph("PROFORMA COMERCIAL", titleFont);
-            titulo.setSpacingAfter(10f);
+            Paragraph titulo = new Paragraph("COTIZACIÓN COMERCIAL", titleFont);
+            titulo.setSpacingAfter(5f);
             document.add(titulo);
             
             // Línea separadora
             document.add(new LineSeparator(0.5f, 100f, Color.LIGHT_GRAY, Element.ALIGN_CENTER, 0));
             
             // Datos generales
-            document.add(new Paragraph("Nº de Proforma: " + proforma.getId(), boldFont));
-            document.add(new Paragraph("Fecha de Emisión: " + proforma.getFechaEmision(), normalFont));
-            document.add(new Paragraph("Válido hasta: " + proforma.getFechaVencimiento(), normalFont));
-            document.add(new Paragraph(" "));
+            document.add(new Paragraph("Nº de Cotización: " + proforma.getId(), boldFont));
+            document.add(new Paragraph("Fecha de Emisión: " + proforma.getFechaEmision()
+                    + "     Válido hasta: " + proforma.getFechaVencimiento(), normalFont));
             
             // Datos del cliente
             document.add(new Paragraph("Preparado para:", headerFont));
@@ -92,25 +92,40 @@ public class GeneradorPdfService {
             if (cliente.getDireccion() != null && !cliente.getDireccion().isBlank()) {
                 document.add(new Paragraph(cliente.getDireccion(), normalFont));
             }
+            var cotizacion=proforma.getCotizacion();
+            if(cotizacion!=null) {
+                agregarDato(document,"Atención",cotizacion.getAtencion(),normalFont);
+                agregarDato(document,"Referencia / proyecto",cotizacion.getReferencia(),normalFont);
+            }
             
             // Tabla de productos
-            PdfPTable table = new PdfPTable(5);
+            PdfPTable table = new PdfPTable(6);
             table.setWidthPercentage(100);
-            table.setWidths(new float[]{4f, 0.8f, 1.5f, 0.9f, 1.5f});
-            table.setSpacingBefore(18f);
+            table.setWidths(new float[]{4f, 0.8f, 0.7f, 1.3f, 0.8f, 1.4f});
+            table.setSpacingBefore(8f);
             table.setHeaderRows(1);
             
             // Cabeceras de tabla
             agregarCeldaCabecera(table, "Descripción", headerFont);
-            agregarCeldaCabecera(table, "Cant.", headerFont);
+            agregarCeldaCabecera(table, "Unid.", encabezadoCompacto);
+            agregarCeldaCabecera(table, "Cant.", encabezadoCompacto);
             agregarCeldaCabecera(table, "P. Unit", headerFont);
-            agregarCeldaCabecera(table, "Dscto.", headerFont);
+            agregarCeldaCabecera(table, "Dscto.", encabezadoCompacto);
             agregarCeldaCabecera(table, "Subtotal", headerFont);
             
             // Items
+            String ambienteAnterior=null;
             for (ItemProforma item : proforma.getItems()) {
-                agregarCeldaItem(table, item.getProducto().getNombre()
-                        + (item.getProducto().getDescripcion() == null ? "" : "\n" + item.getProducto().getDescripcion()), normalFont, Element.ALIGN_LEFT);
+                String ambiente=item.getAmbiente();
+                if((ambiente!=null&&!ambiente.isBlank()&&!ambiente.equals(ambienteAnterior))
+                        ||(ambiente==null&&ambienteAnterior!=null)) {
+                    PdfPCell seccion=new PdfPCell(new Phrase(ambiente==null?"General":ambiente,boldFont));
+                    seccion.setColspan(6);seccion.setPadding(4);seccion.setBackgroundColor(new Color(245,245,245));table.addCell(seccion);
+                }
+                ambienteAnterior=ambiente;
+                agregarCeldaItem(table, item.nombreParaCotizacion()
+                        + (item.descripcionParaCotizacion() == null || item.descripcionParaCotizacion().isBlank() ? "" : "\n" + item.descripcionParaCotizacion()), normalFont, Element.ALIGN_LEFT);
+                agregarCeldaItem(table,item.getUnidadMedida()==null?"-":item.getUnidadMedida(),importeFont,Element.ALIGN_CENTER);
                 agregarCeldaItem(table, String.valueOf(item.getCantidad()), normalFont, Element.ALIGN_CENTER);
                 agregarCeldaItem(table, simbolo + " " + item.getPrecioUnitario().setScale(2, java.math.RoundingMode.HALF_UP), importeFont, Element.ALIGN_RIGHT);
                 agregarCeldaItem(table, item.getDescuentoPorcentaje().signum() > 0
@@ -125,7 +140,7 @@ public class GeneradorPdfService {
             totalesTable.setWidthPercentage(40);
             totalesTable.setHorizontalAlignment(Element.ALIGN_RIGHT);
             totalesTable.setWidths(new float[]{1f, 1f});
-            totalesTable.setSpacingBefore(12f);
+            totalesTable.setSpacingBefore(5f);
             totalesTable.setKeepTogether(true);
             
             agregarCeldaTotal(totalesTable, "Subtotal:", normalFont);
@@ -138,20 +153,27 @@ public class GeneradorPdfService {
             agregarCeldaTotal(totalesTable, simbolo + " " + proforma.calcularTotal(), boldFont);
             
             document.add(totalesTable);
+
+            PdfPTable condicionesTabla=new PdfPTable(2);condicionesTabla.setWidthPercentage(100);
+            condicionesTabla.setSpacingBefore(7);condicionesTabla.setSplitLate(false);
+            if(cotizacion!=null) {
+                agregarCondicion(condicionesTabla,"Alcance del trabajo",cotizacion.getAlcance(),headerFont,normalFont);
+                agregarCondicion(condicionesTabla,"No incluye / exclusiones",cotizacion.getExclusiones(),headerFont,normalFont);
+                agregarCondicion(condicionesTabla,"Plazo de entrega",cotizacion.getPlazoEntrega(),headerFont,normalFont);
+                agregarCondicion(condicionesTabla,"Plazo de ejecución",cotizacion.getPlazoEjecucion(),headerFont,normalFont);
+                agregarCondicion(condicionesTabla,"Garantía",cotizacion.getGarantia(),headerFont,normalFont);
+            }
+            agregarCondicion(condicionesTabla,"Condiciones de pago",proforma.getCondicionesPago(),headerFont,normalFont);
+            condicionesTabla.completeRow();
+            if(condicionesTabla.size()>0)document.add(condicionesTabla);
             
             // Notas finales y Cuentas Bancarias
-            Paragraph notas = new Paragraph("Términos y condiciones:\n- Los precios incluyen impuestos según se detalla.\n- Esta proforma es válida por el período indicado.\n- Para confirmar la orden, por favor envíe su orden de compra aprobada.", smallFont);
-            notas.setSpacingBefore(12f);
+            Paragraph notas = new Paragraph("Términos y condiciones:\n- Los precios incluyen impuestos según se detalla.\n- Esta cotización es válida por el período indicado.\n- Para confirmar la orden, por favor envíe su orden de compra aprobada.", smallFont);
+            notas.setSpacingBefore(6f);
             notas.setKeepTogether(true);
-            notas.setSpacingAfter(8f);
+            notas.setSpacingAfter(4f);
             document.add(notas);
 
-            if (proforma.getCondicionesPago() != null && !proforma.getCondicionesPago().isBlank()) {
-                Paragraph condiciones = new Paragraph("Condiciones de pago", headerFont);
-                condiciones.setKeepTogether(true);
-                condiciones.add(new Chunk("\n" + proforma.getCondicionesPago(), normalFont));
-                document.add(condiciones);
-            }
 
             // Cuentas bancarias para depósitos
             Font bancoHeaderFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, Color.DARK_GRAY);
@@ -159,7 +181,7 @@ public class GeneradorPdfService {
 
             PdfPTable tablaBancos = new PdfPTable(1);
             tablaBancos.setWidthPercentage(100);
-            tablaBancos.setSpacingBefore(14f);
+            tablaBancos.setSpacingBefore(6f);
             tablaBancos.setKeepTogether(true);
             PdfPCell celdaBanco = new PdfPCell();
             celdaBanco.setBackgroundColor(new Color(248, 250, 252));
@@ -179,11 +201,37 @@ public class GeneradorPdfService {
                 tablaBancos.addCell(celdaBanco);
                 document.add(tablaBancos);
             }
+            if(cotizacion!=null&&cotizacion.getFirmante()!=null&&!cotizacion.getFirmante().isBlank()) {
+                PdfPTable firma=new PdfPTable(1);firma.setWidthPercentage(50);firma.setHorizontalAlignment(Element.ALIGN_LEFT);
+                firma.setKeepTogether(true);firma.setSpacingBefore(8);
+                PdfPCell celda=new PdfPCell();celda.setBorder(Rectangle.NO_BORDER);celda.setPadding(0);
+                celda.addElement(new Paragraph("Atentamente,",normalFont));
+                if(cotizacion.getFirmaImagen()!=null) {
+                    String datos=cotizacion.getFirmaImagen();
+                    Image imagen=Image.getInstance(java.util.Base64.getDecoder().decode(datos.substring(datos.indexOf(',')+1)));
+                    imagen.scaleToFit(125,42);imagen.setSpacingBefore(3);imagen.setSpacingAfter(2);celda.addElement(imagen);
+                } else {
+                    Paragraph linea=new Paragraph("____________________________",smallFont);linea.setSpacingBefore(14);celda.addElement(linea);
+                }
+                celda.addElement(new Paragraph(cotizacion.getFirmante(),boldFont));
+                if(cotizacion.getCargo()!=null)celda.addElement(new Paragraph(cotizacion.getCargo(),normalFont));
+                celda.addElement(new Paragraph(empresa.razonSocial(),smallFont));firma.addCell(celda);document.add(firma);
+            }
             
         } catch (Exception e) {
-            throw new IllegalStateException("Error al generar el PDF de la proforma #" + proforma.getId(), e);
+            throw new IllegalStateException("Error al generar el PDF de la cotización #" + proforma.getId(), e);
         }
         return salida.toByteArray();
+    }
+    private void agregarDato(Document documento,String etiqueta,String valor,Font fuente) throws DocumentException {
+        if(valor!=null&&!valor.isBlank())documento.add(new Paragraph(etiqueta+": "+valor,fuente));
+    }
+    private void agregarCondicion(PdfPTable tabla,String titulo,String texto,Font encabezado,Font normal) {
+        if(texto==null||texto.isBlank())return;
+        PdfPCell celda=new PdfPCell();celda.setBorder(Rectangle.TOP);celda.setBorderColor(Color.LIGHT_GRAY);
+        celda.setBorderWidth(.4f);celda.setPaddingTop(5);celda.setPaddingBottom(5);celda.setPaddingRight(12);celda.setPaddingLeft(0);
+        Paragraph bloque=new Paragraph(titulo,encabezado);bloque.setLeading(12);
+        bloque.add(new Chunk("\n"+texto,normal));celda.addElement(bloque);tabla.addCell(celda);
     }
     
     private void agregarCuenta(PdfPCell celda, String etiqueta, String cuenta, Font fuente) {
@@ -195,14 +243,14 @@ public class GeneradorPdfService {
     private void agregarCeldaCabecera(PdfPTable table, String texto, Font font) {
         PdfPCell celda = new PdfPCell(new Phrase(texto, font));
         celda.setBackgroundColor(new Color(230, 230, 230));
-        celda.setPadding(8f);
+        celda.setPadding(5f);
         celda.setHorizontalAlignment(Element.ALIGN_CENTER);
         table.addCell(celda);
     }
     
     private void agregarCeldaItem(PdfPTable table, String texto, Font font, int alineacion) {
         PdfPCell celda = new PdfPCell(new Phrase(texto, font));
-        celda.setPadding(8f);
+        celda.setPadding(5f);
         celda.setHorizontalAlignment(alineacion);
         table.addCell(celda);
     }
@@ -210,7 +258,7 @@ public class GeneradorPdfService {
     private void agregarCeldaTotal(PdfPTable table, String texto, Font font) {
         PdfPCell celda = new PdfPCell(new Phrase(texto, font));
         celda.setBorder(Rectangle.NO_BORDER);
-        celda.setPadding(5f);
+        celda.setPadding(3f);
         celda.setHorizontalAlignment(Element.ALIGN_RIGHT);
         table.addCell(celda);
     }

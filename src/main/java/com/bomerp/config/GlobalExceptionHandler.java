@@ -104,7 +104,7 @@ public class GlobalExceptionHandler {
             return respuesta(HttpStatus.CONFLICT, "Esa factura del proveedor ya está registrada en otra compra.");
         }
         if (causa.toUpperCase().contains("UX_VENTAS_PROFORMA")) {
-            return respuesta(HttpStatus.CONFLICT, "Esa proforma ya se convirtió en venta.");
+            return respuesta(HttpStatus.CONFLICT, "Esa cotización ya se convirtió en venta.");
         }
         // migracion_bd2/04 (ADS S9): dos cobros con el mismo voucher que llegan a la vez; la consulta previa de
         // CobranzaService no los ve porque ninguno se ha guardado todavía

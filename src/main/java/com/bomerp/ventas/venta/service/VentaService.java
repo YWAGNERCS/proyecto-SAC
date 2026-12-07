@@ -109,7 +109,7 @@ public class VentaService {
 
     /**
      * ⭐ RF principal confirmado con Lisandro:
-     * "Convertir una proforma aceptada en venta, sin reescribir los datos"
+     * "Convertir una cotización aceptada en venta, sin reescribir los datos"
      *
      * Toma una Proforma ya ACEPTADA y genera la Venta correspondiente,
      * copiando cliente, items y montos — el usuario no vuelve a digitar
@@ -139,14 +139,45 @@ public class VentaService {
         return convertirProformaEnVenta(proformaId, tipoPago, diasCredito, vendedorId, vendedorNombre, rutina, null);
     }
 
-    public record ResumenCredito(java.math.BigDecimal total,java.math.BigDecimal deduccion,java.math.BigDecimal neto) {}
+    public record ResumenCredito(BigDecimal total, BigDecimal deduccion, BigDecimal neto,
+            BigDecimal porcentaje, BigDecimal depositoSoles) {}
+    public record ResumenVentaPrevia(BigDecimal total, String comprobante, String moneda,
+            BigDecimal porcentaje, BigDecimal detraccion, BigDecimal depositoSoles, BigDecimal pagoJD) {}
+
+    /** Consulta sin guardar ventas, descontar stock ni emitir eventos/comprobantes. */
+    @Transactional(readOnly = true)
+    public ResumenVentaPrevia resumenDirecta(Long clienteId, List<ItemVentaDTO> items,
+            Venta.Moneda moneda, BigDecimal tipoCambio, LocalDate fechaVenta) {
+        if (items == null || items.isEmpty()) throw new IllegalArgumentException("Agregue al menos un producto.");
+        Cliente cliente = clienteService.obtenerPorId(clienteId);
+        List<Producto> productos = items.stream().map(i -> productoService.obtenerPorId(i.productoId())).toList();
+        Venta.Moneda divisa = moneda != null ? moneda : Venta.Moneda.valueOf(productos.getFirst().getMoneda().name());
+        LocalDate fecha = resolverFechaVenta(fechaVenta);
+        boolean conversion = productos.stream().anyMatch(p -> !p.getMoneda().name().equals(divisa.name()));
+        BigDecimal tc = conversion ? tipoCambioService.resolver(tipoCambio, fecha)
+                : tipoCambioService.resolverSiSePuede(tipoCambio, fecha);
+        Venta venta = new Venta();
+        venta.setCliente(cliente); venta.setMoneda(divisa); venta.setTipoCambio(tc);
+        for (int i = 0; i < items.size(); i++) {
+            var item = items.get(i); var producto = productos.get(i);
+            if (item.cantidad() == null || item.cantidad() <= 0) throw new IllegalArgumentException("Indique una cantidad mayor que cero.");
+            BigDecimal catalogo = TipoCambioService.convertir(producto.calcularPrecioVenta(), producto.getMoneda().name(), divisa.name(), tc);
+            var precio = PrecioDeLinea.resolver(catalogo, item.precioUnitario(), item.motivoPrecio(), producto.getNombre(),
+                    simbolo(divisa.name()), item.precioUnitario() != null && acceso.puedeEditarPrecios(), acceso.usuarioActual());
+            venta.agregarDetalle(new DetalleVenta(producto, item.cantidad(), precio.precioUnitario(),
+                    topeDescuentoService.validar(item.descuentoPorcentaje())));
+        }
+        deduccionTributariaService.aplicar(venta);
+        return new ResumenVentaPrevia(venta.calcularTotal(), cliente.getTipo() == Cliente.TipoCliente.EMPRESA ? "Factura" : "Boleta",
+                divisa.name(), venta.getPorcentajeDeduccion(), venta.getMontoDeduccion(), venta.getMontoDetraccionSoles(), venta.calcularNetoACobrar());
+    }
     @Transactional(readOnly=true)
     public ResumenCredito creditoDeProforma(Long id) {
         var p=proformaService.obtenerPorId(id); var v=new Venta();
         v.setCliente(p.getCliente());v.setMoneda(Venta.Moneda.valueOf(p.getMoneda().name()));v.setTipoCambio(p.getTipoCambio());
         for(var i:p.getItems()) v.agregarDetalle(new DetalleVenta(i.getProducto(),i.getCantidad(),i.getPrecioUnitario(),i.getDescuentoPorcentaje()));
         deduccionTributariaService.aplicar(v);
-        return new ResumenCredito(v.calcularTotal(),v.getMontoDeduccion(),v.calcularNetoACobrar());
+        return new ResumenCredito(v.calcularTotal(),v.getMontoDeduccion(),v.calcularNetoACobrar(),v.getPorcentajeDeduccion(),v.getMontoDetraccionSoles());
     }
     /** @param fechaVenta fecha real de la venta (null = hoy); ver resolverFechaVenta */
     public VentaResponseDTO convertirProformaEnVenta(Long proformaId, Venta.TipoPago tipoPago, Integer diasCredito,
@@ -158,26 +189,26 @@ public class VentaService {
             String vendedorId, String vendedorNombre, RutinaMantenimiento rutina, LocalDate fechaVenta,
             List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas) {
 
-        log.info("Iniciando transaccion: Convertir Proforma {} en Venta", proformaId);
+        log.info("Iniciando transaccion: Convertir Cotización {} en Venta", proformaId);
         LocalDate fecha = resolverFechaVenta(fechaVenta);
 
         Proforma proforma = proformaService.obtenerParaConvertir(proformaId);   // bloqueada hasta el final
 
         // ── Regla 1: Solo ACEPTADA se puede convertir ──────────────────────
         if (proforma.getEstado() == Proforma.EstadoProforma.CONVERTIDA) {
-            throw new ReglaNegocioException("La proforma #" + proformaId + " ya fue convertida en la venta #"
+            throw new ReglaNegocioException("La cotización #" + proformaId + " ya fue convertida en la venta #"
                     + proforma.getVentaId() + ".");
         }
         if (proforma.getEstado() != Proforma.EstadoProforma.ACEPTADA) {
             throw new ReglaNegocioException(
-                    "Solo se puede convertir una proforma ACEPTADA. Estado actual: "
+                    "Solo se puede convertir una cotización ACEPTADA. Estado actual: "
                             + proforma.getEstado());
         }
 
         // ── Regla 2: Evitar doble conversión ────────────────────────────────
         if (ventaRepository.existsByProformaOrigenId(proformaId)) {
             throw new ReglaNegocioException(
-                    "La proforma #" + proformaId + " ya fue convertida en venta anteriormente.");
+                    "La cotización #" + proformaId + " ya fue convertida en venta anteriormente.");
         }
 
         // ── Regla 3: stock suficiente (sumando el mismo producto en varias líneas) y descuento,
@@ -206,11 +237,12 @@ public class VentaService {
             // Se respeta también el descuento negociado en la proforma, y el precio si se editó al cotizar
             DetalleVenta detalle = new DetalleVenta(
                     producto, item.getCantidad(), item.getPrecioUnitario(), item.getDescuentoPorcentaje());
+            detalle.setDescripcion(item.nombreParaCotizacion());
             if (item.precioEditado()) {
                 detalle.setPrecioCatalogo(item.getPrecioCatalogo());
                 detalle.setPrecioEditadoPor(item.getPrecioEditadoPor());
                 detalle.setMotivoPrecio(item.getMotivoPrecio());
-                DetalleHistorial.anotar("Precio editado en la proforma por " + item.getPrecioEditadoPor() + ": "
+                DetalleHistorial.anotar("Precio editado en la cotización por " + item.getPrecioEditadoPor() + ": "
                         + new PrecioDeLinea(item.getPrecioUnitario(), item.getPrecioCatalogo(), item.getPrecioEditadoPor(),
                         item.getMotivoPrecio()).paraHistorial(producto.getNombre(), simbolo(venta.getMoneda().name())));
             }

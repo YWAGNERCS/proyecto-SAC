@@ -24,31 +24,40 @@ final class PdfEditorial {
         });
     }
     static void encabezado(Document d,EmpresaProperties empresa,String tipo,String numero) throws Exception {
-        PdfPTable marca=new PdfPTable(1);marca.setWidthPercentage(100);
-        PdfPCell top=new PdfPCell();top.setBorder(Rectangle.TOP);top.setBorderWidthTop(3);top.setBorderColor(TINTA);
-        top.setPaddingTop(7);top.setPaddingBottom(5);top.setPaddingLeft(0);
+        PdfPTable marca=new PdfPTable(new float[]{62,38});marca.setWidthPercentage(100);
+        marca.setSpacingAfter(18);marca.setKeepTogether(true);
+        PdfPCell top=new PdfPCell();top.setBorder(Rectangle.NO_BORDER);
+        top.setPaddingTop(3);top.setPaddingBottom(3);top.setPaddingLeft(0);top.setPaddingRight(18);
         try(var in=PdfEditorial.class.getResourceAsStream("/static/images/logo.png")) {
-            if(in!=null){Image logo=Image.getInstance(in.readAllBytes());logo.scaleToFit(190,63);top.addElement(logo);}
+            if(in!=null){Image logo=Image.getInstance(in.readAllBytes());logo.scaleToFit(158,47);logo.setSpacingAfter(10);top.addElement(logo);}
             else top.addElement(new Paragraph(empresa.razonSocial(),negrita(12)));
         }
-        top.addElement(new Paragraph(empresa.razonSocial()+"\n"+empresa.direccion(),texto(8.5f)));
-        marca.addCell(top);d.add(marca);
-        Paragraph ruc=new Paragraph("RUC: "+empresa.ruc(),texto(9));ruc.setSpacingBefore(5);d.add(ruc);
-        PdfPTable titulo=new PdfPTable(new float[]{3,2});titulo.setWidthPercentage(100);titulo.setSpacingBefore(6);titulo.setSpacingAfter(9);
-        PdfPCell izq=new PdfPCell(new Phrase(tipo,FontFactory.getFont(FontFactory.TIMES_ROMAN,23,TINTA)));
-        PdfPCell der=new PdfPCell(new Phrase(numero,negrita(12)));
-        for(PdfPCell celda:new PdfPCell[]{izq,der}){celda.setBorder(Rectangle.BOTTOM);celda.setBorderColor(TINTA);celda.setPaddingLeft(0);celda.setPaddingBottom(8);celda.setVerticalAlignment(Element.ALIGN_BOTTOM);}
-        der.setHorizontalAlignment(Element.ALIGN_RIGHT);titulo.addCell(izq);titulo.addCell(der);d.add(titulo);
+        top.addElement(new Paragraph(empresa.razonSocial(),negrita(11)));
+        top.addElement(new Paragraph(empresa.direccion(),texto(9.5f)));
+        String contacto=java.util.stream.Stream.of(empresa.telefono(),empresa.correoContacto(),empresa.web())
+                .filter(x->x!=null&&!x.isBlank()).collect(java.util.stream.Collectors.joining(" | "));
+        if(!contacto.isBlank())top.addElement(new Paragraph(contacto,texto(8)));
+        marca.addCell(top);
+        PdfPCell recuadro=new PdfPCell();recuadro.setBorderWidth(1.3f);recuadro.setBorderColor(Color.BLACK);
+        recuadro.setPadding(10);recuadro.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        Paragraph ruc=new Paragraph("RUC: "+empresa.ruc(),negrita(11));ruc.setAlignment(Element.ALIGN_CENTER);recuadro.addElement(ruc);
+        String titulo=tipo.replace(" ELECTRÓNICA","\nELECTRÓNICA");
+        Paragraph nombre=new Paragraph(titulo,negrita(tipo.startsWith("NOTA")?16:18));
+        nombre.setAlignment(Element.ALIGN_CENTER);nombre.setSpacingBefore(5);nombre.setLeading(22);recuadro.addElement(nombre);
+        Paragraph correlativo=new Paragraph(numero,FontFactory.getFont(FontFactory.HELVETICA_BOLD,15,new Color(190,28,28)));
+        correlativo.setAlignment(Element.ALIGN_CENTER);correlativo.setSpacingBefore(6);recuadro.addElement(correlativo);
+        marca.addCell(recuadro);d.add(marca);
     }
     static void cabecera(PdfPTable tabla,String texto,int alineacion) {
         PdfPCell celda=new PdfPCell(new Phrase(texto,negrita(9)));
-        celda.setBorder(Rectangle.TOP|Rectangle.BOTTOM);celda.setBorderColor(TINTA);celda.setPadding(8);
+        celda.setBorder(Rectangle.BOX);celda.setBorderWidth(.5f);celda.setBorderColor(Color.BLACK);celda.setPadding(7);
+        celda.setBackgroundColor(new Color(232,232,232));
         celda.setHorizontalAlignment(alineacion);tabla.addCell(celda);
     }
     static void item(PdfPTable tabla,String texto,int alineacion,int fila) {
         PdfPCell celda=new PdfPCell(new Phrase(texto,texto(9.5f)));
-        celda.setBorder(Rectangle.BOTTOM);celda.setBorderColor(LINEA);celda.setPadding(8);
+        celda.setBorder(Rectangle.BOX);celda.setBorderWidth(.5f);celda.setBorderColor(Color.BLACK);celda.setPadding(7);
         celda.setVerticalAlignment(Element.ALIGN_TOP);celda.setHorizontalAlignment(alineacion);
-        if(fila%2==1)celda.setBackgroundColor(SUAVE);tabla.addCell(celda);
+        tabla.addCell(celda);
     }
 }

@@ -38,7 +38,7 @@ public class ReportesController {
         return ResponseEntity.ok(reportesService.obtenerReporteCobranza());
     }
 
-    /** RF: "Proformas pendientes" */
+    /** RF: "Cotizaciones pendientes" */
     @GetMapping("/proformas-pendientes")
     public ResponseEntity<Map<String, Object>> getProformasPendientes() {
         return ResponseEntity.ok(reportesService.obtenerReporteProformasPendientes());

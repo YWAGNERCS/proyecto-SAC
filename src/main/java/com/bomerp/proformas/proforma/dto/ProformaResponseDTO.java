@@ -23,7 +23,8 @@ public record ProformaResponseDTO(
         String condicionesPago,
         String ultimoEstadoCorreo,
         java.time.LocalDateTime ultimoIntentoCorreo,
-        String ultimoDestinatarioCorreo
+        String ultimoDestinatarioCorreo,
+        DatosCotizacionDTO cotizacion
 ) {
     public record ItemResponseDTO(
             String productoNombre,
@@ -36,13 +37,14 @@ public record ProformaResponseDTO(
             /** Precio editado al cotizar (auditoría M1): el de catálogo, quién y por qué; null = de catálogo. */
             BigDecimal precioCatalogo,
             String precioEditadoPor,
-            String motivoPrecio
+            String motivoPrecio,
+            String ambiente, String unidadMedida, String descripcionAmpliada
     ) {}
 
     public static ProformaResponseDTO desdeEntidad(Proforma c) {
         List<ItemResponseDTO> items = c.getItems().stream()
                 .map(i -> new ItemResponseDTO(
-                        i.getProducto().getNombre(),
+                        i.nombreParaCotizacion(),
                         i.getCantidad(),
                         i.getPrecioUnitario(),
                         i.getDescuentoPorcentaje(),
@@ -50,7 +52,7 @@ public record ProformaResponseDTO(
                         i.getProducto().requiereMantenimiento(),
                         i.getPrecioCatalogo(),
                         i.getPrecioEditadoPor(),
-                        i.getMotivoPrecio()))
+                        i.getMotivoPrecio(),i.getAmbiente(),i.getUnidadMedida(),i.descripcionParaCotizacion()))
                 .toList();
 
         return new ProformaResponseDTO(
@@ -68,7 +70,8 @@ public record ProformaResponseDTO(
                 c.isEnviadoCorreo(),
                 c.isEnviadoWhatsApp(),
                 items,
-                c.getCondicionesPago(), c.getUltimoEstadoCorreo(), c.getUltimoIntentoCorreo(), c.getUltimoDestinatarioCorreo()
+                c.getCondicionesPago(), c.getUltimoEstadoCorreo(), c.getUltimoIntentoCorreo(), c.getUltimoDestinatarioCorreo(),
+                DatosCotizacionDTO.desdeEntidad(c.getCotizacion())
         );
     }
 }

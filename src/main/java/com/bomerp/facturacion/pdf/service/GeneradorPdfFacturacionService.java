@@ -41,7 +41,6 @@ public class GeneradorPdfFacturacionService {
             PdfEditorial.preparar(PdfWriter.getInstance(document, new FileOutputStream(pdfFile)));
             document.open();
 
-            Font redTitleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, new Color(145, 85, 32));
             Font headerFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, Color.DARK_GRAY);
             Font boldFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9.5f, PdfEditorial.TINTA);
             Font normalFont = FontFactory.getFont(FontFactory.HELVETICA, 9.5f, PdfEditorial.TINTA);
@@ -49,10 +48,7 @@ public class GeneradorPdfFacturacionService {
 
             String tipoTexto = comprobante.getTipo() == Comprobante.TipoComprobante.FACTURA ? "FACTURA ELECTRÓNICA" : "BOLETA ELECTRÓNICA";
             PdfEditorial.encabezado(document, empresa, tipoTexto, comprobante.getSerie() + "-" + comprobante.getNumero());
-            if (comprobante.getAmbienteEmision() == Comprobante.AmbienteEmision.SIMULADO
-                    || comprobante.getAmbienteEmision() == Comprobante.AmbienteEmision.BETA) {
-                document.add(new Paragraph("DOCUMENTO DE PRUEBA - SIN VALIDEZ TRIBUTARIA", redTitleFont));
-            }
+            DatosComprobantePdf.estado(document,comprobante.getEstadoSunat(),comprobante.getAmbienteEmision());
 
             espacio(document);
 
@@ -65,7 +61,7 @@ public class GeneradorPdfFacturacionService {
             String ruc = guardado ? ("6".equals(comprobante.getReceptorTipoDoc()) ? comprobante.getReceptorNumDoc() : null) : cliente.getRuc();
             String dni = guardado ? ("1".equals(comprobante.getReceptorTipoDoc()) ? comprobante.getReceptorNumDoc() : null) : cliente.getDni();
             String direccion = guardado ? comprobante.getReceptorDireccion() : cliente.getDireccion();
-            PdfPTable receptor = new PdfPTable(new float[]{2,1}); receptor.setWidthPercentage(100);
+            PdfPTable receptor = new PdfPTable(new float[]{1.5f,1}); receptor.setWidthPercentage(100);
             PdfPCell datos = new PdfPCell(); datos.setBorder(Rectangle.NO_BORDER); datos.setPaddingLeft(0);
             datos.addElement(new Paragraph("SEÑOR(ES): " + nombreReceptor, boldFont));
             if(ruc != null) datos.addElement(new Paragraph("RUC: " + ruc, normalFont));
@@ -73,7 +69,7 @@ public class GeneradorPdfFacturacionService {
             if(direccion != null) datos.addElement(new Paragraph("DIRECCIÓN: " + direccion, normalFont));
             receptor.addCell(datos);
             PdfPCell fechas = new PdfPCell(); fechas.setBorder(Rectangle.NO_BORDER); fechas.setPaddingLeft(10);
-            fechas.addElement(new Paragraph("FECHA DE EMISIÓN: " + comprobante.getFechaEmision(), normalFont));
+            fechas.addElement(new Paragraph("FECHA DE EMISIÓN: " + DatosComprobantePdf.fecha(comprobante.getFechaEmision()), normalFont));
             fechas.addElement(new Paragraph("MONEDA: " + (comprobante.getVenta().getMoneda() == Venta.Moneda.DOLARES ? "DÓLARES (USD)" : "SOLES (PEN)"), normalFont));
             if(comprobante.getVenta().getMoneda() == Venta.Moneda.DOLARES && comprobante.getVenta().getTipoCambio() != null)
                 fechas.addElement(new Paragraph("TIPO DE CAMBIO: S/ " + comprobante.getVenta().getTipoCambio().setScale(3, java.math.RoundingMode.HALF_UP) + " por US$ 1", normalFont));
@@ -110,6 +106,7 @@ public class GeneradorPdfFacturacionService {
             totalesTable.setWidthPercentage(65);
             totalesTable.setHorizontalAlignment(Element.ALIGN_RIGHT);
             totalesTable.setWidths(new float[]{3.4f, 2.1f});
+            totalesTable.setKeepTogether(true);
 
             agregarCeldaTotal(totalesTable, "OP. GRAVADA:", normalFont);
             agregarCeldaTotal(totalesTable, dinero(comprobante.getVenta(), comprobante.getVenta().calcularSubtotal()), normalFont);
@@ -151,10 +148,11 @@ public class GeneradorPdfFacturacionService {
                 }
             }
 
-            // Texto final
-            espacio(document);
-            document.add(new Paragraph("Representación impresa de la " + tipoTexto + ".", smallFont));
-            document.add(new Paragraph("Conserve el PDF, el XML y la constancia de detracción cuando corresponda.", smallFont));
+            DatosComprobantePdf.cierre(document,empresa,venta,
+                    comprobante.getTipo()==Comprobante.TipoComprobante.FACTURA?"01":"03",
+                    comprobante.getSerie(),comprobante.getNumero(),comprobante.getFechaEmision(),
+                    venta.calcularIgv(),comprobante.getTotal()!=null?comprobante.getTotal():venta.calcularTotal(),
+                    comprobante,comprobante.getEstadoSunat(),comprobante.getAmbienteEmision(),comprobante.getEnvio());
 
         } catch (Exception e) {
             throw new RuntimeException("Error al generar el PDF de facturación", e);
@@ -185,7 +183,7 @@ public class GeneradorPdfFacturacionService {
         int numero=1;
         for (var cuota : venta.cuotasPactadas()) {
             document.add(new Paragraph(String.format("Cuota %03d - Vencimiento: %s - Importe: %s",numero++,
-                    cuota.getVencimiento().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),dinero(venta,cuota.getMonto())),small));
+                    DatosComprobantePdf.fecha(cuota.getVencimiento()),dinero(venta,cuota.getMonto())),small));
         }
         espacio(document);
     }
@@ -234,18 +232,22 @@ public class GeneradorPdfFacturacionService {
 
     private void agregarCeldaCabecera(PdfPTable table, String texto, Font font) {
         PdfPCell celda = new PdfPCell(new Phrase(texto, font));
-        celda.setBorder(Rectangle.TOP | Rectangle.BOTTOM);
-        celda.setBorderColor(PdfEditorial.TINTA);
-        celda.setPadding(8f);
+        celda.setBorder(Rectangle.BOX);
+        celda.setBorderWidth(.5f);
+        celda.setBorderColor(Color.BLACK);
+        celda.setBackgroundColor(new Color(232,232,232));
+        celda.setPadding(7f);
         celda.setHorizontalAlignment(Element.ALIGN_CENTER);
         table.addCell(celda);
     }
 
     private void agregarCeldaItem(PdfPTable table, String texto, Font font, int alineacion) {
         PdfPCell celda = new PdfPCell(new Phrase(texto, font));
-        celda.setBorder(Rectangle.BOTTOM);
-        celda.setBorderColor(PdfEditorial.LINEA);
-        celda.setPadding(9f);
+        celda.setBorder(Rectangle.BOX);
+        celda.setBorderWidth(.5f);
+        celda.setBorderColor(Color.BLACK);
+        celda.setPadding(7f);
+        celda.setVerticalAlignment(Element.ALIGN_TOP);
         celda.setHorizontalAlignment(alineacion);
         table.addCell(celda);
     }

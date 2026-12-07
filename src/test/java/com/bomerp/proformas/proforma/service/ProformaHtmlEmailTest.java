@@ -40,6 +40,10 @@ class ProformaHtmlEmailTest {
         item.setPrecioUnitario(new BigDecimal("1500.00"));
         item.setDescuentoPorcentaje(BigDecimal.ZERO);
         proforma.setItems(List.of(item));
+        item.setNombreCotizado("Equipo cotizado");item.setDescripcionAmpliada("Alcance pactado");
+        var datos=new com.bomerp.proformas.proforma.entity.DatosCotizacion();datos.setAtencion("Compras <prueba>");
+        datos.setExclusiones("No incluye piezas");proforma.setCotizacion(datos);
+        proforma.setCondicionesPago("60 % de adelanto");
 
         String html = servicio.generarHtmlProforma(proforma);
 
@@ -47,8 +51,10 @@ class ProformaHtmlEmailTest {
         assertThat(html).contains("cid:whatsapp");
         assertThat(html).contains("https://wa.me/51912345678");
         assertThat(html).contains("background-color: #25D366");
-        assertThat(html).contains("proforma%20N%C2%B0%20105");
+        assertThat(html).contains("cotizaci%C3%B3n%20N%C2%B0%20105");
         assertThat(html).contains("Clinica%20Javier%20Prado");
+        assertThat(html).contains("Equipo cotizado","Alcance pactado","Compras &lt;prueba&gt;","No incluye piezas","60 % de adelanto");
+        assertThat(html).doesNotContain("<prueba>","Compresor Copeland");
     }
 
     @Test

@@ -60,7 +60,7 @@ public class ClienteService {
             clienteRepository.flush();
         } catch (DataIntegrityViolationException e) {
             throw new ReglaNegocioException("No se puede eliminar a '" + cliente.getNombreORazonSocial()
-                    + "': tiene proformas o ventas registradas.");
+                    + "': tiene cotizaciones o ventas registradas.");
         }
     }
 

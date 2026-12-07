@@ -83,7 +83,7 @@ public class ProductoService {
             productoRepository.flush();
         } catch (DataIntegrityViolationException e) {
             throw new ReglaNegocioException("No se puede eliminar '" + producto.getNombre()
-                    + "': ya figura en ventas, proformas o compras. Puede ocultarlo del catálogo.");
+                    + "': ya figura en ventas, cotizaciones o compras. Puede ocultarlo del catálogo.");
         }
     }
 

@@ -64,10 +64,10 @@ class ProformaEnvioIntegracionTest {
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("lucy", null, "ROLE_ADMIN"));
         // Cliente propio con un dominio reservado (example.com): no depende de los datos de la base
         jdbc.update("INSERT INTO clientes (tipo, nombreorazon_social, ruc, direccion, correo) "
-                + "VALUES ('EMPRESA', 'CLIENTE DE PRUEBA ENVIO PROFORMA', '20999999917', 'LIMA', 'compras@example.com')");
+                + "VALUES ('EMPRESA', 'CLIENTE DE PRUEBA ENVIO COTIZACIÓN', '20999999917', 'LIMA', 'compras@example.com')");
         clienteId = jdbc.queryForObject("SELECT id FROM clientes WHERE ruc = '20999999917'", Long.class);
         Producto p = new Producto();
-        p.setNombre("Servicio de prueba (envío de proforma)");
+        p.setNombre("Servicio de prueba (envío de cotización)");
         p.setSector(Producto.Sector.SERVICIO);
         p.setClasificacionDetraccion(com.bomerp.catalogo.producto.entity.ClasificacionDetraccion.MANTENIMIENTO_REPARACION);
         p.setCostoBase(new BigDecimal("100.00"));
@@ -114,7 +114,7 @@ class ProformaEnvioIntegracionTest {
         ArgumentCaptor<MensajeCorreo> mensaje = ArgumentCaptor.forClass(MensajeCorreo.class);
         verify(correo).enviarConAdjuntos(mensaje.capture());
         NotificadorCorreo.Adjunto pdf = mensaje.getValue().adjuntos().getFirst();
-        assertThat(pdf.nombre()).isEqualTo("Proforma_" + id + ".pdf");
+        assertThat(pdf.nombre()).isEqualTo("Cotizacion_" + id + ".pdf");
         assertThat(new String(pdf.contenido(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
         verify(correo, never()).enviarCorreo(anyString(), anyString(), anyString());
         assertThat(enviadoCorreo(id)).isTrue();
@@ -151,7 +151,7 @@ class ProformaEnvioIntegracionTest {
     void laVistaPreviaEntregaElPdf() {
         Long id = nuevaProforma();
         ProformaService.PdfProforma pdf = proformaService.pdf(id);
-        assertThat(pdf.nombreArchivo()).isEqualTo("Proforma_" + id + ".pdf");
+        assertThat(pdf.nombreArchivo()).isEqualTo("Cotizacion_" + id + ".pdf");
         assertThat(new String(pdf.contenido(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
         verifyNoInteractions(correo);
     }

@@ -53,7 +53,11 @@ public class AuditoriaFilter extends OncePerRequestFilter {
             chain.doFilter(peticion, respuesta);
         } finally {
             try {
-                registrar(peticion, respuesta);
+                // Esta consulta usa POST para recibir el detalle; no constituye un cambio de datos.
+                // Los accesos denegados siguen quedando en el historial.
+                if (!peticion.getRequestURI().equals("/api/v1/admin/ventas/directa/resumen") || respuesta.getStatus() >= 400) {
+                    registrar(peticion, respuesta);
+                }
             } finally {
                 respuesta.copyBodyToResponse();
             }

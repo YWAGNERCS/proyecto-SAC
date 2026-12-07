@@ -40,6 +40,14 @@ public class ItemProforma {
     @Column(nullable = false)
     private Integer cantidad;
 
+    @Column(name="ambiente",length=80) private String ambiente;
+    @Column(name="unidad_medida",length=30) private String unidadMedida;
+    @Column(name="nombre_cotizado",length=150) private String nombreCotizado;
+    @Column(name="descripcion_ampliada",length=2000) private String descripcionAmpliada;
+
+    public String nombreParaCotizacion() { return nombreCotizado!=null?nombreCotizado:producto.getNombre(); }
+    public String descripcionParaCotizacion() { return nombreCotizado!=null?descripcionAmpliada:producto.getDescripcion(); }
+
     /** Precio unitario al momento de cotizar (copiado de Producto.calcularPrecioVenta()) */
     @NotNull
     @Column(name = "precio_unitario", nullable = false, precision = 12, scale = 2)

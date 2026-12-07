@@ -14,6 +14,8 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
@@ -159,7 +161,26 @@ public class SecurityConfig {
                         "Falta el token o no es válido (inicie sesión de nuevo)."))
                 .accessDeniedHandler((req, res, ex) -> escribir(res, objectMapper, HttpStatus.FORBIDDEN,
                         "Su usuario no tiene permiso para esta operación.")));
-        return http.build();
+        SecurityFilterChain chain = http.build();
+        // Una caída de Keycloak no es un token inválido ni un error del cobro.
+        // El manejador predeterminado relanza AuthenticationServiceException como un 500 sin JSON.
+        chain.getFilters().stream().filter(BearerTokenAuthenticationFilter.class::isInstance)
+                .map(BearerTokenAuthenticationFilter.class::cast)
+                .forEach(filter -> filter.setAuthenticationFailureHandler(falloAutenticacion(objectMapper)));
+        return chain;
+    }
+
+    static AuthenticationFailureHandler falloAutenticacion(ObjectMapper objectMapper) {
+        return (req, res, ex) -> {
+            if (ex instanceof AuthenticationServiceException) {
+                escribir(res, objectMapper, HttpStatus.SERVICE_UNAVAILABLE,
+                        "No se pudo validar la sesión porque el servicio de acceso no responde. "
+                        + "La operación no se ejecutó. Espere unos segundos y vuelva a intentarlo.");
+            } else {
+                escribir(res, objectMapper, HttpStatus.UNAUTHORIZED,
+                        "Falta el token o no es válido (inicie sesión de nuevo).");
+            }
+        };
     }
 
     private static void escribir(HttpServletResponse res, ObjectMapper objectMapper, HttpStatus status,

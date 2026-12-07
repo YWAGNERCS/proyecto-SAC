@@ -86,7 +86,7 @@ public class VentaReporteService {
             int indiceDetalle=0;
             hojaVentas.fila(v.getId(), v.getFechaVenta(), v.getCliente().getNombreORazonSocial(), documento(v.getCliente()),
                     v.getTipoPago(), v.getDiasCredito(), v.getFechaLimitePago(), v.descripcionEstadoComercial(), v.getFechaAnulacion(),
-                    v.descripcionCobro(), v.getProformaOrigen() != null ? "Proforma #" + v.getProformaOrigen().getId() : "Directa",
+                    v.descripcionCobro(), v.getProformaOrigen() != null ? "Cotización #" + v.getProformaOrigen().getId() : "Directa",
                     facturacionService.numeroComprobanteDeVenta(v.getId()).orElse(null),
                     facturacionService.numeroNotaCreditoDeVenta(v.getId()).orElse(null),
                     v.getMoneda(), v.getTipoCambio(), v.calcularSubtotal(), v.calcularIgv(), v.calcularTotal(),

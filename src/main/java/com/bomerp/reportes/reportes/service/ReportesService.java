@@ -95,7 +95,7 @@ public class ReportesService {
         return reporte;
     }
 
-    /** RF: "Proformas pendientes" — expuesto explícitamente como reporte */
+    /** RF: "Cotizaciones pendientes" — expuesto explícitamente como reporte */
     public Map<String, Object> obtenerReporteProformasPendientes() {
         List<Proforma> pendientes = proformaService.pendientes();
 

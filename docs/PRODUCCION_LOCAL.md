@@ -84,6 +84,7 @@ Si la base existente es anterior al 07/11/2026, aplica las migraciones históric
 ```powershell
 $migraciones = @(
     'scripts/prod/migracion_condiciones_proforma.sql'
+    'scripts/prod/migracion_datos_cotizacion.sql'
     'scripts/prod/migracion_configuracion_empresa.sql'
     'scripts/prod/migracion_agenda_refacturacion.sql'
 )

@@ -35,10 +35,10 @@ public class ProformaScheduledService {
     private void ejecutar(String origen) {
         try {
             int vencidas = proformaService.marcarVencidas();
-            log.info("Proformas vencidas ({}): {}", origen, vencidas);
+            log.info("Cotizaciones vencidas ({}): {}", origen, vencidas);
         } catch (Exception e) {
             // No debe impedir que el sistema arranque ni detener el resto de tareas programadas
-            log.error("No se pudieron vencer las proformas ({}): {}", origen, e.getMessage());
+            log.error("No se pudieron vencer las cotizaciones ({}): {}", origen, e.getMessage());
         }
     }
 }

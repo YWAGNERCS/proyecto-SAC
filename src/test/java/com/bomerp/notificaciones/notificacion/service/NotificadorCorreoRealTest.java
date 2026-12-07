@@ -112,7 +112,7 @@ class NotificadorCorreoRealTest {
 
     @Test
     void unCorreoConLosDosIconosConservaAmbasImagenes() {
-        boolean enviado = notificador.enviarCorreo("cliente@prueba.test", "Proforma",
+        boolean enviado = notificador.enviarCorreo("cliente@prueba.test", "Cotización",
                 "<img src='cid:logo'><a href='https://example.test'><img src='cid:whatsapp'></a>");
 
         assertThat(enviado).isTrue();

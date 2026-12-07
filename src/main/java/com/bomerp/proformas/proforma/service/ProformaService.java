@@ -161,6 +161,7 @@ public class ProformaService {
             throw new IllegalArgumentException("Las condiciones de pago admiten hasta 1000 caracteres.");
         }
         proforma.setCondicionesPago(condiciones == null || condiciones.isBlank() ? null : condiciones.strip());
+        if(request.cotizacion()!=null)proforma.setCotizacion(request.cotizacion().aEntidad());
 
         int dias = request.diasVigencia() != null ? request.diasVigencia() : 15; // 15 días por defecto
         proforma.setFechaVencimiento(LocalDate.now().plusDays(dias));
@@ -190,6 +191,10 @@ public class ProformaService {
                     pedido.precioUnitario() != null && acceso.puedeEditarPrecios(), acceso.usuarioActual());
             ItemProforma item = new ItemProforma(producto, pedido.cantidad(), precio.precioUnitario(), descuentos.get(i));
             item.aplicarPrecio(precio);
+            item.setNombreCotizado(producto.getNombre());
+            item.setAmbiente(pedido.ambiente()==null||pedido.ambiente().isBlank()?null:pedido.ambiente().strip());
+            item.setUnidadMedida(pedido.unidadMedida()==null||pedido.unidadMedida().isBlank()?null:pedido.unidadMedida().strip());
+            item.setDescripcionAmpliada(pedido.descripcionAmpliada()==null?producto.getDescripcion():pedido.descripcionAmpliada().strip());
             if (precio.editado()) {
                 com.bomerp.seguridad.acceso.DetalleHistorial.anotar("Editó el precio de "
                         + precio.paraHistorial(producto.getNombre(), simbolo));
@@ -206,7 +211,7 @@ public class ProformaService {
      */
     public record ResultadoEnvio(String whatsapp, String correo, String mensaje) {}
 
-    private static final String ASUNTO_CORREO = "Proforma JD Refrigeración S.A.C.";
+    private static final String ASUNTO_CORREO = "Cotización JD Refrigeración S.A.C.";
 
     /** Lo que se arma en la transacción corta de lectura para enviar luego sin tener la base ocupada. */
     private record EnvioPreparado(String resumen, String telefono, String correo, String html, byte[] pdf) {}
@@ -243,10 +248,10 @@ public class ProformaService {
                 try {
                     notificadorCorreo.enviarConAdjuntos(new NotificadorCorreo.MensajeCorreo(envio.correo(),
                             ASUNTO_CORREO, envio.html(), List.of(new NotificadorCorreo.Adjunto(
-                                    "Proforma_" + proformaId + ".pdf", envio.pdf(), "application/pdf")), null));
+                                    "Cotizacion_" + proformaId + ".pdf", envio.pdf(), "application/pdf")), null));
                     estadoCorreo = "ENVIADO";
                 } catch (NotificadorCorreo.CorreoNoEnviadoException e) {
-                    log.warn("Proforma #{}: el correo a {} no salió: {}", proformaId,
+                    log.warn("Cotización #{}: el correo a {} no salió: {}", proformaId,
                             NotificadorCorreo.ocultar(envio.correo()), e.getMessage());
                     estadoCorreo = "FALLO";
                 }
@@ -278,10 +283,10 @@ public class ProformaService {
         Proforma proforma = obtenerOFallar(proformaId);
         if (proforma.getEstado() != Proforma.EstadoProforma.PENDIENTE
                 && proforma.getEstado() != Proforma.EstadoProforma.ACEPTADA) {
-            throw new ReglaNegocioException("No se puede enviar la proforma #" + proformaId
+            throw new ReglaNegocioException("No se puede enviar la cotización #" + proformaId
                     + ": está " + proforma.getEstado() + ".");
         }
-        String resumen = "Proforma #" + proforma.getId() + " por un total de "
+        String resumen = "Cotización #" + proforma.getId() + " por un total de "
                 + proforma.calcularTotal() + " " + proforma.getMoneda();
         String correo = proforma.getCliente().getCorreo();
         String html = null;
@@ -291,7 +296,7 @@ public class ProformaService {
             try {
                 pdf = generadorPdfService.generarProformaPdf(proforma);
             } catch (RuntimeException e) {
-                log.error("Proforma #{}: no se pudo generar el PDF, se enviará sin adjunto: {}",
+                log.error("Cotización #{}: no se pudo generar el PDF, se enviará sin adjunto: {}",
                         proformaId, e.getMessage(), e);
             }
         }
@@ -304,7 +309,7 @@ public class ProformaService {
     @Transactional(readOnly = true)
     public PdfProforma pdf(Long proformaId) {
         Proforma proforma = obtenerOFallar(proformaId);
-        return new PdfProforma("Proforma_" + proformaId + ".pdf", generadorPdfService.generarProformaPdf(proforma));
+        return new PdfProforma("Cotizacion_" + proformaId + ".pdf", generadorPdfService.generarProformaPdf(proforma));
     }
 
     private static String mensajeEnvio(Long id, String whatsapp, String correo, String telefono, String email) {
@@ -320,7 +325,7 @@ public class ProformaService {
             case "SIN_CORREO" -> "correo no enviado: el cliente no tiene correo";
             default -> null;
         };
-        return "Proforma #" + id + ": " + java.util.stream.Stream.of(w, c)
+        return "Cotización #" + id + ": " + java.util.stream.Stream.of(w, c)
                 .filter(java.util.Objects::nonNull)
                 .collect(java.util.stream.Collectors.joining("; ")) + ".";
     }
@@ -333,10 +338,14 @@ public class ProformaService {
         sb.append("<h2 style='color: #ffffff; margin-bottom: 10px;'>Gracias por cotizar con nosotros el ").append(proforma.getFechaEmision()).append("</h2>");
         sb.append("<p style='color: #cccccc; margin-bottom: 30px;'>A continuación, se detallan los productos y servicios solicitados para su proyecto.</p>");
         
-        sb.append("<p style='color: #aaaaaa; font-size: 14px; margin: 5px 0;'>Número de proforma: ").append(proforma.getId()).append("</p>");
+        sb.append("<p style='color: #aaaaaa; font-size: 14px; margin: 5px 0;'>Número de cotización: ").append(proforma.getId()).append("</p>");
         sb.append("<p style='color: #aaaaaa; font-size: 14px; margin: 5px 0;'>Válido hasta: ").append(proforma.getFechaVencimiento()).append("</p>");
+        if(proforma.getCotizacion()!=null) {
+            agregarDatoHtml(sb,"Atención",proforma.getCotizacion().getAtencion());
+            agregarDatoHtml(sb,"Referencia / proyecto",proforma.getCotizacion().getReferencia());
+        }
         
-        sb.append("<h3 style='color: #ffffff; margin-top: 30px; border-bottom: 1px solid #444; padding-bottom: 10px;'>Detalles de la proforma</h3>");
+        sb.append("<h3 style='color: #ffffff; margin-top: 30px; border-bottom: 1px solid #444; padding-bottom: 10px;'>Detalles de la cotización</h3>");
         
         sb.append("<table style='width: 100%; border-collapse: collapse; margin-top: 15px;'>");
         sb.append("<tr style='border-bottom: 1px solid #444;'>");
@@ -348,8 +357,8 @@ public class ProformaService {
         for (ItemProforma item : proforma.getItems()) {
             sb.append("<tr style='border-bottom: 1px solid #333;'>");
             sb.append("<td style='padding: 15px 0;'>")
-              .append("<strong style='display: block; color: #ffffff;'>").append(org.springframework.web.util.HtmlUtils.htmlEscape(item.getProducto().getNombre())).append("</strong>")
-              .append("<span style='font-size: 12px; color: #888888;'>").append(org.springframework.web.util.HtmlUtils.htmlEscape(String.valueOf(item.getProducto().getDescripcion() == null ? "" : item.getProducto().getDescripcion()))).append("</span>")
+              .append("<strong style='display: block; color: #ffffff;'>").append(org.springframework.web.util.HtmlUtils.htmlEscape(item.nombreParaCotizacion())).append("</strong>")
+              .append("<span style='font-size: 12px; color: #888888; white-space: pre-wrap;'>").append(org.springframework.web.util.HtmlUtils.htmlEscape(item.descripcionParaCotizacion() == null ? "" : item.descripcionParaCotizacion())).append("</span>")
               .append(item.getDescuentoPorcentaje().signum() > 0
                       ? "<span style='display: block; font-size: 12px; color: #7fd18b;'>Descuento "
                         + item.getDescuentoPorcentaje().stripTrailingZeros().toPlainString() + " %</span>"
@@ -360,17 +369,25 @@ public class ProformaService {
             sb.append("</tr>");
         }
         sb.append("</table>");
-        
+        agregarDatoHtml(sb,"Condiciones de pago",proforma.getCondicionesPago());
+        if(proforma.getCotizacion()!=null) {
+            var datos=proforma.getCotizacion();
+            agregarDatoHtml(sb,"Alcance del trabajo",datos.getAlcance());
+            agregarDatoHtml(sb,"No incluye / exclusiones",datos.getExclusiones());
+            agregarDatoHtml(sb,"Plazo de entrega",datos.getPlazoEntrega());
+            agregarDatoHtml(sb,"Plazo de ejecución",datos.getPlazoEjecucion());
+            agregarDatoHtml(sb,"Garantía",datos.getGarantia());
+        }
         sb.append("<table style='width: 100%; margin-top: 30px; border-top: 1px solid #444; padding-top: 15px;'>");
-        sb.append("<tr><td style='color: #aaaaaa; padding: 5px 0;'>Subtotal de la proforma</td><td style='text-align: right; color: #ffffff;'>").append(proforma.getMoneda()).append(" ").append(proforma.calcularSubtotal()).append("</td></tr>");
+        sb.append("<tr><td style='color: #aaaaaa; padding: 5px 0;'>Subtotal de la cotización</td><td style='text-align: right; color: #ffffff;'>").append(proforma.getMoneda()).append(" ").append(proforma.calcularSubtotal()).append("</td></tr>");
         sb.append("<tr><td style='color: #aaaaaa; padding: 5px 0;'>IGV (18%)</td><td style='text-align: right; color: #ffffff;'>").append(proforma.getMoneda()).append(" ").append(proforma.calcularIgv()).append("</td></tr>");
-        sb.append("<tr><td style='color: #ffffff; font-weight: bold; font-size: 18px; padding: 10px 0;'>Total de la proforma</td><td style='text-align: right; color: #ffffff; font-weight: bold; font-size: 18px;'>").append(proforma.getMoneda()).append(" ").append(proforma.calcularTotal()).append("</td></tr>");
+        sb.append("<tr><td style='color: #ffffff; font-weight: bold; font-size: 18px; padding: 10px 0;'>Total de la cotización</td><td style='text-align: right; color: #ffffff; font-weight: bold; font-size: 18px;'>").append(proforma.getMoneda()).append(" ").append(proforma.calcularTotal()).append("</td></tr>");
         sb.append("</table>");
         
         String enlaceWhatsApp = construirEnlaceWhatsApp(proforma);
         sb.append("<div style='margin-top: 40px; background-color: #2b2b2b; padding: 20px; border-radius: 8px; border: 1px solid #444;'>");
         sb.append("<h4 style='color: #ffffff; margin-top: 0;'>Aprobación</h4>");
-        sb.append("<p style='color: #cccccc; font-size: 14px;'>Para aceptar esta proforma, puede responder a este correo.</p>");
+        sb.append("<p style='color: #cccccc; font-size: 14px;'>Para aceptar esta cotización, puede responder a este correo.</p>");
         if (enlaceWhatsApp != null) {
             sb.append("<a href='").append(enlaceWhatsApp).append("' target='_blank' rel='noopener noreferrer' style='display: inline-block; background-color: #25D366; color: #ffffff; text-decoration: none; padding: 12px 22px; border-radius: 6px; font-weight: bold; font-size: 15px; margin-top: 10px;'><img src='cid:whatsapp' alt='WhatsApp' width='20' height='20' style='vertical-align: middle; margin-right: 8px; border: 0;' />Coordinar aprobación por WhatsApp &gt;</a>");
         }
@@ -391,16 +408,22 @@ public class ProformaService {
         String numero = digitos.length() == 9 ? "51" + digitos : digitos;
         String clienteNombre = (proforma.getCliente() != null && proforma.getCliente().getNombreORazonSocial() != null)
                 ? proforma.getCliente().getNombreORazonSocial() : "";
-        String mensaje = "Hola, deseo coordinar la aprobación de la proforma N° " + proforma.getId()
+        String mensaje = "Hola, deseo coordinar la aprobación de la cotización N° " + proforma.getId()
                 + (clienteNombre.isBlank() ? "" : " (" + clienteNombre + ")")
                 + " por un total de " + proforma.getMoneda() + " " + proforma.calcularTotal() + ".";
         return "https://wa.me/" + numero + "?text="
                 + java.net.URLEncoder.encode(mensaje, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
     }
 
+    private static void agregarDatoHtml(StringBuilder html,String etiqueta,String valor) {
+        if(valor==null||valor.isBlank())return;
+        html.append("<p style='color: #cccccc; white-space: pre-wrap;'><strong>")
+                .append(etiqueta).append(":</strong> ").append(org.springframework.web.util.HtmlUtils.htmlEscape(valor)).append("</p>");
+    }
+
     /**
      * Marca la proforma como aceptada. La conversión real a Venta
-     * (RF: "convertir proforma aceptada en venta sin doble digitación")
+     * (RF: "convertir cotización aceptada en venta sin doble digitación")
      * se implementa en VentaService, que reutiliza este mismo objeto
      * Proforma como fuente de datos — se conecta cuando se construya
      * el módulo de Ventas.
@@ -408,7 +431,7 @@ public class ProformaService {
     public ProformaResponseDTO aceptar(Long proformaId) {
         Proforma proforma = obtenerOFallar(proformaId);
         if (proforma.getEstado() != Proforma.EstadoProforma.PENDIENTE) {
-            throw new ReglaNegocioException("Solo se acepta una proforma PENDIENTE. La #" + proformaId
+            throw new ReglaNegocioException("Solo se acepta una cotización PENDIENTE. La #" + proformaId
                     + " está " + proforma.getEstado() + ".");
         }
         validarNoVencida(proforma);
@@ -421,7 +444,7 @@ public class ProformaService {
         Proforma proforma = obtenerOFallar(proformaId);
         if (proforma.getEstado() != Proforma.EstadoProforma.PENDIENTE
                 && proforma.getEstado() != Proforma.EstadoProforma.ACEPTADA) {
-            throw new ReglaNegocioException("No se puede rechazar la proforma #" + proformaId
+            throw new ReglaNegocioException("No se puede rechazar la cotización #" + proformaId
                     + ": está " + proforma.getEstado() + ".");
         }
         proforma.setEstado(Proforma.EstadoProforma.RECHAZADA);
@@ -450,7 +473,7 @@ public class ProformaService {
         if (proforma.getFechaVencimiento() != null
                 && proforma.getFechaVencimiento().isBefore(LocalDate.now())) {
             throw new IllegalStateException(
-                    "La proforma #" + proforma.getId() + " ya venció y no puede aceptarse");
+                    "La cotización #" + proforma.getId() + " ya venció y no puede aceptarse");
         }
     }
 
@@ -469,7 +492,7 @@ public class ProformaService {
      */
     public Proforma obtenerParaConvertir(Long id) {
         return proformaRepository.bloquear(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Proforma no encontrada: " + id));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Cotización no encontrada: " + id));
     }
 
     public Proforma obtenerPorId(Long id) {
@@ -478,6 +501,6 @@ public class ProformaService {
 
     private Proforma obtenerOFallar(Long id) {
         return proformaRepository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Proforma no encontrada: " + id));
+                .orElseThrow(() -> new RecursoNoEncontradoException("Cotización no encontrada: " + id));
     }
 }

@@ -64,7 +64,11 @@ public class Proforma {
     @Column(name = "condiciones_pago", length = 1000)
     private String condicionesPago;
 
+    @Embedded
+    private DatosCotizacion cotizacion;
+
     @OneToMany(mappedBy = "proforma", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
     private List<ItemProforma> items = new ArrayList<>();
 
     /** Canal por el que se envió: WHATSAPP, CORREO, o ambos (se registran 2 filas si aplica) */

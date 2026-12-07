@@ -10,7 +10,6 @@ import com.lowagie.text.pdf.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.io.ByteArrayOutputStream;
-import java.awt.Color;
 import java.math.RoundingMode;
 
 @Service
@@ -31,20 +30,13 @@ public class NotaCreditoPdfService {
         var out = new ByteArrayOutputStream();
         Font normal = PdfEditorial.texto(9.5f);
         Font bold = PdfEditorial.negrita(10);
-        Font titulo = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16, PdfEditorial.TINTA);
         try (Document d = new Document(PageSize.A4, 42, 42, 32, 52)) {
             PdfEditorial.preparar(PdfWriter.getInstance(d, out)); d.open();
             PdfEditorial.encabezado(d,empresa,"NOTA DE CRÉDITO ELECTRÓNICA",n.getSerie()+"-"+n.getNumero());
-            d.add(new Paragraph("Fecha de emisión: " + n.getFechaEmision(), normal));
-            d.add(new Paragraph("Estado SUNAT: " + n.getEstadoSunat(), bold));
-            if (!n.getEstadoSunat().valido() || n.getAmbienteEmision() != Comprobante.AmbienteEmision.PRODUCCION) {
-                Paragraph aviso = new Paragraph("SIN VALIDEZ TRIBUTARIA ACREDITADA - "
-                        + (n.getAmbienteEmision() == null ? "AMBIENTE NO REGISTRADO" : n.getAmbienteEmision()),
-                        FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, Color.RED));
-                aviso.setSpacingBefore(10); aviso.setSpacingAfter(10); d.add(aviso);
-            }
-            d.add(new Paragraph("Cliente: " + (c.getReceptorNombre() != null ? c.getReceptorNombre() : v.getCliente().getNombreORazonSocial()), bold));
-            d.add(new Paragraph("Documento: " + (c.getReceptorNumDoc() != null ? c.getReceptorNumDoc() : "No registrado"), normal));
+            DatosComprobantePdf.estado(d,n.getEstadoSunat(),n.getAmbienteEmision());
+            DatosComprobantePdf.receptor(d,c);
+            d.add(new Paragraph("FECHA DE EMISIÓN: " + DatosComprobantePdf.fecha(n.getFechaEmision()), normal));
+            d.add(new Paragraph("MONEDA: " + DatosComprobantePdf.moneda(v), normal));
             d.add(new Paragraph("Comprobante de referencia: " + n.getNumeroComprobanteReferencia(), bold));
             d.add(new Paragraph((n.parcial() ? "Motivo (07 - Devolución por ítem): " : "Motivo (01 - Anulación de la operación): ") + n.getMotivo(), normal));
             PdfPTable tabla = new PdfPTable(new float[]{5,1,2}); tabla.setWidthPercentage(100); tabla.setSpacingBefore(18);
@@ -67,12 +59,22 @@ public class NotaCreditoPdfService {
                 }
             }
             d.add(tabla);
-            String moneda = v.getMoneda().name().equals("DOLARES") ? "US$ " : "S/ ";
-            Paragraph total = new Paragraph("IMPORTE TOTAL DE LA NOTA: " + moneda + n.getTotal().setScale(2,RoundingMode.HALF_UP),titulo);
-            total.setSpacingBefore(20); d.add(total);
-            d.add(new Paragraph("Base: " + moneda + n.calcularBase() + " | IGV: " + moneda + n.calcularIgv(), normal));
+            PdfPTable totales=new PdfPTable(new float[]{3,2});totales.setWidthPercentage(60);
+            totales.setHorizontalAlignment(Element.ALIGN_RIGHT);totales.setSpacingBefore(14);
+            totales.setKeepTogether(true);
+            String[] etiquetas={"OP. GRAVADA:","IGV:","IMPORTE TOTAL DE LA NOTA:"};
+            java.math.BigDecimal[] importes={n.calcularBase(),n.calcularIgv(),n.getTotal()};
+            for(int i=0;i<etiquetas.length;i++) {
+                for(String texto:new String[]{etiquetas[i],DatosComprobantePdf.dinero(v,importes[i])}) {
+                    PdfPCell celda=new PdfPCell(new Phrase(texto,i==2?bold:normal));
+                    celda.setBorder(Rectangle.NO_BORDER);celda.setPadding(4);celda.setHorizontalAlignment(Element.ALIGN_RIGHT);totales.addCell(celda);
+                }
+            }
+            d.add(totales);
             Paragraph pie = new Paragraph((n.parcial() ? "Devolución parcial del comprobante de referencia. " : "Anulación total del comprobante de referencia. ") + "La devolución de dinero, si corresponde, se registra por separado en Cobranza. Conserve este PDF junto con el XML y la constancia CDR.",normal);
             pie.setSpacingBefore(22); d.add(pie);
+            DatosComprobantePdf.cierre(d,empresa,v,"07",n.getSerie(),n.getNumero(),n.getFechaEmision(),
+                    n.calcularIgv(),n.getTotal(),c,n.getEstadoSunat(),n.getAmbienteEmision(),n.getEnvio());
         } catch (Exception e) { throw new IllegalStateException("No se pudo generar el PDF de la nota de crédito",e); }
         return out.toByteArray();
     }
