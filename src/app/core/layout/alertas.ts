@@ -115,7 +115,7 @@ export class AlertasComponent implements OnInit {
         return dias >= 0 && dias <= 3;
       });
       if (porVencer.length) {
-        lista.push({ nivel: 'media', titulo: plural(porVencer.length, 'proforma vence pronto', 'proformas vencen pronto'),
+        lista.push({ nivel: 'media', titulo: plural(porVencer.length, 'cotización vence pronto', 'cotizaciones vencen pronto'),
           detalle: 'En 3 días o menos: conviene llamar al cliente', ruta: '/proformas' });
       }
       const devoluciones = r.devoluciones.filter((d) => d.estado === 'PENDIENTE');

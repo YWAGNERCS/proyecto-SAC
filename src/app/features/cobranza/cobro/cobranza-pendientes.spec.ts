@@ -1,0 +1,94 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { CobranzaListComponent } from './cobranza-list';
+import { CobranzaService } from './cobranza-service';
+import { Cobro, CuentaPorCobrar } from './cobranza.model';
+import { ClienteService } from '../../clientes/cliente/cliente-service';
+import { AuthService } from '../../../core/auth/auth.service';
+
+const soloConstancia: CuentaPorCobrar = {
+  ventaId: 891, comprobante: 'F001-46', clienteId: 364, clienteNombre: 'Cliente de prueba',
+  fechaVenta: '2026-12-03', fechaLimitePago: '2027-01-02', diasAtraso: 0, moneda: 'SOLES',
+  total: 2950, cobrado: 2596, saldo: 354, tipoDeduccion: 'DETRACCION', montoDeduccion: 354,
+  deduccionPendiente: 354, netoPorCobrar: 0,
+  cuotas: [{numero: 1, vencimiento: '2027-01-02', monto: 2596, ajuste: 0, pagado: 2596, pendiente: 0, estado: 'PAGADO'}],
+};
+
+async function preparar(cuentas: CuentaPorCobrar[] = [soloConstancia]) {
+  TestBed.configureTestingModule({ providers: [
+    provideRouter([]),
+    { provide: AuthService, useValue: { puede: () => true } },
+    { provide: ClienteService, useValue: { listarTodos: () => of([]) } },
+    { provide: CobranzaService, useValue: {
+      porCobrar: () => of(cuentas), historial: () => of([]), devoluciones: () => of([]),
+    } },
+  ] });
+  const fixture = TestBed.createComponent(CobranzaListComponent);
+  await fixture.whenStable();
+  return {fixture, pagina: fixture.componentInstance};
+}
+
+describe('Pago a JD y constancias por acreditar', () => {
+  it('separa los saldos sin mezclar soles y dólares ni contar dos veces la detracción', async () => {
+    const {pagina} = await preparar([
+      soloConstancia,
+      {...soloConstancia, ventaId: 892, saldo: 100, netoPorCobrar: 100, deduccionPendiente: 0, tipoDeduccion: 'NINGUNA'},
+      {...soloConstancia, ventaId: 893, moneda: 'DOLARES', saldo: 118, netoPorCobrar: 103.84, deduccionPendiente: 14.16},
+    ]);
+    expect(pagina.totalMoneda('SOLES', 'pagoJD')).toBe(100);
+    expect(pagina.totalMoneda('SOLES', 'constancias')).toBe(354);
+    expect(pagina.totalMoneda('SOLES', 'porCobrar')).toBe(454);
+    expect(pagina.totalMoneda('DOLARES', 'pagoJD')).toBeCloseTo(103.84);
+    expect(pagina.totalMoneda('DOLARES', 'constancias')).toBeCloseTo(14.16);
+    expect(pagina.cuentasPagoJD()).toBe(2);
+    expect(pagina.cuentasConstancia()).toBe(2);
+  });
+
+  it('permite ver solo pagos a JD o solo constancias desde las tarjetas', async () => {
+    const {pagina, fixture} = await preparar([soloConstancia,
+      {...soloConstancia, ventaId: 892, saldo: 100, netoPorCobrar: 100, deduccionPendiente: 0}]);
+    const botones = Array.from(fixture.nativeElement.querySelectorAll('.kpi-c')) as HTMLButtonElement[];
+    botones.find(b => b.textContent?.includes('Pago pendiente a JD'))!.click();
+    await fixture.whenStable();
+    expect(pagina.cuentasFiltradas().map(c => c.ventaId)).toEqual([892]);
+    botones.find(b => b.textContent?.includes('Constancias por acreditar'))!.click();
+    await fixture.whenStable();
+    expect(pagina.cuentasFiltradas().map(c => c.ventaId)).toEqual([891]);
+    pagina.mostrarPendientes('TODOS');
+    expect(pagina.cuentasFiltradas()).toHaveLength(2);
+  });
+
+  it('no presenta las constancias ni los cobros anulados como dinero recibido por JD', async () => {
+    const {pagina} = await preparar();
+    const cobro: Cobro = {id: 1, clienteId: 364, clienteNombre: 'Prueba', fecha: pagina.hoy, moneda: 'SOLES',
+      metodoPago: 'TRANSFERENCIA', montoTotal: 2596, referencia: null, notas: null, abonos: [],
+      estado: 'VIGENTE', registradoPor: 'prueba', fechaAnulacion: null, motivoAnulacion: null, anuladoPor: null};
+    pagina.cobros.set([cobro, {...cobro, id: 2, metodoPago: 'DETRACCION', montoTotal: 354},
+      {...cobro, id: 3, metodoPago: 'RETENCION', montoTotal: 30}, {...cobro, id: 4, estado: 'ANULADO'},
+      {...cobro, id: 5, moneda: 'DOLARES', montoTotal: 10}]);
+    expect(pagina.cobradoMes()).toEqual({cantidad: 2, soles: 2596, dolares: 10});
+  });
+});
+
+describe('Cuotas cubiertas y constancia pendiente', () => {
+  it('explica que la cuota a JD está cubierta y que falta la constancia de la venta', async () => {
+    const {fixture} = await preparar();
+    const tabla = fixture.nativeElement.querySelector('tbody') as HTMLElement;
+    expect(tabla.textContent).toContain('Pago a JD cubierto');
+    expect(tabla.textContent).toContain('La venta sigue pendiente por la constancia de detracción');
+    expect(tabla.textContent).toContain('Constancia pendiente');
+    const pago = Array.from(tabla.querySelectorAll('button')).find(b => b.textContent?.includes('Registrar pago a JD'))!;
+    expect(pago.disabled).toBe(true);
+    expect(Array.from(tabla.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Detracción')?.disabled).toBe(false);
+  });
+
+  it('mantiene el pago pendiente y no declara cubierta una cuota con abono parcial', async () => {
+    const {fixture} = await preparar([{...soloConstancia, netoPorCobrar: 100, saldo: 454,
+      cuotas: [{...soloConstancia.cuotas![0], pendiente: 100, pagado: 2496, estado: 'PENDIENTE'}]}]);
+    const tabla = fixture.nativeElement.querySelector('tbody') as HTMLElement;
+    expect(tabla.textContent).toContain('Pago a JD pendiente');
+    expect(tabla.textContent).not.toContain('Pago a JD cubierto');
+    expect(tabla.textContent).not.toContain('La venta sigue pendiente por la constancia');
+  });
+});

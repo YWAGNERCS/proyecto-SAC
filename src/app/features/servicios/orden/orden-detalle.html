@@ -203,7 +203,7 @@
       }
       <div class="d-flex justify-content-end gap-2" style="margin-top: 16px;">
         <button type="button" class="btn btn-secondary" (click)="cerrarDialogo()" [disabled]="guardando()">Cancelar</button>
-        <button type="submit" class="btn btn-primary" [disabled]="guardando()">{{ guardando() ? 'Cerrando…' : 'Cerrar orden' }}</button>
+        <button type="submit" class="btn btn-primary" [disabled]="guardando()" [class.en-proceso]="guardando()" [attr.aria-busy]="guardando()">{{ guardando() ? 'Cerrando' : 'Cerrar orden' }}</button>
       </div>
     </form>
   </div>
@@ -278,7 +278,7 @@
       }
       <div class="d-flex justify-content-end gap-2" style="margin-top: 16px;">
         <button type="button" class="btn btn-secondary" (click)="cerrarDialogo()" [disabled]="guardando()">Cancelar</button>
-        <button type="submit" class="btn btn-primary" [disabled]="guardando()">{{ guardando() ? 'Facturando…' : 'Crear venta' }}</button>
+        <button type="submit" class="btn btn-primary" [disabled]="guardando()" [class.en-proceso]="guardando()" [attr.aria-busy]="guardando()">{{ guardando() ? 'Facturando' : 'Crear venta' }}</button>
       </div>
     </form>
   </div>

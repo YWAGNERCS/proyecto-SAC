@@ -6,7 +6,7 @@
 /* ── Indicadores: cada tarjeta es un botón que lleva a su pestaña ── */
 .kpis-cobranza {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 18px;
   transition: opacity 0.2s ease;
@@ -30,10 +30,6 @@
   text-align: left;
   cursor: pointer;
   transition: border-color 0.15s ease;
-}
-
-.kpi-c:hover {
-  border-color: var(--border-focus);
 }
 
 .kpi-c strong {
@@ -231,8 +227,10 @@
 }
 
 .acciones {
-  white-space: nowrap;
+  white-space: normal;
 }
+
+.acciones .btn { margin-top: 4px; margin-bottom: 4px; }
 
 .acciones .btn + .btn,
 .acciones .btn + button {
@@ -259,6 +257,17 @@
   font-size: 0.82rem;
 }
 
+.aclaracion-saldos { color: var(--text-main); font-size: .88rem; line-height: 1.5; }
+.aclaracion-saldos > span { display: block; color: var(--text-muted); font-size: .82rem; }
+.cuota-resumen { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 10px; }
+.cuota-cubierta { font-size: .75rem; padding: 3px 8px; border-radius: 8px; background: var(--success-light); color: var(--texto-exito); }
+.constancia-pendiente { margin: 10px 0 0; padding: 8px 10px; background: var(--warning-light); border-left: 3px solid var(--warning); border-radius: 4px; color: var(--texto-aviso); font-size: .8rem; line-height: 1.5; }
+.saldo-concepto { display: flex; flex-direction: column; gap: 3px; padding-bottom: 8px; font-size: .82rem; }
+.saldo-concepto strong { font-size: .95rem; }
+.saldo-constancia { color: var(--texto-aviso); }
+.saldo-total { border-top: 1px solid var(--border-color); padding-top: 8px; }
+.constancia-estado { display: inline-block; margin-top: 4px; padding: 3px 8px; background: var(--warning-light); color: var(--texto-aviso); border-radius: 8px; font-size: .75rem; }
+
 .abonos {
   margin-bottom: 16px;
   font-size: 0.9rem;
@@ -283,6 +292,21 @@
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
   margin-bottom: 12px;
+}
+
+/* Fecha y método comparten fila; la referencia conserva su etiqueta completa. */
+.campos-cobro {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+}
+
+.campos-cobro > div {
+  min-width: 0;
+}
+
+.campos-cobro .campo-referencia {
+  grid-column: 1 / -1;
 }
 
 .dialogo-fondo {
@@ -323,6 +347,10 @@
   .pestana { padding: 9px 10px; white-space: nowrap; }
   .buscador, .campo-corto { max-width: none; width: 100%; }
   .dialogo { padding: 18px; }
+}
+
+@media (max-width: 480px) {
+  .campos-cobro { grid-template-columns: minmax(0, 1fr); }
 }
 
 .fecha {

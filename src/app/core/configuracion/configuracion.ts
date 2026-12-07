@@ -119,7 +119,7 @@ export class ConfiguracionComponent {
       next: (t) => {
         this.guardandoTopes.set(false);
         this.topes.set(t);
-        this.mensajeTopes.set('Topes guardados. Rigen desde la próxima proforma o venta y quedaron en el historial de cambios.');
+        this.mensajeTopes.set('Topes guardados. Rigen desde la próxima cotización o venta y quedaron en el historial de cambios.');
         this.descuentoService.tope().subscribe({ next: (x) => this.tope.set(x) });
       },
       error: (err: HttpErrorResponse) => {
@@ -153,7 +153,7 @@ export class ConfiguracionComponent {
       next: (c) => {
         this.guardandoEmpresa.set(false);
         this.configEmpresa.set(c);
-        this.mensajeEmpresa.set('WhatsApp guardado para los próximos correos de proformas.');
+        this.mensajeEmpresa.set('WhatsApp guardado para los próximos correos de cotizaciones.');
       },
       error: (err: HttpErrorResponse) => {
         this.guardandoEmpresa.set(false);

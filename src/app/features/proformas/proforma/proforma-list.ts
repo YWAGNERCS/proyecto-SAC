@@ -8,7 +8,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ProformaService } from './proforma-service';
 import { ClienteService } from '../../clientes/cliente/cliente-service';
-import { VentaService } from '../../ventas/venta/venta-service';
+import { ResumenConversion, VentaService } from '../../ventas/venta/venta-service';
 import { ProformaResponse } from './proforma.model';
 import { Cliente } from '../../clientes/cliente/cliente.model';
 import { IconoComponent } from '../../../core/layout/icono';
@@ -67,6 +67,7 @@ export class ProformaListComponent implements OnInit {
   usarCuotas=false;
   numeroCuotas=3;
   netoCredito: number | null = null;
+  resumenConversion = signal<ResumenConversion | null>(null);
   cuotas: {vencimiento:string;monto:number}[]=[];
   generarCuotas() {
     if(this.netoCredito===null) return;
@@ -133,7 +134,7 @@ export class ProformaListComponent implements OnInit {
   /** Envía la proforma por correo con su PDF. */
   enviar(proforma: ProformaResponse) {
     if(this.correoEnCurso()!==null) return;
-    if(proforma.enviadoCorreo && !window.confirm(`La proforma #${proforma.id} ya tiene un envío de correo registrado. ¿Deseas enviarla nuevamente al cliente?`)) return;
+    if(proforma.enviadoCorreo && !window.confirm(`La cotización #${proforma.id} ya tiene un envío de correo registrado. ¿Deseas enviarla nuevamente al cliente?`)) return;
     const id=proforma.id;
     this.correoEnCurso.set(id);
     this.limpiarAvisos();
@@ -147,7 +148,7 @@ export class ProformaListComponent implements OnInit {
         else this.error.set(r.mensaje);
         this.cargarProformas();
       },
-      error: (err: HttpErrorResponse) => {this.correoEnCurso.set(null);this.fallo(err, 'No se pudo enviar la proforma.');}
+      error: (err: HttpErrorResponse) => {this.correoEnCurso.set(null);this.fallo(err, 'No se pudo enviar la cotización.');}
     });
   }
 
@@ -155,7 +156,7 @@ export class ProformaListComponent implements OnInit {
   verPdf(id: number) {
     this.limpiarAvisos();
     this.descarga.abrir(this.proformaService.rutaPdf(id)).subscribe({
-      error: (err: HttpErrorResponse) => this.fallo(err, 'No se pudo abrir el PDF de la proforma.')
+      error: (err: HttpErrorResponse) => this.fallo(err, 'No se pudo abrir el PDF de la cotización.')
     });
   }
 
@@ -165,16 +166,16 @@ export class ProformaListComponent implements OnInit {
     this.proformaService.aceptar(id).subscribe({
       next: () => {
         this.accionEnCurso.set(null);
-        this.mensaje.set(`Proforma #${id} aceptada: ya puede convertirla en venta.`);
+        this.mensaje.set(`Cotización #${id} aceptada: ya puede convertirla en venta.`);
         this.cargarProformas();
       },
-      error: (err: HttpErrorResponse) => this.fallo(err, 'No se pudo aceptar la proforma.')
+      error: (err: HttpErrorResponse) => this.fallo(err, 'No se pudo aceptar la cotización.')
     });
   }
 
   rechazar(c: ProformaResponse) {
     const cliente = c.clienteNombre || c.cliente?.nombreORazonSocial || '';
-    if (!confirm(`¿Marcar la proforma #${c.id} de ${cliente} como RECHAZADA?\n\nEsta acción no se puede deshacer.`)) {
+    if (!confirm(`¿Marcar la cotización #${c.id} de ${cliente} como RECHAZADA?\n\nEsta acción no se puede deshacer.`)) {
       return;
     }
     this.limpiarAvisos();
@@ -182,10 +183,10 @@ export class ProformaListComponent implements OnInit {
     this.proformaService.rechazar(c.id).subscribe({
       next: () => {
         this.accionEnCurso.set(null);
-        this.mensaje.set(`Proforma #${c.id} marcada como rechazada.`);
+        this.mensaje.set(`Cotización #${c.id} marcada como rechazada.`);
         this.cargarProformas();
       },
-      error: (err: HttpErrorResponse) => this.fallo(err, 'No se pudo rechazar la proforma.')
+      error: (err: HttpErrorResponse) => this.fallo(err, 'No se pudo rechazar la cotización.')
     });
   }
 
@@ -202,13 +203,17 @@ export class ProformaListComponent implements OnInit {
 
   abrirConversion(proforma: ProformaResponse) {
     this.usarCuotas=false;this.cuotas=[];this.netoCredito=null;
-    this.ventaService.netoCredito(proforma.id).subscribe({next:r=>this.netoCredito=r.neto,error:()=>this.errorConversion.set('No se pudo calcular el neto para las cuotas.')});
+    this.resumenConversion.set(null);
     this.tipoPago = 'CONTADO';
     this.diasCredito = 30;
     this.fechaVenta = hoyIso();
     this.errorConversion.set('');
     this.rutina.set(null);
     this.aConvertir.set(proforma);
+    this.ventaService.netoCredito(proforma.id).subscribe({
+      next: r => { if (this.aConvertir()?.id === proforma.id) { this.netoCredito=r.neto; this.resumenConversion.set(r); } },
+      error: err => { if (this.aConvertir()?.id === proforma.id) this.errorConversion.set(err.error?.message || 'No se pudo revisar el resumen antes de convertir en venta.'); },
+    });
   }
 
   /** La proforma tiene equipos de climatización o refrigeración: se ofrece la rutina de mantenimiento. */
@@ -231,6 +236,7 @@ export class ProformaListComponent implements OnInit {
   confirmarConversion() {
     const proforma = this.aConvertir();
     if (!proforma) return;
+    if (!this.resumenConversion()) { this.errorConversion.set('Revise los importes y la detracción antes de confirmar.'); return; }
     if (this.tipoPago === 'CREDITO' && !(this.diasCredito >= 1 && this.diasCredito <= 365)) {
       this.errorConversion.set('Los días de crédito deben estar entre 1 y 365.');
       return;
@@ -254,7 +260,7 @@ export class ProformaListComponent implements OnInit {
         const mant = rutina ? ` Mantenimiento: ${resumenRutina(rutina)}.` : '';
         const conFecha = fecha ? ` Fecha de la venta: ${fechaLarga(fecha)} (la factura sale con fecha de hoy).` : '';
         this.router.navigate(['/ventas'], {
-          state: { mensaje: `Proforma #${proforma.id} convertida en la venta #${venta.id}, ${pago}.${mant}${conFecha}` }
+          state: { mensaje: `Cotización #${proforma.id} convertida en la venta #${venta.id}, ${pago}.${mant}${conFecha}` }
         });
       },
       error: (err: HttpErrorResponse) => {
@@ -268,8 +274,8 @@ export class ProformaListComponent implements OnInit {
     if (err.status === 0) return 'No hay conexión con el servidor. Revise que el backend esté encendido.';
     const detalle = err.error?.message;
     if (detalle) return detalle;
-    if (err.status === 409) return 'La proforma no se puede convertir (ya fue convertida, no está aceptada o falta stock).';
-    if (err.status === 404) return 'La proforma ya no existe.';
+    if (err.status === 409) return 'La cotización no se puede convertir (ya fue convertida, no está aceptada o falta stock).';
+    if (err.status === 404) return 'La cotización ya no existe.';
     return 'No se pudo registrar la venta. Intente nuevamente.';
   }
 

@@ -1,0 +1,9 @@
+.datos-cotizacion { border-top: 1px solid var(--border-color); padding: 14px 0; }
+.datos-cotizacion summary, .linea-comercial summary { cursor: pointer; font-weight: 600; color: var(--text-color); }
+.datos-cotizacion[open] summary { margin-bottom: 12px; }
+.datos-cotizacion .form-label, .linea-comercial .form-label { display: block; margin-top: 12px; }
+.firma-previa { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 12px; }
+.firma-previa img { max-width: 240px; max-height: 100px; object-fit: contain; background: white; border: 1px solid var(--border-color); padding: 8px; }
+.ambiente-item { display: block; color: var(--text-muted); margin-top: 4px; }
+.linea-comercial { margin-top: 8px; min-width: 180px; }
+.linea-comercial summary { font-size: .82rem; color: var(--text-muted); }

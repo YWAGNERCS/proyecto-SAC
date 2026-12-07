@@ -1,11 +1,11 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
-    <h2 class="mb-0" style="font-weight: 700;">Proformas</h2>
+    <h2 class="mb-0" style="font-weight: 700;">Cotizaciones</h2>
     <p style="color: var(--text-muted); margin: 4px 0 0 0; font-size: 0.9rem;">
-      Registro de proformas comerciales emitidas a clientes
+      Registro de cotizaciones comerciales emitidas a clientes
     </p>
   </div>
-  <a routerLink="/proformas/nueva" class="btn btn-primary">+ Nueva Proforma</a>
+  <a routerLink="/proformas/nueva" class="btn btn-primary">+ Nueva Cotización</a>
 </div>
 
 <div class="card card-filtro">
@@ -34,7 +34,7 @@
           <th><app-orden campo="cliente" [orden]="orden()" (cambiar)="ordenar($event)">Cliente</app-orden></th>
           <th class="text-center" style="width: 130px;"><app-orden campo="fecha" primero="desc" [orden]="orden()" (cambiar)="ordenar($event)">Fecha Emisión</app-orden></th>
           <th class="text-center" style="width: 110px;">Moneda</th>
-          <th class="text-center" style="width: 130px;"><app-orden campo="estado" [orden]="orden()" (cambiar)="ordenar($event)">Estado de proforma</app-orden></th>
+          <th class="text-center" style="width: 130px;"><app-orden campo="estado" [orden]="orden()" (cambiar)="ordenar($event)">Estado de cotización</app-orden></th>
           <th class="text-center" style="width:190px;">Correo al cliente</th>
           <th style="text-align: right; width: 140px;"><app-orden campo="total" primero="desc" [orden]="orden()" (cambiar)="ordenar($event)">Total</app-orden></th>
           <th class="text-center" style="width: 220px;">Acciones</th>
@@ -71,10 +71,10 @@
             </td>
             <td class="text-center">
               <div class="d-flex justify-content-center gap-1" style="flex-wrap: wrap; gap: 4px;">
-                <button class="btn btn-sm btn-outline-secondary" (click)="verPdf(c.id)" title="Ver el PDF de la proforma (el mismo que se adjunta al correo)">PDF</button>
+                <button class="btn btn-sm btn-outline-secondary" (click)="verPdf(c.id)" title="Ver el PDF de la cotización (el mismo que se adjunta al correo)">PDF</button>
                 @if (c.estado === 'PENDIENTE') {
-                  <button class="btn btn-sm btn-secondary" (click)="enviar(c)" [disabled]="accionEnCurso() !== null || correoEnCurso() !== null" [title]="c.enviadoCorreo ? 'Volver a enviar la proforma por correo' : 'Enviar la proforma por correo'">
-                    <app-icono nombre="enviar" [tamano]="14" /> {{ correoEnCurso()===c.id ? 'Enviando…' : (c.enviadoCorreo ? 'Reenviar por correo' : 'Enviar por correo') }}
+                  <button class="btn btn-sm btn-secondary" (click)="enviar(c)" [disabled]="accionEnCurso() !== null || correoEnCurso() !== null" [title]="c.enviadoCorreo ? 'Volver a enviar la cotización por correo' : 'Enviar la cotización por correo'" [class.en-proceso]="correoEnCurso()===c.id" [attr.aria-busy]="correoEnCurso()===c.id">
+                    <app-icono nombre="enviar" [tamano]="14" /> {{ correoEnCurso()===c.id ? 'Enviando' : (c.enviadoCorreo ? 'Reenviar por correo' : 'Enviar por correo') }}
                   </button>
                   <button class="btn btn-sm btn-primary" (click)="aceptar(c.id)" [disabled]="accionEnCurso() === c.id" title="Marcar como aceptada" aria-label="Aceptar">
                     <app-icono nombre="aceptar" [tamano]="14" /> Aceptar
@@ -100,7 +100,7 @@
         } @empty {
           <tr>
             <td colspan="8" style="text-align: center; padding: 40px; color: var(--text-muted);">
-              No se encontraron proformas registradas.
+              No se encontraron cotizaciones registradas.
             </td>
           </tr>
         }
@@ -115,13 +115,14 @@
 @if (aConvertir(); as p) {
   <div class="dialogo-fondo" (click)="cerrarConversion()">
     <div class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloConversion" (click)="$event.stopPropagation()">
-      <h3 id="tituloConversion" style="margin: 0 0 4px 0; font-weight: 700;">Convertir proforma #{{ p.id }} en venta</h3>
+      <h3 id="tituloConversion" style="margin: 0 0 4px 0; font-weight: 700;">Convertir cotización #{{ p.id }} en venta</h3>
       <p style="color: var(--text-muted); margin: 0 0 16px 0; font-size: 0.9rem;">
         Se descuenta el stock y se emite el comprobante. Revise antes de confirmar.
       </p>
 
       <div class="resumen">
         <div><span>Cliente</span><strong>{{ p.clienteNombre || p.cliente?.nombreORazonSocial }}</strong></div>
+        @if (p.cotizacion?.referencia) { <div><span>Proyecto</span><strong>{{ p.cotizacion?.referencia }}</strong></div> }
         @if (p.condicionesPago) {
           <div><span>Condiciones de pago</span><p style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ p.condicionesPago }}</p></div>
         }
@@ -139,7 +140,7 @@
         }
         <div class="total"><span>Total</span><strong>{{ p.total | currency: (p.moneda === 'SOLES' ? 'PEN ' : 'USD ') }}</strong></div>
         @if (p.tipoCambio) {
-          <div><span>Tipo de cambio</span><strong>S/ {{ p.tipoCambio | number: '1.3-3' }} por US$ (el de la proforma)</strong></div>
+          <div><span>Tipo de cambio</span><strong>S/ {{ p.tipoCambio | number: '1.3-3' }} por US$ (el de la cotización)</strong></div>
         }
       </div>
 
@@ -152,6 +153,17 @@
           <small style="color: var(--text-muted);">hasta 30 días atrás; la factura sale con fecha de hoy</small>
         </div>
       }
+
+      @if (resumenConversion(); as r) {
+        <div class="alert alert-info" aria-live="polite">
+          @if (r.deduccion) {
+            <strong>Detracción ({{ r.porcentaje }} %)</strong><br>
+            Depósito del cliente al Banco de la Nación: <strong>S/ {{ r.depositoSoles | number:'1.2-2' }}</strong>.<br>
+            Pago directo a JD: <strong>{{ p.moneda === 'DOLARES' ? 'US$' : 'S/' }} {{ r.neto | number:'1.2-2' }}</strong>.
+            La constancia se registra después en Cobranza.
+          } @else { Sin detracción según la configuración de esta operación. }
+        </div>
+      } @else if (!errorConversion()) { <p class="en-proceso" role="status">Revisando importes y detracción</p> }
 
       <fieldset class="tipo-pago" [disabled]="convirtiendo()">
         <legend class="form-label">Forma de pago</legend>
@@ -181,8 +193,8 @@
 
       <div class="d-flex justify-content-end gap-2">
         <button class="btn btn-secondary" (click)="cerrarConversion()" [disabled]="convirtiendo()">Cancelar</button>
-        <button class="btn btn-primary" (click)="confirmarConversion()" [disabled]="convirtiendo()">
-          {{ convirtiendo() ? 'Registrando…' : 'Confirmar venta' }}
+        <button class="btn btn-primary" (click)="confirmarConversion()" [disabled]="convirtiendo() || !resumenConversion()" [class.en-proceso]="convirtiendo()" [attr.aria-busy]="convirtiendo()">
+          {{ convirtiendo() ? 'Registrando' : 'Confirmar venta' }}
         </button>
       </div>
     </div>

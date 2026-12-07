@@ -75,3 +75,6 @@ details[open] summary {
 .leyenda-editable { background: #fff5db; color: #173b56; }
 .leyenda-consulta { background: #eef1f4; color: #566574; }
 .indicadores-secundarios { margin-top: 1rem; }
+.revision-lucy { margin: 16px 0; padding: 18px 22px; background: var(--surface-muted); border: 1px solid var(--border-color); border-radius: 14px; }
+.revision-lucy p, .revision-lucy li { line-height: 1.6; color: var(--text-muted); }
+.revision-lucy li { margin-bottom: 10px; }

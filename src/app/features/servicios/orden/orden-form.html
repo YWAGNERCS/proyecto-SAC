@@ -125,8 +125,8 @@
 
       <div class="d-flex justify-content-end gap-2 mt-4">
         <a [routerLink]="id() ? ['/servicios/ordenes', id()] : ['/servicios/ordenes']" class="btn btn-outline-secondary">Cancelar</a>
-        <button type="submit" class="btn btn-primary" [disabled]="guardando()">
-          {{ guardando() ? 'Guardando…' : id() ? 'Guardar cambios' : 'Programar orden' }}
+        <button type="submit" class="btn btn-primary" [disabled]="guardando()" [class.en-proceso]="guardando()" [attr.aria-busy]="guardando()">
+          {{ guardando() ? 'Guardando' : id() ? 'Guardar cambios' : 'Programar orden' }}
         </button>
       </div>
     </form>

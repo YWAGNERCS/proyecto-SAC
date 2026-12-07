@@ -43,8 +43,8 @@
 
         @if (u.rol !== 'ADMIN') {
           <div class="acciones">
-            <button type="button" class="btn btn-primary" [disabled]="!hayCambios(u) || guardando() === u.username" (click)="guardar(u)">
-              {{ guardando() === u.username ? 'Guardando…' : 'Guardar permisos' }}
+            <button type="button" class="btn btn-primary" [disabled]="!hayCambios(u) || guardando() === u.username" (click)="guardar(u)" [class.en-proceso]="guardando() === u.username" [attr.aria-busy]="guardando() === u.username">
+              {{ guardando() === u.username ? 'Guardando' : 'Guardar permisos' }}
             </button>
             @if (hayCambios(u)) {
               <button type="button" class="btn btn-outline-secondary" (click)="descartar(u)">Descartar</button>

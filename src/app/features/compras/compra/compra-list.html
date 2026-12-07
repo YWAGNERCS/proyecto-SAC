@@ -6,9 +6,9 @@
     </p>
   </div>
   <div class="d-flex gap-2">
-    <button class="btn btn-secondary" (click)="exportarExcel()" [disabled]="exportando()">
+    <button class="btn btn-secondary" (click)="exportarExcel()" [disabled]="exportando()" [class.en-proceso]="exportando()" [attr.aria-busy]="exportando()">
       @if (!exportando()) { <app-icono nombre="descargar" /> }
-      {{ exportando() ? 'Generando…' : 'Exportar a Excel' }}
+      {{ exportando() ? 'Generando' : 'Exportar a Excel' }}
     </button>
     <a routerLink="/compras/por-pagar" class="btn btn-outline-secondary">Cuentas por pagar</a>
     <a routerLink="/compras/nueva" class="btn btn-primary">+ Nueva Compra</a>

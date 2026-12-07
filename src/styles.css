@@ -354,6 +354,31 @@ textarea.form-control {
   color: var(--primary-text);
 }
 
+/* Indicador compartido: tres puntos dibujados con CSS, sin caracteres de emoji. */
+.en-proceso::after {
+  content: "";
+  display: inline-block;
+  flex: 0 0 1.35em;
+  width: 1.35em;
+  height: 1em;
+  vertical-align: middle;
+  background-image:
+    radial-gradient(circle, currentColor 65%, transparent 70%),
+    radial-gradient(circle, currentColor 65%, transparent 70%),
+    radial-gradient(circle, currentColor 65%, transparent 70%);
+  background-size: 0.27em 0.27em;
+  background-position: 0% 65%, 50% 65%, 100% 65%;
+  background-repeat: no-repeat;
+  animation: puntos-en-proceso 1.2s ease-in-out infinite;
+}
+
+@keyframes puntos-en-proceso {
+  0%, 60%, 100% { background-position: 0% 65%, 50% 65%, 100% 65%; }
+  15% { background-position: 0% 10%, 50% 65%, 100% 65%; }
+  30% { background-position: 0% 65%, 50% 10%, 100% 65%; }
+  45% { background-position: 0% 65%, 50% 65%, 100% 10%; }
+}
+
 /* ── Botones ── */
 .btn {
   display: inline-flex;
@@ -1053,6 +1078,7 @@ hr {
 
 @media (prefers-reduced-motion: reduce) {
   .main-container { animation: none; }
+  .en-proceso::after { animation: none; }
 }
 
 /* ══════════════════════════════════════════════════════════════

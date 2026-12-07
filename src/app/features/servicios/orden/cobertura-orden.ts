@@ -24,7 +24,7 @@ import { CONDICIONES_COBRO, CondicionCobro, OrdenTrabajo, etiquetaCobertura, esF
      <textarea class="form-control" id="motivoCoberturaDetalle" formControlName="motivoCobertura" rows="2" maxlength="300"></textarea>
      <small class="muted">Entre 5 y 300 caracteres.</small>
     }
-    <div class="cobertura-botones"><button type="submit" class="btn btn-primary" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar condición' }}</button></div>
+    <div class="cobertura-botones"><button type="submit" class="btn btn-primary" [disabled]="guardando()" [class.en-proceso]="guardando()" [attr.aria-busy]="guardando()">{{ guardando() ? 'Guardando' : 'Guardar condición' }}</button></div>
    </form>
   }
  </section>`,styles:`.cobertura{padding:20px;margin:20px 0}.cobertura h2{font-size:1.05rem;margin:0 0 8px}.cobertura-cabecera{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.cobertura p{font-size:.88rem;margin:12px 0}.cobertura form{border-top:1px solid var(--border);padding-top:18px;margin-top:18px}.cobertura-botones{display:flex;justify-content:flex-end;margin-top:16px}`})

@@ -114,7 +114,7 @@
         <span class="icono-caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.escudo" /></svg></span>
         <div><h2>Topes de descuento</h2><p>Solo el administrador</p></div>
       </div>
-      <p class="texto">Descuento máximo por línea en proformas y ventas. El del administrador también lo tiene quien recibió
+      <p class="texto">Descuento máximo por línea en cotizaciones y ventas. El del administrador también lo tiene quien recibió
         el permiso "Descuento ampliado". Este cambio no se delega y queda en el historial.</p>
       <form class="topes" (ngSubmit)="guardarTopes()" novalidate>
         <div class="form-group">
@@ -127,8 +127,8 @@
           <input id="topeAsistente" name="topeAsistente" type="number" min="0" max="100" step="0.5" class="form-control"
                  [(ngModel)]="topeAsistente" [disabled]="guardandoTopes()">
         </div>
-        <button type="submit" class="btn btn-primary" [disabled]="guardandoTopes() || !topes()">
-          {{ guardandoTopes() ? 'Guardando…' : 'Guardar topes' }}
+        <button type="submit" class="btn btn-primary" [disabled]="guardandoTopes() || !topes()" [class.en-proceso]="guardandoTopes()" [attr.aria-busy]="guardandoTopes()">
+          {{ guardandoTopes() ? 'Guardando' : 'Guardar topes' }}
         </button>
       </form>
       @if (topes()?.actualizadoPor; as quien) {
@@ -148,13 +148,13 @@
       </div>
       <form class="topes" (ngSubmit)="guardarConfigEmpresa()" novalidate>
         <div class="form-group">
-          <label class="form-label" for="whatsappEmpresa">WhatsApp / Celular de Proformas</label>
+          <label class="form-label" for="whatsappEmpresa">WhatsApp / Celular de Cotizaciones</label>
           <input id="whatsappEmpresa" name="whatsappEmpresa" type="text" class="form-control"
                  placeholder="Ej. 912345678" [(ngModel)]="whatsappEmpresa" [disabled]="guardandoEmpresa()">
           <small class="muted" style="display:block;margin-top:4px;">A este número se abrirá el chat de WhatsApp al hacer clic en el botón del correo.</small>
         </div>
-        <button type="submit" class="btn btn-primary" [disabled]="guardandoEmpresa() || !configEmpresa()">
-          {{ guardandoEmpresa() ? 'Guardando…' : 'Guardar WhatsApp' }}
+        <button type="submit" class="btn btn-primary" [disabled]="guardandoEmpresa() || !configEmpresa()" [class.en-proceso]="guardandoEmpresa()" [attr.aria-busy]="guardandoEmpresa()">
+          {{ guardandoEmpresa() ? 'Guardando' : 'Guardar WhatsApp' }}
         </button>
       </form>
       @if (configEmpresa()?.actualizadoPor; as quien) {

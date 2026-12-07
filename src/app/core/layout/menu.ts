@@ -82,7 +82,7 @@ export const GRUPOS: GrupoMenu[] = [
     opciones: [
       { ruta: '/', texto: 'Tablero', icono: ICONOS.inicio },
       { ruta: '/ventas/nueva', texto: 'Nueva venta', icono: ICONOS.ventas },
-      { ruta: '/proformas/nueva', texto: 'Nueva proforma', icono: ICONOS.proformas },
+      { ruta: '/proformas/nueva', texto: 'Nueva cotización', icono: ICONOS.proformas },
       { ruta: '/servicios/ordenes/nueva', texto: 'Nueva orden de trabajo', icono: ICONOS.ordenes },
       { ruta: '/cobranza', texto: 'Registrar un cobro', icono: ICONOS.cobranza },
     ],
@@ -90,7 +90,7 @@ export const GRUPOS: GrupoMenu[] = [
   {
     id: 'comercial', titulo: 'Comercial', icono: ICONOS.comercial,
     opciones: [
-      { ruta: '/proformas', texto: 'Proformas', icono: ICONOS.proformas },
+      { ruta: '/proformas', texto: 'Cotizaciones', icono: ICONOS.proformas },
       { ruta: '/ventas', texto: 'Ventas', icono: ICONOS.ventas },
       { ruta: '/cobranza', texto: 'Cobranza', icono: ICONOS.cobranza },
       { ruta: '/reportes/cierre-mensual', texto: 'Cierre mensual', icono: ICONOS.cierreMensual },

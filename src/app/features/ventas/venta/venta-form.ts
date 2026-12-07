@@ -1,11 +1,12 @@
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, map, of, startWith, switchMap, timer } from 'rxjs';
 import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
-import { VentaService } from './venta-service';
+import { ResumenVentaPrevia, VentaService } from './venta-service';
 import { ClienteService } from '../../clientes/cliente/cliente-service';
 import { ProductoService } from '../../catalogo/producto/producto-service';
 import { VentaDirectaRequest } from './venta.model';
@@ -145,6 +146,37 @@ export class VentaFormComponent implements OnInit {
   /** Rutina elegida; solo viaja si la venta sigue teniendo equipos (si se quitan, no se programa nada). */
   readonly rutina = signal<RutinaMantenimiento | null>(null);
   private readonly rutinaAEnviar = computed(() => (this.conEquipos() ? this.rutina() : null));
+
+  private readonly valorFormulario = toSignal(this.form.valueChanges, {initialValue: this.form.getRawValue()});
+  readonly revisionResumen = signal(0);
+  private readonly solicitudResumen = computed(() => {
+    this.valorFormulario();
+    this.revisionResumen();
+    if (this.form.invalid || this.faltaTipoCambio() || this.errorFecha()
+        || this.lineas().some((_, i) => this.excedeDescuento(i))) return null;
+    return this.solicitudVenta();
+  });
+  private readonly resultadoResumen = toSignal(toObservable(this.solicitudResumen).pipe(switchMap(solicitud => {
+    const clave = JSON.stringify(solicitud);
+    if (!solicitud) return of({clave, cargando: false, datos: null as ResumenVentaPrevia | null, error: ''});
+    return timer(250).pipe(
+      switchMap(() => this.ventaService.resumenDirecta(solicitud)),
+      map(datos => ({clave, cargando: false, datos, error: ''})),
+      catchError((err: HttpErrorResponse) => of({clave, cargando: false, datos: null,
+        error: err.error?.message || 'No se pudo consultar el resumen. Revise la conexión antes de registrar la venta.'})),
+      startWith({clave, cargando: true, datos: null, error: ''}),
+    );
+  })));
+  readonly resumenVenta = computed(() => {
+    const r = this.resultadoResumen();
+    return r?.clave === JSON.stringify(this.solicitudResumen()) ? r.datos : null;
+  });
+  readonly errorResumen = computed(() => {
+    const r = this.resultadoResumen();
+    return r?.clave === JSON.stringify(this.solicitudResumen()) ? r.error : '';
+  });
+  readonly consultandoResumen = computed(() => !!this.solicitudResumen() && (!this.resultadoResumen()
+    || this.resultadoResumen()!.clave !== JSON.stringify(this.solicitudResumen()) || this.resultadoResumen()!.cargando));
 
   ngOnInit() {
     this.descuentoService.tope().subscribe({ next: (t) => this.topeDescuento.set(t) });
@@ -333,6 +365,11 @@ export class VentaFormComponent implements OnInit {
 
     const valor = this.form.getRawValue();
     const cliente = this.clientes().find((c) => c.id === Number(valor.clienteId));
+    const previa = this.resumenVenta();
+    if (!previa) {
+      this.errorMessage.set(this.errorResumen() || 'Espere a que termine la revisión de importes antes de confirmar.');
+      return;
+    }
     const lineasTexto = this.productosPorLinea()
       .map((p, i) => `  • ${p?.nombre} × ${valor.detalles[i].cantidad}`
         + (this.precioEditado(i)
@@ -347,6 +384,7 @@ export class VentaFormComponent implements OnInit {
       `Pago: ${valor.tipoPago === 'CREDITO' ? `crédito a ${valor.diasCredito} días` : 'contado'}` +
       ` en ${valor.moneda === 'DOLARES' ? 'dólares' : 'soles'}\n` +
       this.lineaTipoCambio(valor.tipoCambio) +
+      (previa.detraccion ? `Detracción ${previa.porcentaje} %: depósito al Banco de la Nación S/ ${Number(previa.depositoSoles).toFixed(2)}. Pago directo a JD: ${this.simbolo()} ${Number(previa.pagoJD).toFixed(2)}\n` : '') +
       this.lineaMantenimiento() +
       (fechaParaEnviar(valor.fechaVenta)
         ? `Fecha de la venta: ${fechaLarga(valor.fechaVenta)} (la factura sale con fecha de hoy)\n`
@@ -373,9 +411,9 @@ export class VentaFormComponent implements OnInit {
     return r ? `Mantenimiento: ${resumenRutina(r)}\n` : 'Sin rutina de mantenimiento (no se programarán visitas)\n';
   }
 
-  private guardar() {
+  private solicitudVenta(): VentaDirectaRequest {
     const valor = this.form.getRawValue();
-    const payload: VentaDirectaRequest = {
+    return {
       clienteId: Number(valor.clienteId),
       items: valor.detalles.map((l) => ({
         productoId: Number(l.productoId),
@@ -391,6 +429,10 @@ export class VentaFormComponent implements OnInit {
       rutinaMantenimiento: this.rutinaAEnviar(),
       fechaVenta: this.puedeFechaPasada() ? fechaParaEnviar(valor.fechaVenta) : null,
     };
+  }
+
+  private guardar() {
+    const payload = this.solicitudVenta();
 
     this.loading.set(true);
     this.ventaService.registrarVentaDirecta(payload).subscribe({

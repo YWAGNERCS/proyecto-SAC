@@ -195,6 +195,12 @@ export class Inicio {
       vencidas: vencidas.length,
       masAtrasada: vencidas.length ? Math.max(...vencidas.map((c) => c.diasAtraso)) : 0,
       deduccion: cuentas.reduce((s, c) => s + this.aSoles(Number(c.deduccionPendiente ?? 0), c.moneda, this.tcVenta().get(c.ventaId)), 0),
+      pagoSoles: cuentas.filter(c => c.moneda === 'SOLES').reduce((s,c) => s + Number(c.netoPorCobrar), 0),
+      pagoDolares: cuentas.filter(c => c.moneda === 'DOLARES').reduce((s,c) => s + Number(c.netoPorCobrar), 0),
+      constanciasSoles: cuentas.filter(c => c.moneda === 'SOLES').reduce((s,c) => s + Number(c.deduccionPendiente), 0),
+      constanciasDolares: cuentas.filter(c => c.moneda === 'DOLARES').reduce((s,c) => s + Number(c.deduccionPendiente), 0),
+      vencidoSoles: vencidas.filter(c => c.moneda === 'SOLES').reduce((s,c) => s + Number(c.saldo), 0),
+      vencidoDolares: vencidas.filter(c => c.moneda === 'DOLARES').reduce((s,c) => s + Number(c.saldo), 0),
     };
   });
 
@@ -225,7 +231,8 @@ export class Inicio {
   });
 
   // ── Últimos cobros y órdenes de hoy ──
-  readonly ultimosCobros = computed(() => [...this.cobros()].sort((a, b) => b.id - a.id).slice(0, 5));
+  readonly ultimosCobros = computed(() => [...this.cobros()].filter(c => c.metodoPago !== 'DETRACCION' && c.metodoPago !== 'RETENCION')
+    .sort((a, b) => b.id - a.id).slice(0, 5));
 
   readonly ordenesHoy = computed(() => this.ordenes().filter((o) => o.fechaProgramada === this.hoyIso));
   readonly tecnicosHoy = computed(() => [...new Set(this.ordenesHoy().map((o) => o.tecnico))]);

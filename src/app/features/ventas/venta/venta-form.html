@@ -189,10 +189,36 @@
         <div class="total"><span>Total</span><strong>{{ simbolo() }} {{ total() | number: '1.2-2' }}</strong></div>
       </div>
 
+      @if (consultandoResumen()) {
+        <p class="resumen-consulta en-proceso" role="status">Revisando comprobante y detracción</p>
+      }
+      @if (errorResumen()) {
+        <div class="alert alert-warning" role="alert">{{ errorResumen() }} No se ha registrado la venta.
+          <button type="button" class="btn btn-sm btn-secondary" (click)="revisionResumen.set(revisionResumen() + 1)">Volver a revisar</button>
+        </div>
+      }
+      @if (resumenVenta(); as r) {
+        <section class="resumen-detraccion" aria-labelledby="tituloResumenVenta" aria-live="polite">
+          <h3 id="tituloResumenVenta">{{ r.detraccion ? 'Detracción (' + r.porcentaje + ' %)' : 'Resumen del pago' }}</h3>
+          <p>{{ r.comprobante }} · Importes revisados antes de registrar la venta.</p>
+          <div class="resumen-detraccion-importes">
+            <div><span>Total con IGV</span><strong>{{ simbolo() }} {{ r.total | number:'1.2-2' }}</strong></div>
+            @if (r.detraccion) {
+              <div class="deposito-bn"><span>El cliente deposita en el Banco de la Nación</span><strong>S/ {{ r.depositoSoles | number:'1.2-2' }}</strong>
+                @if (r.moneda === 'DOLARES') { <small>Equivale a US$ {{ r.detraccion | number:'1.2-2' }} de esta venta.</small> }
+              </div>
+            }
+            <div><span>Pago directo a JD</span><strong>{{ simbolo() }} {{ r.pagoJD | number:'1.2-2' }}</strong></div>
+          </div>
+          <p class="resumen-detraccion-nota">{{ r.detraccion ? 'El depósito va a la cuenta de detracciones de JD. Después registre la constancia en Cobranza. Crear la venta no acredita el depósito.' : 'Esta operación no tiene detracción según su configuración actual.' }}</p>
+          <small>Vista previa: al registrar se vuelven a validar los precios y la clasificación vigentes.</small>
+        </section>
+      }
+
       <div class="d-flex justify-content-end gap-2 mt-4">
         <a routerLink="/ventas" class="btn btn-outline-secondary">Cancelar</a>
-        <button type="submit" class="btn btn-primary" [disabled]="loading()">
-          {{ loading() ? 'Registrando...' : 'Registrar Venta' }}
+        <button type="submit" class="btn btn-primary" [disabled]="loading() || consultandoResumen() || !!errorResumen()" [class.en-proceso]="loading()" [attr.aria-busy]="loading()">
+          {{ loading() ? 'Registrando' : 'Registrar Venta' }}
         </button>
       </div>
     </form>

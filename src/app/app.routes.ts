@@ -80,14 +80,14 @@ export const routes: Routes = [
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/proformas/proforma/proforma-list').then((m) => m.ProformaListComponent),
-        title: 'Proformas — SGE-JD',
+        title: 'Cotizaciones — SGE-JD',
       },
       {
         path: 'proformas/nueva',
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/proformas/proforma/proforma-form').then((m) => m.ProformaFormComponent),
-        title: 'Nueva proforma — SGE-JD',
+        title: 'Nueva cotización — SGE-JD',
       },
       // ── Ventas ─────────────────────────────────────────
       {

@@ -116,11 +116,21 @@
   <!-- Por cobrar y curva de cobros -->
   <section class="tarjeta zona-cobrar">
     <div class="tarjeta-cabecera">
-      <div><h2>Por cobrar</h2><p>{{ porCobrar().cuentas }} {{ porCobrar().cuentas === 1 ? 'venta a crédito' : 'ventas a crédito' }}</p></div>
+      <div><h2>Pagos y constancias pendientes</h2><p>{{ porCobrar().cuentas }} {{ porCobrar().cuentas === 1 ? 'venta a crédito' : 'ventas a crédito' }}</p></div>
       <a routerLink="/cobranza" class="ir" aria-label="Ir a Cobranza"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.flecha" /></svg></a>
     </div>
-    <p class="centrado mini-titulo">Saldo total</p>
-    <strong class="cifra cifra-grande centrado">S/ {{ partes(porCobrar().total).entero }}<span>{{ partes(porCobrar().total).decimales }}</span></strong>
+    <div class="pagos">
+      <a routerLink="/cobranza" [queryParams]="{ pendiente: 'PAGO_JD' }">
+        <span>Pago pendiente a JD</span><strong>S/ {{ porCobrar().pagoSoles | number:'1.2-2' }}</strong>
+        @if (porCobrar().pagoDolares > 0) { <strong>US$ {{ porCobrar().pagoDolares | number:'1.2-2' }}</strong> }
+        <small>Dinero por recibir directamente.</small>
+      </a>
+      <a routerLink="/cobranza" [queryParams]="{ pendiente: 'CONSTANCIA' }">
+        <span>Constancias por acreditar</span><strong>S/ {{ porCobrar().constanciasSoles | number:'1.2-2' }}</strong>
+        @if (porCobrar().constanciasDolares > 0) { <strong>US$ {{ porCobrar().constanciasDolares | number:'1.2-2' }}</strong> }
+        <small>Detracciones y retenciones pendientes.</small>
+      </a>
+    </div>
     <svg class="curva" viewBox="0 0 300 110" preserveAspectRatio="none" role="img" aria-label="Cobrado por semana en las últimas 10 semanas">
       <defs>
         <linearGradient id="relleno-curva" x1="0" y1="0" x2="0" y2="1">
@@ -133,7 +143,7 @@
     </svg>
     <p class="nota centrado">Cobrado por semana · últimas 10 semanas</p>
     <div class="acciones-tarjeta">
-      <a routerLink="/cobranza" class="btn btn-primary">Registrar cobro</a>
+      <a routerLink="/cobranza" class="btn btn-primary">Revisar pendientes</a>
       <a routerLink="/cobranza" [queryParams]="{ vencidas: 1 }" class="pildora">Ver vencidas</a>
     </div>
   </section>
@@ -173,15 +183,14 @@
   <section class="tarjeta zona-vencido">
     <div class="titulo-con-icono">
       <span class="icono-caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.cobranza" /></svg></span>
-      <div><h2>Crédito vencido</h2><p>{{ porCobrar().vencidas ? 'La más atrasada: ' + porCobrar().masAtrasada + ' día(s)' : 'Ninguna cuenta vencida' }}</p></div>
+      <div><h2>Saldo total vencido</h2><p>{{ porCobrar().vencidas ? 'La más atrasada: ' + porCobrar().masAtrasada + ' día(s)' : 'Ninguna cuenta vencida' }}</p></div>
     </div>
     <div class="vencido-cifra">
-      <strong class="cifra cifra-grande">S/ {{ partes(porCobrar().vencido).entero }}<span>{{ partes(porCobrar().vencido).decimales }}</span></strong>
+      <strong class="cifra cifra-grande">S/ {{ partes(porCobrar().vencidoSoles).entero }}<span>{{ partes(porCobrar().vencidoSoles).decimales }}</span></strong>
       <span class="variacion" [class.negativa]="porCobrar().vencidas > 0">{{ porCobrar().vencidas }} {{ porCobrar().vencidas === 1 ? 'cuenta' : 'cuentas' }}</span>
     </div>
-    @if (porCobrar().deduccion > 0) {
-      <p class="nota">Detracción o retención por acreditar: S/ {{ porCobrar().deduccion | number: '1.2-2' }}</p>
-    }
+    @if (porCobrar().vencidoDolares > 0) { <p class="nota">Además, US$ {{ porCobrar().vencidoDolares | number:'1.2-2' }} vencidos.</p> }
+    <p class="nota">Incluye pagos a JD y constancias vencidas. Las monedas se muestran por separado.</p>
 
     <a routerLink="/servicios/ordenes" class="subtarjeta">
       <div class="tarjeta-cabecera">
@@ -209,7 +218,7 @@
 <section class="bienvenida">
   <span class="bienvenida-icono" aria-hidden="true"><app-icono nombre="copo" [tamano]="30" /></span>
   <h1>Bienvenido a SGE-JD</h1>
-  <p>Sistema de Gestión Empresarial de JD Refrigeración: proformas, ventas, cobranza, servicios técnicos y postventa en un solo lugar.</p>
+  <p>Sistema de Gestión Empresarial de JD Refrigeración: cotizaciones, ventas, cobranza, servicios técnicos y postventa en un solo lugar.</p>
   <button type="button" class="btn btn-primary" (click)="auth.iniciarLogin('/')">Iniciar sesión</button>
 </section>
 }

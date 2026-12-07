@@ -50,7 +50,7 @@ export class VentaService {
   }
 
   /** @param rutina "Implementar rutinas de mantenimiento" (null = la venta no programa visitas) */
-  netoCredito(id:number) { return this.http.get<{neto:number}>(this.api.buildUrl(`${this.endpoint}/desde-proforma/${id}/credito`)); }
+  netoCredito(id:number) { return this.http.get<ResumenConversion>(this.api.buildUrl(`${this.endpoint}/desde-proforma/${id}/credito`)); }
   /** fechaVenta: fecha real de la venta (AAAA-MM-DD) o null para hoy (auditoría M3). */
   convertirDesdeProforma(proformaId: number, tipoPago: string, diasCredito?: number, rutina: RutinaMantenimiento | null = null,
                          fechaVenta: string | null = null, cuotas: {vencimiento:string;monto:number}[] | null = null) {
@@ -65,6 +65,10 @@ export class VentaService {
     return this.http.post<VentaResponse>(this.api.buildUrl(`${this.endpoint}/directa`), request);
   }
 
+  resumenDirecta(request: VentaDirectaRequest) {
+    return this.http.post<ResumenVentaPrevia>(this.api.buildUrl(`${this.endpoint}/directa/resumen`), request);
+  }
+
   listarPagosAtrasados() {
     return this.http.get<VentaResponse[]>(this.api.buildUrl(`${this.endpoint}/pagos-atrasados`));
   }
@@ -77,4 +81,12 @@ export class VentaService {
   anular(id: number, motivo: string) {
     return this.http.patch<VentaResponse>(this.api.buildUrl(`${this.endpoint}/${id}/anular`), { motivo });
   }
+}
+
+export interface ResumenVentaPrevia {
+  total: number; comprobante: 'Factura' | 'Boleta'; moneda: 'SOLES' | 'DOLARES';
+  porcentaje: number | null; detraccion: number | null; depositoSoles: number | null; pagoJD: number;
+}
+export interface ResumenConversion {
+  total: number; neto: number; deduccion: number | null; porcentaje: number | null; depositoSoles: number | null;
 }

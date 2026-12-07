@@ -64,8 +64,8 @@ export interface RecordatorioEstado {
             />
           </div>
         </div>
-        <button class="btn btn-primary" [disabled]="ocupado()">
-          {{ ocupado() ? 'Guardando…' : 'Guardar recordatorio' }}
+        <button class="btn btn-primary" [disabled]="ocupado()" [class.en-proceso]="ocupado()" [attr.aria-busy]="ocupado()">
+          {{ ocupado() ? 'Guardando' : 'Guardar recordatorio' }}
         </button>
       </form>
       @if (estado(); as r) {

@@ -37,8 +37,8 @@
           aria-describedby="ayuda-tasa"
         />
       </div>
-      <button class="btn btn-primary" [disabled]="cargando() || exportando()">
-        {{ cargando() ? 'Consultando…' : 'Consultar' }}
+      <button class="btn btn-primary" [disabled]="cargando() || exportando()" [class.en-proceso]="cargando()" [attr.aria-busy]="cargando()">
+        {{ cargando() ? 'Consultando' : 'Consultar' }}
       </button>
       <button
         type="button"
@@ -76,6 +76,18 @@
     registrado en compras requiere revisión. No es una declaración ni el impuesto definitivo a
     pagar.
   </div>
+  <details class="revision-lucy card">
+    <summary>Revisión con Lucy antes de declarar · pendiente de validación contable</summary>
+    <p>Compare un mes real con el Excel revisado por Lucy. Este reporte prepara información; no presenta la declaración ni confirma el impuesto definitivo.</p>
+    <ol>
+      <li><strong>Compras y crédito fiscal:</strong> identificar qué comprobantes y qué importes de IGV puede utilizar. El IGV registrado no equivale automáticamente a crédito fiscal validado.</li>
+      <li><strong>Notas de crédito:</strong> confirmar el periodo de cada nota y el documento que corrige. Revisar que su descuento no se cuente dos veces.</li>
+      <li><strong>Saldos anteriores:</strong> pedir el saldo a favor del mes previo y su sustento. No se aplica automáticamente en esta estimación.</li>
+      <li><strong>Detracciones:</strong> conciliar las constancias con el Banco de la Nación. Su depósito y el pago posterior de impuestos son operaciones distintas.</li>
+      <li><strong>Conciliación final:</strong> comparar ventas, compras, IGV, ingresos netos, tasa de renta y total con el Excel de Lucy; documentar las diferencias.</li>
+    </ol>
+    <p>Las casillas de selección del reporte sirven para exportar información. Seleccionar un producto o compra no valida su tratamiento tributario.</p>
+  </details>
   @for (c of r.cuadros ?? []; track c.moneda) {
     @if (c.moneda === 'SOLES' || c.ventasConIgv !== 0 || c.comprasConIgv !== 0) {
       <section class="cuadros-mes" [attr.aria-label]="'Cuadros mensuales de ' + c.moneda">

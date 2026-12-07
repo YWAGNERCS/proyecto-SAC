@@ -26,6 +26,9 @@ type ItemForm = FormGroup<{
   /** Precio editado (auditoría M1) en la moneda de la proforma; null = el de catálogo. */
   precioEditado: FormControl<number | null>;
   motivoPrecio: FormControl<string>;
+  ambiente: FormControl<string>;
+  unidadMedida: FormControl<string>;
+  descripcionAmpliada: FormControl<string>;
 }>;
 
 /** Formulario reactivo cabecera-detalle (como VentaForm, S9): los ítems son un FormArray. */
@@ -33,7 +36,8 @@ type ItemForm = FormGroup<{
   selector: 'app-proforma-form',
   standalone: true,
   imports: [SelectBuscableDirective, IconoComponent, CommonModule, ReactiveFormsModule, RouterLink, ClienteFormComponent, EditarPrecioComponent],
-  templateUrl: './proforma-form.html'
+  templateUrl: './proforma-form.html',
+  styleUrl: './proforma-form.css'
 })
 export class ProformaFormComponent implements OnInit {
   private fb = inject(FormBuilder);
@@ -59,6 +63,8 @@ export class ProformaFormComponent implements OnInit {
   loading = signal<boolean>(false);
   /** Diálogo "Nuevo cliente": registrar al cliente sin salir de la proforma. */
   creandoCliente = signal(false);
+  leyendoFirma = signal(false);
+  errorFirma = signal('');
 
   /** Descuento entre 0 y el tope del usuario (el tope llega del backend después de crear el formulario). */
   private readonly dentroDelTope = (control: AbstractControl): ValidationErrors | null => {
@@ -71,6 +77,13 @@ export class ProformaFormComponent implements OnInit {
     moneda: ['SOLES'],
     diasVigencia: [15, [Validators.min(1)]],
     condicionesPago: ['', [Validators.maxLength(1000)]],
+    cotizacion: this.fb.nonNullable.group({
+      atencion: ['', Validators.maxLength(150)], referencia: ['', Validators.maxLength(250)],
+      alcance: ['', Validators.maxLength(2000)], exclusiones: ['', Validators.maxLength(2000)],
+      plazoEntrega: ['', Validators.maxLength(250)], plazoEjecucion: ['', Validators.maxLength(250)],
+      garantia: ['', Validators.maxLength(1000)], firmante: ['', Validators.maxLength(150)],
+      cargo: ['', Validators.maxLength(100)], firmaImagen: [''],
+    }),
     tipoCambio: [null as number | null, [Validators.min(1)]],
     items: this.fb.array<ItemForm>([], [Validators.minLength(1)]),
   });
@@ -79,19 +92,24 @@ export class ProformaFormComponent implements OnInit {
   readonly nuevoItem = this.fb.nonNullable.group({
     productoId: [null as number | null],
     cantidad: [1, [Validators.min(1)]],
+    ambiente: ['', Validators.maxLength(80)],
+    unidadMedida: ['Unid.', Validators.maxLength(30)],
   });
 
   get items() {
     return this.form.controls.items;
   }
 
-  private crearItem(productoId: number, cantidad: number): ItemForm {
+  private crearItem(productoId: number, cantidad: number, ambiente = '', unidadMedida = 'Unid.'): ItemForm {
     return this.fb.nonNullable.group({
       productoId: [productoId],
       cantidad: [cantidad, [Validators.min(1)]],
       descuentoPorcentaje: [0, [this.dentroDelTope]],
       precioEditado: [null as number | null],
       motivoPrecio: [''],
+      ambiente: [ambiente, Validators.maxLength(80)],
+      unidadMedida: [unidadMedida, Validators.maxLength(30)],
+      descripcionAmpliada: [this.producto(productoId)?.descripcion ?? '', Validators.maxLength(2000)],
     });
   }
 
@@ -161,19 +179,48 @@ export class ProformaFormComponent implements OnInit {
   }
 
   agregarItem() {
-    const { productoId, cantidad } = this.nuevoItem.getRawValue();
-    if (!productoId || !cantidad || cantidad <= 0) {
+    const { productoId, cantidad, ambiente, unidadMedida } = this.nuevoItem.getRawValue();
+    if (!productoId || !cantidad || cantidad <= 0 || this.nuevoItem.invalid) {
       return;
     }
 
-    const existente = this.items.controls.find(i => i.controls.productoId.value === productoId);
+    const existente = this.items.controls.find(i => i.controls.productoId.value === productoId
+      && i.controls.ambiente.value === ambiente.trim() && i.controls.unidadMedida.value === unidadMedida.trim()
+      && i.controls.descripcionAmpliada.value === (this.producto(productoId)?.descripcion ?? '')
+      && i.controls.precioEditado.value === null && i.controls.descuentoPorcentaje.value === 0);
     if (existente) {
       existente.controls.cantidad.setValue(existente.controls.cantidad.value + cantidad);
     } else {
-      this.items.push(this.crearItem(productoId, cantidad));
+      this.items.push(this.crearItem(productoId, cantidad, ambiente.trim(), unidadMedida.trim()));
     }
 
-    this.nuevoItem.reset({ productoId: null, cantidad: 1 });
+    this.nuevoItem.reset({ productoId: null, cantidad: 1, ambiente, unidadMedida });
+  }
+
+  cargarFirma(evento: Event) {
+    const entrada = evento.target as HTMLInputElement;
+    const archivo = entrada.files?.[0];
+    this.errorFirma.set('');
+    if (!archivo) return;
+    if (!['image/png', 'image/jpeg'].includes(archivo.type) || archivo.size > 250 * 1024) {
+      this.errorFirma.set('Seleccione una firma PNG o JPG de hasta 250 KB.');
+      entrada.value = '';
+      return;
+    }
+    this.leyendoFirma.set(true);
+    const lector = new FileReader();
+    lector.onload = () => {
+      this.form.controls.cotizacion.controls.firmaImagen.setValue(String(lector.result));
+      this.leyendoFirma.set(false);
+    };
+    lector.onerror = () => { this.errorFirma.set('No se pudo leer la imagen. Selecciónela nuevamente.'); this.leyendoFirma.set(false); };
+    lector.readAsDataURL(archivo);
+  }
+
+  quitarFirma(entrada: HTMLInputElement) {
+    this.form.controls.cotizacion.controls.firmaImagen.setValue('');
+    this.errorFirma.set('');
+    entrada.value = '';
   }
 
   eliminarItem(index: number) {
@@ -205,6 +252,7 @@ export class ProformaFormComponent implements OnInit {
   }
 
   guardar() {
+    if (this.loading() || this.leyendoFirma()) return;
     this.errorMessage.set('');
     const v = this.form.getRawValue();
 
@@ -218,7 +266,17 @@ export class ProformaFormComponent implements OnInit {
       return;
     }
     if (v.items.length === 0) {
-      this.mostrarError('Debe agregar al menos un ítem a la proforma.');
+      this.mostrarError('Debe agregar al menos un ítem a la cotización.');
+      return;
+    }
+    if (this.form.controls.cotizacion.invalid || this.items.controls.some(i =>
+      i.controls.ambiente.invalid || i.controls.unidadMedida.invalid || i.controls.descripcionAmpliada.invalid)) {
+      this.form.markAllAsTouched();
+      this.mostrarError('Revise la longitud de los datos de cotización y las descripciones de los ítems.');
+      return;
+    }
+    if (v.cotizacion.firmaImagen && !v.cotizacion.firmante.trim()) {
+      this.mostrarError('Indique el nombre del responsable de la firma.');
       return;
     }
     const fueraDeTope = this.items.controls.find(i => i.controls.descuentoPorcentaje.invalid);
@@ -242,6 +300,7 @@ export class ProformaFormComponent implements OnInit {
     const payload: ProformaRequest = {
       clienteId: v.clienteId,
       condicionesPago: v.condicionesPago.trim() || null,
+      cotizacion: Object.fromEntries(Object.entries(v.cotizacion).map(([k, valor]) => [k, valor.trim() || null])),
       moneda: v.moneda,
       diasVigencia: v.diasVigencia || 15,
       tipoCambio: v.tipoCambio || null,
@@ -250,7 +309,9 @@ export class ProformaFormComponent implements OnInit {
         cantidad: i.cantidad,
         descuentoPorcentaje: i.descuentoPorcentaje ?? 0,
         precioUnitario: i.precioEditado,
-        motivoPrecio: i.precioEditado !== null ? i.motivoPrecio : null
+        motivoPrecio: i.precioEditado !== null ? i.motivoPrecio : null,
+        ambiente: i.ambiente.trim() || null, unidadMedida: i.unidadMedida.trim() || null,
+        descripcionAmpliada: i.descripcionAmpliada.trim(),
       }))
     };
 
@@ -262,8 +323,8 @@ export class ProformaFormComponent implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);
-        console.error('Error al guardar proforma:', err);
-        const msg = err.error?.message || err.message || 'Error al procesar la proforma en el servidor.';
+        console.error('Error al guardar cotización:', err);
+        const msg = err.error?.message || err.message || 'Error al procesar la cotización en el servidor.';
         this.mostrarError(msg);
       }
     });

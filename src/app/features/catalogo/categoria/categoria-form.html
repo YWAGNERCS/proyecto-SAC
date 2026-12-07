@@ -12,8 +12,8 @@
     }
 
     @if (loading()) {
-      <div class="alert alert-info">
-        <span>⏳</span> Procesando solicitud, por favor espere...
+      <div class="alert alert-info en-proceso" role="status" aria-live="polite" aria-busy="true">
+        Procesando solicitud
       </div>
     }
 
@@ -59,8 +59,10 @@
           type="submit" 
           class="btn btn-primary" 
           [disabled]="loading() || errorCarga() || form.invalid"
+          [class.en-proceso]="loading()"
+          [attr.aria-busy]="loading()"
         >
-          {{ id() ? 'Actualizar Categoría' : 'Guardar Categoría' }}
+          {{ loading() ? 'Procesando' : id() ? 'Actualizar Categoría' : 'Guardar Categoría' }}
         </button>
       </div>
     </form>

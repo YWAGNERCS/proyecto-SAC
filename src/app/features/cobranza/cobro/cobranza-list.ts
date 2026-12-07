@@ -11,6 +11,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { forkJoin } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { CobranzaService } from './cobranza-service';
+import { textoRecordatorio } from './recordatorio-cobranza';
 import { Cobro, CuentaPorCobrar, Devolucion, METODOS_PAGO, MetodoPago, MonedaCobro } from './cobranza.model';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ClienteService } from '../../clientes/cliente/cliente-service';
@@ -84,6 +85,7 @@ export class CobranzaListComponent implements OnInit {
   // Filtros que se aplican en pantalla (sin volver a pedir al servidor)
   busqueda = signal('');
   soloVencidas = signal(false);
+  tipoPendiente = signal<'TODOS' | 'PAGO_JD' | 'CONSTANCIA'>('TODOS');
   desde = signal('');
   hasta = signal('');
   metodo = signal<MetodoPago | ''>('');
@@ -109,6 +111,8 @@ export class CobranzaListComponent implements OnInit {
         return {
           moneda,
           porCobrar: deMoneda.reduce((s, c) => s + Number(c.saldo), 0),
+          pagoJD: deMoneda.reduce((s, c) => s + Number(c.netoPorCobrar), 0),
+          constancias: deMoneda.reduce((s, c) => s + Number(c.deduccionPendiente), 0),
           vencido: deMoneda.filter((c) => c.diasAtraso > 0).reduce((s, c) => s + Number(c.saldo), 0),
           cantidad: deMoneda.length,
         };
@@ -124,12 +128,26 @@ export class CobranzaListComponent implements OnInit {
     const texto = this.busqueda().trim().toLowerCase();
     const filtradas = this.cuentas().filter((c) =>
       (!this.soloVencidas() || c.diasAtraso > 0) &&
+      (this.tipoPendiente() !== 'PAGO_JD' || Number(c.netoPorCobrar) > 0) &&
+      (this.tipoPendiente() !== 'CONSTANCIA' || Number(c.deduccionPendiente) > 0) &&
       (!texto || c.clienteNombre.toLowerCase().includes(texto) || String(c.ventaId).includes(texto)
         || (c.comprobante ?? '').toLowerCase().includes(texto)));
     return ordenarLista(filtradas, this.ordenCuentas(), ORDEN_CUENTAS);
   });
 
   readonly cuentasVencidas = computed(() => this.cuentas().filter((c) => c.diasAtraso > 0).length);
+  readonly cuentasPagoJD = computed(() => this.cuentas().filter((c) => Number(c.netoPorCobrar) > 0).length);
+  readonly cuentasConstancia = computed(() => this.cuentas().filter((c) => Number(c.deduccionPendiente) > 0).length);
+
+  mostrarPendientes(tipo: 'TODOS' | 'PAGO_JD' | 'CONSTANCIA', vencidas = false) {
+    this.cambiarVista('POR_COBRAR');
+    this.tipoPendiente.set(tipo);
+    this.soloVencidas.set(vencidas);
+  }
+
+  nombreDeduccion(c: CuentaPorCobrar): string {
+    return c.tipoDeduccion === 'RETENCION' ? 'retención' : 'detracción';
+  }
 
   /** Antigüedad de saldos: cuánto se debe según los días de atraso, por moneda. */
   readonly antiguedad = computed(() => {
@@ -148,7 +166,8 @@ export class CobranzaListComponent implements OnInit {
 
   /** Lo cobrado en el mes en curso (fecha del pago), por moneda. */
   readonly cobradoMes = computed(() => {
-    const delMes = this.cobros().filter((c) => c.estado !== 'ANULADO' && c.fecha >= this.inicioMes);
+    const delMes = this.cobros().filter((c) => c.estado !== 'ANULADO' && c.fecha >= this.inicioMes
+      && c.metodoPago !== 'DETRACCION' && c.metodoPago !== 'RETENCION');
     const suma = (m: MonedaCobro) => delMes.filter((c) => c.moneda === m).reduce((s, c) => s + Number(c.montoTotal), 0);
     return { cantidad: delMes.length, soles: suma('SOLES'), dolares: suma('DOLARES') };
   });
@@ -215,6 +234,8 @@ export class CobranzaListComponent implements OnInit {
     if (this.route.snapshot.queryParamMap.get('vista') === 'DEVOLUCIONES') this.vista.set('DEVOLUCIONES');
     // Desde los avisos de la barra, con ?vencidas=1, se abre filtrado a las cuentas vencidas
     if (this.route.snapshot.queryParamMap.get('vencidas') === '1') this.soloVencidas.set(true);
+    const pendiente = this.route.snapshot.queryParamMap.get('pendiente');
+    if (pendiente === 'PAGO_JD' || pendiente === 'CONSTANCIA') this.tipoPendiente.set(pendiente);
     this.clienteService.listarTodos().subscribe({ next: (data: Cliente[]) => this.clientes.set(data) });
     this.cargar();
   }
@@ -247,7 +268,7 @@ export class CobranzaListComponent implements OnInit {
   }
 
   /** Saldo por cobrar (o la parte vencida) de una moneda; 0 si no hay ventas en ella. */
-  totalMoneda(moneda: MonedaCobro, campo: 'porCobrar' | 'vencido'): number {
+  totalMoneda(moneda: MonedaCobro, campo: 'porCobrar' | 'vencido' | 'pagoJD' | 'constancias'): number {
     return this.totales().find((t) => t.moneda === moneda)?.[campo] ?? 0;
   }
 
@@ -270,13 +291,7 @@ export class CobranzaListComponent implements OnInit {
     const telefono = (this.clientes().find((x) => x.id === c.clienteId)?.telefono ?? '').replace(/\D/g, '');
     if (telefono.length < 9) return null;
     const numero = telefono.length === 9 ? '51' + telefono : telefono;
-    const documento = c.comprobante ? `del comprobante ${c.comprobante}` : `de la venta #${c.ventaId}`;
-    const vence = c.diasAtraso > 0
-      ? `venció el ${c.fechaLimitePago} (${c.diasAtraso} día(s) de atraso)`
-      : `vence el ${c.fechaLimitePago}`;
-    const texto = `Hola, ${c.clienteNombre}. Le saludamos de JD Refrigeración. Le recordamos que el saldo de `
-      + `${this.simbolo(c.moneda)} ${Number(c.saldo).toFixed(2)} ${documento} ${vence}. `
-      + `Si ya realizó el pago, por favor envíenos el comprobante. ¡Gracias!`;
+    const texto = textoRecordatorio(c);
     return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
   }
 
@@ -352,6 +367,12 @@ export class CobranzaListComponent implements OnInit {
       return;
     }
     const v = this.cobroForm.getRawValue();
+    if ((v.metodoPago === 'DETRACCION' || v.metodoPago === 'RETENCION') && !v.referencia.trim()) {
+      this.errorDialogo.set(v.metodoPago === 'DETRACCION'
+        ? 'Indique el N° de la constancia de depósito de la detracción.'
+        : 'Indique el N° del comprobante de retención.');
+      return;
+    }
     const abonos = v.abonos
       .filter((a) => (a.monto ?? 0) > 0)
       .map((a) => ({ ventaId: a.ventaId, monto: Math.round(Number(a.monto) * 100) / 100,
@@ -508,6 +529,10 @@ export class CobranzaListComponent implements OnInit {
     if (err.status === 0) return 'No hay conexión con el servidor. Revise que el backend esté encendido.';
     const errores = err.error?.errores as Record<string, string> | undefined;
     if (errores) return Object.values(errores).join(' · ');
-    return err.error?.message ?? porDefecto;
+    if (typeof err.error?.message === 'string' && err.error.message.trim()) return err.error.message;
+    if (err.status === 401) return 'Su sesión venció. Inicie sesión de nuevo antes de registrar el cobro.';
+    if (err.status === 403) return 'Su usuario no tiene permiso para esta operación.';
+    if (err.status >= 500) return 'El servidor no pudo completar la solicitud. Revise el historial de cobros antes de volver a intentarlo.';
+    return porDefecto;
   }
 }

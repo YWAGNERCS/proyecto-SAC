@@ -1,5 +1,12 @@
 import { Cliente } from '../../clientes/cliente/cliente.model';
 
+export interface DatosCotizacion {
+  atencion?: string | null; referencia?: string | null;
+  alcance?: string | null; exclusiones?: string | null;
+  plazoEntrega?: string | null; plazoEjecucion?: string | null; garantia?: string | null;
+  firmante?: string | null; cargo?: string | null; firmaImagen?: string | null; tieneFirma?: boolean;
+}
+
 export interface ProformaItemDTO {
   productoId: number;
   cantidad: number;
@@ -8,10 +15,12 @@ export interface ProformaItemDTO {
   /** Precio editado en la moneda de la proforma (solo sube, con motivo y permiso); sin él, el de catálogo. */
   precioUnitario?: number | null;
   motivoPrecio?: string | null;
+  ambiente?: string | null; unidadMedida?: string | null; descripcionAmpliada?: string | null;
 }
 
 // Modelo que devuelve el Backend (para la Lista)
 export interface ProformaResponse {
+  cotizacion?: DatosCotizacion | null;
   condicionesPago?: string | null;
   id: number;
   clienteNombre?: string;
@@ -36,7 +45,8 @@ export interface ProformaResponse {
     /** Equipo de climatización o refrigeración: al convertir se ofrece la rutina de mantenimiento. */
     requiereMantenimiento?: boolean;
     /** Precio editado al cotizar (auditoría M1): el de catálogo, quién y por qué; null = de catálogo. */
-    precioCatalogo?: number | null; precioEditadoPor?: string | null; motivoPrecio?: string | null }[];
+    precioCatalogo?: number | null; precioEditadoPor?: string | null; motivoPrecio?: string | null;
+    ambiente?: string | null; unidadMedida?: string | null; descripcionAmpliada?: string | null }[];
 }
 
 /** Resultado de "Enviar": SIMULADO = WhatsApp aún no se envía de verdad (solo queda registrado). */
@@ -48,6 +58,7 @@ export interface ResultadoEnvio {
 
 // Modelo que recibe el Backend (para Crear/Editar)
 export interface ProformaRequest {
+  cotizacion?: DatosCotizacion | null;
   condicionesPago?: string | null;
   clienteId: number | null;
   moneda: string;

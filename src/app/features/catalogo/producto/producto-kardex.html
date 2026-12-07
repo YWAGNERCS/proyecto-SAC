@@ -6,9 +6,9 @@
       <p class="texto-muted" style="margin: 4px 0 0 0;">{{ k.producto }}{{ k.categoria ? ' · ' + k.categoria : '' }}</p>
     }
   </div>
-  <button class="btn btn-secondary" (click)="exportarExcel()" [disabled]="exportando() || !kardex()">
+  <button class="btn btn-secondary" (click)="exportarExcel()" [disabled]="exportando() || !kardex()" [class.en-proceso]="exportando()" [attr.aria-busy]="exportando()">
     @if (!exportando()) { <app-icono nombre="descargar" /> }
-      {{ exportando() ? 'Generando…' : 'Exportar a Excel' }}
+      {{ exportando() ? 'Generando' : 'Exportar a Excel' }}
   </button>
 </div>
 

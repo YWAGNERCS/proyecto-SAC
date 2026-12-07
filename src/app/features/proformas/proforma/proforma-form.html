@@ -1,6 +1,6 @@
 <div class="card card-form" style="--ancho-form: 850px">
     <div class="card-header">
-        <h2>Nueva Proforma</h2>
+        <h2>Nueva Cotización</h2>
         <p style="margin: 4px 0 0 0; opacity: 0.9; font-size: 0.88rem;">Complete la información de cabecera y agregue los ítems correspondientes</p>
     </div>
     <div class="card-body">
@@ -22,7 +22,7 @@
                             </option>
                         </select>
                         <button type="button" class="btn btn-outline-secondary btn-nuevo-cliente" (click)="creandoCliente.set(true)"
-                                title="Registrar un cliente nuevo sin salir de la proforma (busca el RUC o DNI en SUNAT/RENIEC)">
+                                title="Registrar un cliente nuevo sin salir de la cotización (busca el RUC o DNI en SUNAT/RENIEC)">
                             <app-icono nombre="nuevo" [tamano]="16" /> Nuevo cliente
                         </button>
                     </div>
@@ -45,7 +45,7 @@
                     <input id="tcInput" type="number" step="0.001" min="1" class="form-control" formControlName="tipoCambio">
                 </div>
                 <div class="col-md-9 mb-3" style="display: flex; align-items: flex-end;">
-                    <small style="color: var(--text-muted);">{{ avisoTipoCambio() }} · Los productos en otra moneda se convierten a la moneda de la proforma con este valor, que queda fijo: al convertirla en venta se respeta el monto cotizado.</small>
+                    <small style="color: var(--text-muted);">{{ avisoTipoCambio() }} · Los productos en otra moneda se convierten a la moneda de la cotización con este valor, que queda fijo: al convertirla en venta se respeta el monto cotizado.</small>
                 </div>
             </div>
 
@@ -54,7 +54,61 @@
                 <textarea id="condicionesPago" class="form-control" formControlName="condicionesPago"
                           rows="3" maxlength="1000" aria-describedby="ayudaCondicionesPago"
                           placeholder="Ej. 60 % de adelanto y 40 % a la entrega. Crédito a 60 días desde la emisión de la factura."></textarea>
-                <small id="ayudaCondicionesPago" class="text-muted">Escriba el acuerdo con este cliente. Se incluirá en el PDF de esta proforma. Máximo 1000 caracteres.</small>
+                <small id="ayudaCondicionesPago" class="text-muted">Escriba el acuerdo con este cliente. Se incluirá en el PDF de esta cotización. Máximo 1000 caracteres.</small>
+            </div>
+            <div formGroupName="cotizacion">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label" for="cotAtencion">Atención (opcional)</label>
+                        <input id="cotAtencion" class="form-control" formControlName="atencion" maxlength="150" placeholder="Persona que recibirá la cotización">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label" for="cotReferencia">Referencia / proyecto (opcional)</label>
+                        <input id="cotReferencia" class="form-control" formControlName="referencia" maxlength="250" placeholder="Ej. Oficina 703 - mantenimiento preventivo">
+                    </div>
+                </div>
+                <details class="datos-cotizacion">
+                    <summary>Alcance y condiciones del trabajo (opcional)</summary>
+                    <label class="form-label" for="cotAlcance">Alcance del trabajo</label>
+                    <textarea id="cotAlcance" class="form-control" formControlName="alcance" rows="3" maxlength="2000" placeholder="Actividades incluidas en la cotización"></textarea>
+                    <label class="form-label" for="cotExclusiones">No incluye / exclusiones</label>
+                    <textarea id="cotExclusiones" class="form-control" formControlName="exclusiones" rows="2" maxlength="2000" placeholder="Piezas, reparaciones o trabajos que se cotizarán por separado"></textarea>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label class="form-label" for="cotEntrega">Plazo de entrega</label>
+                            <input id="cotEntrega" class="form-control" formControlName="plazoEntrega" maxlength="250" placeholder="Ej. Equipos de entrega inmediata">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="cotEjecucion">Plazo de ejecución</label>
+                            <input id="cotEjecucion" class="form-control" formControlName="plazoEjecucion" maxlength="250" placeholder="Ej. 10 días desde la aprobación">
+                        </div>
+                    </div>
+                    <label class="form-label" for="cotGarantia">Garantía y condiciones</label>
+                    <textarea id="cotGarantia" class="form-control" formControlName="garantia" rows="2" maxlength="1000" placeholder="Indique el plazo y las condiciones que acuerden con el cliente"></textarea>
+                </details>
+                <details class="datos-cotizacion">
+                    <summary>Firma del responsable (opcional)</summary>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label class="form-label" for="cotFirmante">Nombre del responsable</label>
+                            <input id="cotFirmante" class="form-control" formControlName="firmante" maxlength="150">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="cotCargo">Cargo</label>
+                            <input id="cotCargo" class="form-control" formControlName="cargo" maxlength="100">
+                        </div>
+                    </div>
+                    <label class="form-label" for="cotFirma">Imagen de firma autorizada</label>
+                    <input #archivoFirma id="cotFirma" type="file" class="form-control" accept="image/png,image/jpeg" (change)="cargarFirma($event)" [disabled]="leyendoFirma()">
+                    <small class="text-muted">PNG o JPG de hasta 250 KB y 2500 píxeles por lado. Sin imagen, se deja una línea para firmar a mano. Es una firma visual, no la firma digital tributaria.</small>
+                    @if (errorFirma()) { <p class="error-text" role="alert">{{ errorFirma() }}</p> }
+                    @if (form.controls.cotizacion.controls.firmaImagen.value; as firma) {
+                        <div class="firma-previa">
+                            <img [src]="firma" alt="Vista previa de la firma seleccionada">
+                            <button class="btn btn-outline-secondary" type="button" (click)="quitarFirma(archivoFirma)">Quitar imagen</button>
+                        </div>
+                    }
+                </details>
             </div>
             <hr>
             <h4 style="font-weight: 700; margin-bottom: 12px;">Detalle de Ítems</h4>
@@ -79,6 +133,18 @@
                 </div>
             </div>
 
+            <div class="row mb-3">
+                <div class="col-md-8">
+                    <label class="form-label" for="nuevoAmbiente">Ambiente de los ítems a agregar (opcional)</label>
+                    <input id="nuevoAmbiente" class="form-control" [formControl]="nuevoItem.controls.ambiente" maxlength="80" placeholder="Ej. Oficina 1 - Manualidades">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="nuevaUnidad">Unidad de medida</label>
+                    <input id="nuevaUnidad" class="form-control" [formControl]="nuevoItem.controls.unidadMedida" maxlength="30" list="unidadesCotizacion">
+                    <datalist id="unidadesCotizacion"><option value="Unid."></option><option value="Metro"></option><option value="Global"></option><option value="Servicio"></option><option value="Juego"></option></datalist>
+                </div>
+            </div>
+
             <table class="table" *ngIf="items.length > 0" style="margin-top: 15px;">
                 <thead>
                     <tr>
@@ -93,6 +159,17 @@
                     <tr *ngFor="let item of items.controls; let i = index" [formGroupName]="i">
                         <td>
                             <strong>{{ getNombreProducto(item.controls.productoId.value) }}</strong>
+                            @if (item.controls.ambiente.value) { <small class="ambiente-item">{{ item.controls.ambiente.value }}</small> }
+                            <details class="linea-comercial">
+                                <summary>Ambiente, unidad y descripción</summary>
+                                <label class="form-label" [for]="'ambienteItem'+i">Ambiente</label>
+                                <input [id]="'ambienteItem'+i" class="form-control" formControlName="ambiente" maxlength="80">
+                                <label class="form-label" [for]="'unidadItem'+i">Unidad de medida</label>
+                                <input [id]="'unidadItem'+i" class="form-control" formControlName="unidadMedida" maxlength="30" list="unidadesCotizacion">
+                                <label class="form-label" [for]="'descripcionItem'+i">Descripción para esta cotización</label>
+                                <textarea [id]="'descripcionItem'+i" class="form-control" formControlName="descripcionAmpliada" rows="3" maxlength="2000"></textarea>
+                                <small class="text-muted">No modifica la descripción del catálogo.</small>
+                            </details>
                             @if (avisoCompra(i); as aviso) {
                                 <div class="aviso-compra"><app-icono nombre="alerta" [tamano]="14" /> {{ aviso }}
                                     @if (puedeEditarPrecio() && !precioEditado(i)) { Puede usar "Editar precio". }
@@ -132,13 +209,13 @@
             </table>
             
             <div *ngIf="items.length === 0" class="text-center text-muted mb-3" style="padding: 20px; background: var(--surface-muted); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
-                No hay ítems agregados a la proforma todavía. Seleccione un producto y presione '+ Agregar Ítem'.
+                No hay ítems agregados a la cotización todavía. Seleccione un producto y presione '+ Agregar Ítem'.
             </div>
 
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <a routerLink="/proformas" class="btn btn-outline-secondary">Cancelar</a>
-                <button type="submit" class="btn btn-primary" [disabled]="loading()">
-                    {{ loading() ? 'Guardando...' : 'Guardar Proforma' }}
+                <button type="submit" class="btn btn-primary" [disabled]="loading() || leyendoFirma()" [class.en-proceso]="loading()" [attr.aria-busy]="loading()">
+                    {{ loading() ? 'Guardando' : 'Guardar Cotización' }}
                 </button>
             </div>
         </form>

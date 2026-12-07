@@ -122,7 +122,7 @@
     color: var(--text-muted);
   }
 
-  /* El producto ocupa todo el ancho; deja sitio al botón ✕ arriba a la derecha */
+  /* El producto ocupa todo el ancho; deja sitio al botón de quitar arriba a la derecha */
   .detalle-table td.producto-cell {
     grid-column: 1 / -1;
     padding-right: 44px;
@@ -143,3 +143,13 @@
   }
 }
 
+.resumen-consulta { margin-top: 20px; color: var(--text-muted); }
+.resumen-detraccion { margin-top: 24px; padding: 20px; background: var(--surface-muted); border: 1px solid var(--border-color); border-radius: 14px; }
+.resumen-detraccion h3 { margin: 0 0 8px; font-size: 1rem; }
+.resumen-detraccion p, .resumen-detraccion small { color: var(--text-muted); line-height: 1.5; }
+.resumen-detraccion-importes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.resumen-detraccion-importes > div { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--surface); border: 1px solid var(--border-color); border-radius: 12px; }
+.resumen-detraccion-importes span { color: var(--text-muted); font-size: .85rem; }
+.resumen-detraccion-importes strong { font-size: 1.3rem; }
+.resumen-detraccion-importes .deposito-bn { background: var(--primary-light); border-color: var(--primary); }
+.resumen-detraccion-nota { margin-top: 16px; padding-left: 12px; border-left: 3px solid var(--primary); }

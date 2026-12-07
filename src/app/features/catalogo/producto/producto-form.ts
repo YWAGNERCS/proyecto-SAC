@@ -16,6 +16,7 @@ import { IconoComponent } from '../../../core/layout/icono';
   selector: 'app-producto-form',
   imports: [SelectBuscableDirective, IconoComponent, ReactiveFormsModule, RouterLink, DecimalPipe],
   templateUrl: './producto-form.html',
+  styleUrl: './producto-form.css',
 })
 export class ProductoForm {
   private readonly fb = inject(FormBuilder);
@@ -65,6 +66,50 @@ export class ProductoForm {
   });
   protected readonly simbolo = computed(() => (this.valor().moneda === 'DOLARES' ? 'US$' : 'S/'));
   protected readonly esServicio = computed(() => this.valor().tipoProducto === 'SERVICIO');
+  protected readonly etiquetaDetraccion = computed(() => {
+    const clasificacion = this.valor().clasificacionDetraccion;
+    switch (clasificacion) {
+      case 'MANTENIMIENTO_REPARACION':
+      case 'OTROS_SERVICIOS_EMPRESARIALES':
+      case 'DEMAS_SERVICIOS': return 'Detracción (12 %)';
+      case 'CONSTRUCCION': return 'Detracción (4 %)';
+      case 'ARRENDAMIENTO': return 'Detracción (10 %)';
+      case 'NO_SUJETO': return 'Detracción (no aplica)';
+      default: return 'Detracción';
+    }
+  });
+  protected readonly ayudaDetraccion = computed(() => {
+    switch (this.valor().clasificacionDetraccion) {
+      case 'MANTENIMIENTO_REPARACION': return {
+        descripcion: 'Para trabajos de mantenimiento o reparación de equipos, por ejemplo, mantenimiento preventivo de aire acondicionado.',
+        oficial: '020 · Mantenimiento y reparación de bienes muebles',
+      };
+      case 'OTROS_SERVICIOS_EMPRESARIALES': return {
+        descripcion: 'Para servicios profesionales que ya fueron identificados dentro de esta categoría. Si no conoce la clasificación del trabajo, deje la opción para revisar.',
+        oficial: '022 · Otros servicios empresariales',
+      };
+      case 'DEMAS_SERVICIOS': return {
+        descripcion: 'Para un servicio que fue revisado y corresponde a esta categoría. No la elija solamente porque el trabajo no aparece en la lista.',
+        oficial: '037 · Demás servicios gravados con IGV',
+      };
+      case 'CONSTRUCCION': return {
+        descripcion: 'Para un trabajo confirmado como contrato de construcción. Una instalación de equipo no se clasifica aquí automáticamente.',
+        oficial: '030 · Contratos de construcción',
+      };
+      case 'ARRENDAMIENTO': return {
+        descripcion: 'Para el alquiler de bienes, por ejemplo, un equipo. El equipo se alquila; no se está vendiendo.',
+        oficial: '019 · Arrendamiento de bienes',
+      };
+      case 'NO_SUJETO': return {
+        descripcion: 'Use esta opción cuando se haya confirmado que el servicio no está sujeto a detracción. Si todavía hay dudas, seleccione “No estoy seguro”.',
+        oficial: 'Servicio no sujeto a detracción',
+      };
+      default: return {
+        descripcion: 'Puede guardar el servicio y revisar su detracción con Lucy antes de facturarlo. Esta opción no significa que esté exonerado.',
+        oficial: '',
+      };
+    }
+  });
   protected readonly esMaterial = computed(() => this.valor().tipoProducto === 'MATERIAL');
 
   constructor() {

@@ -1,5 +1,5 @@
 import { estadoCorreo } from './estado-correo';
-describe('Seguimiento visible del correo de proformas',()=>{
+describe('Seguimiento visible del correo de cotizaciones',()=>{
  it('marca por enviar si no existe registro',()=>expect(estadoCorreo({enviadoCorreo:false}).texto).toBe('Por enviar'));
  it('reconoce envíos antiguos sin inventar una fecha',()=>expect(estadoCorreo({enviadoCorreo:true}).texto).toBe('Enviado'));
  it('distingue envío con PDF de lectura',()=>expect(estadoCorreo({ultimoEstadoCorreo:'ENVIADO'}).detalle).toContain('No confirma'));

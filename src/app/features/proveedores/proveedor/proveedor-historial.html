@@ -6,9 +6,9 @@
       <p class="texto-muted" style="margin: 4px 0 0 0;">{{ h.nombre }} · {{ h.tipo === 'EMPRESA' ? 'RUC' : 'DNI' }} {{ h.documento }}</p>
     }
   </div>
-  <button class="btn btn-secondary" (click)="exportarExcel()" [disabled]="exportando() || !historial()">
+  <button class="btn btn-secondary" (click)="exportarExcel()" [disabled]="exportando() || !historial()" [class.en-proceso]="exportando()" [attr.aria-busy]="exportando()">
     @if (!exportando()) { <app-icono nombre="descargar" /> }
-      {{ exportando() ? 'Generando…' : 'Exportar a Excel' }}
+      {{ exportando() ? 'Generando' : 'Exportar a Excel' }}
   </button>
 </div>
 

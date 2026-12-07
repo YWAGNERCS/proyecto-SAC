@@ -9,7 +9,7 @@
       <div class="alert alert-danger" role="alert"><app-icono nombre="alerta" /> {{ error() }}</div>
     }
     @if (loading()) {
-      <div class="alert alert-info"><span>⏳</span> Procesando solicitud, por favor espere...</div>
+      <div class="alert alert-info en-proceso" role="status" aria-live="polite" aria-busy="true">Procesando solicitud</div>
     }
 
     <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
@@ -61,7 +61,7 @@
             <input id="nuevaArea" class="form-control" [formControl]="nuevaArea" maxlength="80" placeholder="Ej. Electricidad" (keydown.enter)="$event.preventDefault(); crearArea()" />
             @if (nuevaArea.touched && nuevaArea.invalid) { <span class="error-text">Ingrese un nombre de hasta 80 caracteres.</span> }
             @if (errorArea()) { <div class="error-text" role="alert">{{ errorArea() }}</div> }
-            <button type="button" class="btn btn-primary btn-sm" style="margin-top: 10px;" (click)="crearArea()" [disabled]="creandoArea()">{{ creandoArea() ? 'Guardando…' : 'Crear y seleccionar área' }}</button>
+            <button type="button" class="btn btn-primary btn-sm" style="margin-top: 10px;" (click)="crearArea()" [disabled]="creandoArea()" [class.en-proceso]="creandoArea()" [attr.aria-busy]="creandoArea()">{{ creandoArea() ? 'Guardando' : 'Crear y seleccionar área' }}</button>
           </div>
         }
       </div>
@@ -73,19 +73,30 @@
       }
 
       @if (esServicio()) {
-        <div class="form-group">
-          <label class="form-label" for="clasificacionDetraccion">Clasificación de detracción</label>
-          <select id="clasificacionDetraccion" class="form-select" formControlName="clasificacionDetraccion">
-            <option [ngValue]="null">Pendiente de clasificar</option>
-            <option value="MANTENIMIENTO_REPARACION">020 · Mantenimiento y reparación de bienes muebles · 12 %</option>
-            <option value="OTROS_SERVICIOS_EMPRESARIALES">022 · Otros servicios empresariales · 12 %</option>
-            <option value="DEMAS_SERVICIOS">037 · Demás servicios gravados con IGV · 12 %</option>
-            <option value="CONSTRUCCION">030 · Contratos de construcción · 4 %</option>
-            <option value="ARRENDAMIENTO">019 · Arrendamiento de bienes · 10 %</option>
-            <option value="NO_SUJETO">Servicio no sujeto a detracción</option>
+        <section class="form-group detraccion-ayuda" aria-labelledby="tituloDetraccion">
+          <h3 id="tituloDetraccion">{{ etiquetaDetraccion() }}</h3>
+          <p class="detraccion-intro">Elija según el trabajo que realizará JD. El porcentaje se calcula automáticamente cuando corresponde.</p>
+          <label class="form-label" for="clasificacionDetraccion">¿Qué trabajo se realizará?</label>
+          <select id="clasificacionDetraccion" class="form-select" formControlName="clasificacionDetraccion" aria-describedby="ayudaDetraccion">
+            <option [ngValue]="null">No estoy seguro · revisar con Lucy</option>
+            <option value="MANTENIMIENTO_REPARACION">Mantenimiento o reparación de equipos · 12 %</option>
+            <option value="OTROS_SERVICIOS_EMPRESARIALES">Servicios profesionales para empresas · 12 %</option>
+            <option value="DEMAS_SERVICIOS">Otro servicio gravado · 12 % (requiere revisión)</option>
+            <option value="CONSTRUCCION">Obra o contrato de construcción · 4 %</option>
+            <option value="ARRENDAMIENTO">Alquiler de equipos u otros bienes · 10 %</option>
+            <option value="NO_SUJETO">No aplica detracción (confirmado)</option>
           </select>
-          <small>Seleccione la categoría tributaria que corresponde al servicio. Se requiere para facturas que superan S/ 700.</small>
-        </div>
+          <div id="ayudaDetraccion" class="detraccion-explicacion" aria-live="polite">
+            <p>{{ ayudaDetraccion().descripcion }}</p>
+          </div>
+          @if (ayudaDetraccion().oficial) {
+            <details class="detraccion-detalle">
+              <summary>Ver clasificación tributaria</summary>
+              <p>{{ ayudaDetraccion().oficial }}</p>
+            </details>
+          }
+          <small>Esto configura el servicio. El depósito del cliente se registra después, en Cobranza, con su constancia.</small>
+        </section>
       }
       <div class="form-group">
         <label class="form-label" for="descripcion">Descripción <span style="color: var(--text-muted); font-weight: 400;">(Opcional)</span></label>
@@ -154,8 +165,8 @@
 
       <div class="d-flex justify-content-end gap-2 mt-4">
         <a routerLink="/catalogo/productos" class="btn btn-outline-secondary">Cancelar</a>
-        <button type="submit" class="btn btn-primary" [disabled]="loading() || errorCarga() || creandoArea()">
-          {{ id() ? 'Actualizar Producto' : 'Guardar Producto' }}
+        <button type="submit" class="btn btn-primary" [disabled]="loading() || errorCarga() || creandoArea()" [class.en-proceso]="loading()" [attr.aria-busy]="loading()">
+          {{ loading() ? 'Procesando' : id() ? 'Actualizar Producto' : 'Guardar Producto' }}
         </button>
       </div>
     </form>

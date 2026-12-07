@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { vi } from 'vitest';
 import { CobranzaListComponent } from './cobranza-list';
 import { CobranzaService } from './cobranza-service';
@@ -34,6 +35,23 @@ describe('Retencion de pagos en Cobranza', () => {
     await fixture.whenStable();
     return { fixture, pagina, registrar };
   }
+
+  it('no envia una constancia vacia y conserva el formulario ante un fallo de acceso', async () => {
+    const { pagina, registrar } = await preparar();
+    pagina.cobroForm.controls.metodoPago.setValue('DETRACCION');
+    pagina.abonos.at(0).controls.monto.setValue(35.4);
+    pagina.confirmar();
+    expect(registrar).not.toHaveBeenCalled();
+    expect(pagina.errorDialogo()).toContain('constancia');
+    pagina.cobroForm.controls.referencia.setValue('CONST-PRUEBA');
+    registrar.mockReturnValue(throwError(() => new HttpErrorResponse({status: 503,
+      error: {message: 'La operación no se ejecutó. Espere unos segundos.'}})));
+    pagina.confirmar();
+    expect(pagina.dialogo()).not.toBeNull();
+    expect(pagina.cobroForm.controls.referencia.value).toBe('CONST-PRUEBA');
+    expect(pagina.errorDialogo()).toContain('La operación no se ejecutó');
+    expect(pagina.guardando()).toBe(false);
+  });
 
   it('envia la base del pago parcial y su retencion, conservando el saldo restante', async () => {
     const { fixture, pagina, registrar } = await preparar();
