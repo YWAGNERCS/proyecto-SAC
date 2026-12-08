@@ -18,14 +18,15 @@ final class PanelMensualExcel {
     void agregar(ExcelBuilder excel,CierreMensualService.Reporte reporte,boolean seleccion) {
         var principal=excel.hojaLibre("Resumen mensual"); preparar(principal.getWorkbook());
         panel(principal,reporte,"SOLES",seleccion);
-        if(reporte.movimientos().stream().anyMatch(f->f.incluido() && f.moneda().equals("DOLARES") && (f.tipo().equals("VENTA")||f.tipo().equals("COMPRA"))))
-            panel(excel.hojaLibre("Resumen USD"),reporte,"DOLARES",seleccion);
     }
     void agregarPlantilla(ExcelBuilder excel,CierreMensualService.Reporte reporte) {
         manual(excel.hojaLibre("Plantilla manual"),reporte);
     }
     private void preparar(XSSFWorkbook wb) {
         libro=wb;
+        var calculo=wb.getCTWorkbook().isSetCalcPr()?wb.getCTWorkbook().getCalcPr():wb.getCTWorkbook().addNewCalcPr();
+        calculo.setCalcMode(org.openxmlformats.schemas.spreadsheetml.x2006.main.STCalcMode.AUTO_NO_TABLE);
+        calculo.setIterate(true);calculo.setIterateCount(100);calculo.setIterateDelta(.001);
         texto=estilo("253342",null,false,null,false);
         numero=estilo("253342",null,false,"#,##0.00",false);numero.setAlignment(HorizontalAlignment.RIGHT);
         fecha=estilo("253342",null,false,"dd/mm/yyyy",false);
@@ -97,7 +98,7 @@ final class PanelMensualExcel {
             bloque(s,8,9,16,"Los dólares no se suman directamente a soles.",nota);
             bloque(s,9,9,16,"La estimación fiscal requiere conversión por documento a PEN.",nota);return;
         }
-        indicador(s,8,9,"IGV",formula("MAX(ROUND(SUM(P19:P"+ultima+")-SUM(G19:G"+ultima+"),2),0)"),false);
+        indicador(s,8,9,"IGV a pagar",formula("MAX(ROUND(SUM(P19:P"+ultima+")-SUM(G19:G"+ultima+"),2),0)"),false);
         indicador(s,9,9,"Ingresos netos",formula("ROUND(SUM(O19:O"+ultima+"),2)"),false);
         indicador(s,10,9,"Tasa RMT",formula("G13"),false);s.getRow(10).getCell(15).setCellStyle(porcentaje);
         indicador(s,11,9,"Renta a pagar (estimada)",formula("ROUND(MAX(P10,0)*G13,0)"),false);
@@ -125,7 +126,7 @@ final class PanelMensualExcel {
         String[] fondos={"244D69","B7DFC5","FFFF00","FFE29A","D3DAE2"};
         String[] nombres={"Azul","Verde suave","Amarillo intenso","Amarillo claro","Gris"};
         String[] usos={"Encabezados y secciones.","Totales de compras y ventas.","Total estimado de impuestos.",
-            "Celdas editables únicamente en Plantilla manual. Las demás hojas son de consulta.","Información de consulta y aclaraciones."};
+            "Celdas editables: tasa RMT en Resumen mensual y entradas de Plantilla manual.","Información de consulta y aclaraciones."};
         for(int i=0;i<nombres.length;i++) {
             // La leyenda es de consulta: ninguna de sus celdas es editable.
             for(int parte=0;parte<2;parte++) {
@@ -159,15 +160,26 @@ final class PanelMensualExcel {
     }
     private void panel(XSSFSheet s,CierreMensualService.Reporte r,String moneda,boolean seleccion) {
         base(s,(seleccion?"Resumen de la selección · ":"Resumen mensual · ")+(moneda.equals("SOLES")?"PEN":"USD"),r.periodo(),
-                (seleccion?"SELECCIÓN PERSONALIZADA. ":"")+"Datos exportados de SGE-JD. Para editar use Plantilla manual; sus cambios no regresan al sistema.");
+                (seleccion?"SELECCIÓN PERSONALIZADA. ":"")+"Tasa RMT amarilla editable: escriba 1 % o 1,5 %. Recalcula este archivo; no cambia la tasa del sistema.");
         var compras=lineas(r,moneda,"COMPRA");var ventas=lineas(r,moneda,"VENTA");
         int fin=INICIO+Math.max(6,Math.max(compras.size(),ventas.size()))-1;
         indicador(s,12,0,"Tasa RMT aplicada",r.tasaRentaPorcentaje().movePointLeft(2),false);
         s.getRow(12).getCell(6).setCellStyle(porcentaje);
         resumen(s,fin,moneda.equals("DOLARES"));cabeceras(s,false);
+        celda(s,10,15,r.tasaRentaPorcentaje().movePointLeft(2),entradaPorcentaje);
+        s.getRow(10).getCell(16,Row.MissingCellPolicy.CREATE_NULL_AS_BLANK).setCellStyle(entradaPorcentaje);
+        s.getRow(12).getCell(6).setCellFormula("IF(P11=\"\",\"\",P11)");
+        s.getRow(11).getCell(15).setCellFormula("IF(P11=\"\",\"\",ROUND(MAX(P10,0)*G13,0))");
+        s.getRow(12).getCell(15).setCellFormula("IF(P11=\"\",\"\",ROUND(P9+P12,2))");
+        var validacion=s.getDataValidationHelper().createValidation(
+            s.getDataValidationHelper().createDecimalConstraint(DataValidationConstraint.OperatorType.BETWEEN,"0","1"),
+            new CellRangeAddressList(10,10,15,15));
+        validacion.setEmptyCellAllowed(false);validacion.setShowErrorBox(true);validacion.setErrorStyle(DataValidation.ErrorStyle.STOP);
+        validacion.createErrorBox("Revise la tasa","Escriba un porcentaje entre 0 % y 100 %, por ejemplo 1 % o 1,5 %.");
+        s.addValidationData(validacion);
         if(r.cuadros().stream().anyMatch(CuadrosMensuales.Cuadro::estimacionParcial))
-            bloque(s,15,0,16,"Estimado parcial: existen dólares sin consolidar. Incluye operaciones de prueba; no es una declaración ni aplica saldos fiscales anteriores.",nota);
-        else bloque(s,15,0,16,"Panel de ventas y compras. Comprobantes y notas se conservan en Operaciones. Control preliminar: no presenta declaraciones ni aplica saldos fiscales anteriores.",nota);
+            bloque(s,15,0,16,"Estimado parcial: existen dólares sin consolidar. El cuadro fiscal usa documentos válidos en producción y no presenta declaraciones.",nota);
+        else bloque(s,15,0,16,"Resumen comercial operativo. Estimación fiscal: documentos válidos en producción, crédito validado y saldos revisados. No presenta declaraciones.",nota);
         for(int inicio:new int[]{0,9}) {
             var datos=inicio==0?compras:ventas;
             for(int i=0;i<datos.size();i++) {
@@ -186,11 +198,12 @@ final class PanelMensualExcel {
             var x=conciliacion.get();
             indicador(s,ultima++,0,"Comprobantes originales",x.documentosValidos(),false);
             indicador(s,ultima-1,9,"Notas de crédito (descuento)",x.notasValidas(),false);
-            indicador(s,ultima++,0,"IGV de documentos menos notas",x.igvDocumentosNeto(),false);
+            indicador(s,ultima++,0,"Débito fiscal",x.igvDocumentosNeto(),false);
             indicador(s,ultima-1,9,"IGV documental menos IGV de compras",x.diferenciaIgvReferencial(),false);
         }
         bloque(s,++ultima,0,16,"Este bloque es independiente del resumen operativo. Los documentos BETA y SIMULADO no se incluyen aquí. No sume ventas y comprobantes de una misma operación.",nota);
         s.getRow(ultima++).setHeightInPoints(32);
+        if(r.fiscal()!=null) ultima=fiscal(s,ultima+1,r,seleccion);
         bloque(s,++ultima,0,16,"Criterios del cierre",seccion);
         for(String observacion:r.observaciones()) {
             bloque(s,++ultima,0,16,observacion,nota);
@@ -201,6 +214,46 @@ final class PanelMensualExcel {
         ultima=leyenda(s,ultima+2);
         s.setTabColor(new XSSFColor(java.util.HexFormat.of().parseHex("285F86"),new DefaultIndexedColorMap()));
         s.protectSheet("");libro.setPrintArea(libro.getSheetIndex(s),0,16,0,ultima);
+    }
+    private int fiscal(Sheet s,int fila,CierreMensualService.Reporte r,boolean seleccion) {
+        bloque(s,fila++,0,16,"Revisión fiscal guardada (PEN)",seccion);
+        var f=r.fiscal().totales().stream().filter(x->x.moneda().equals("SOLES")).findFirst().orElseThrow();
+        int inicio=fila;
+        String[] nombres={"Ingresos netos documentales","Débito fiscal","Crédito fiscal","IGV de compras por revisar",
+            "IGV de compras no aplicable","Saldo anterior de IGV","Saldo anterior de renta","IGV a pagar","Renta antes del saldo anterior","Renta a pagar estimada","Saldo de IGV para revisar el siguiente mes","Saldo de renta para revisar el siguiente mes","Total estimado de impuestos"};
+        Object[] valores={f.ingresosNetos(),f.igvVentas(),f.creditoValidado(),f.igvPendiente(),f.igvNoAplicable(),f.saldoIgvAnterior(),f.saldoRentaAnterior(),
+            formula("MAX(G"+(inicio+2)+"-G"+(inicio+3)+"-G"+(inicio+6)+",0)"),
+            formula("IF(P11=\"\",\"\",ROUND(MAX(G"+(inicio+1)+",0)*G13,0))"),
+            formula("IF(P11=\"\",\"\",MAX(G"+(inicio+9)+"-G"+(inicio+7)+",0))"),
+            formula("MAX(G"+(inicio+3)+"+G"+(inicio+6)+"-G"+(inicio+2)+",0)"),
+            formula("IF(P11=\"\",\"\",MAX(G"+(inicio+7)+"-G"+(inicio+9)+",0))"),
+            formula("IF(P11=\"\",\"\",SUM(G"+(inicio+8)+",G"+(inicio+10)+"))")};
+        for(int i=0;i<nombres.length;i++) indicador(s,fila++,0,nombres[i],valores[i],i==12);
+        // Los cuadros conservan su ubicación y formato; apuntan al cálculo fiscal de este bloque.
+        s.getRow(8).getCell(15).setCellFormula("G"+(inicio+8));
+        s.getRow(9).getCell(15).setCellFormula("G"+(inicio+1));
+        s.getRow(11).getCell(15).setCellFormula("G"+(inicio+10));
+        s.getRow(12).getCell(15).setCellFormula("G"+(inicio+13));
+        s.getRow(13).getCell(9).setCellValue("Documentos válidos en producción. Crédito fiscal y saldos revisados; detalle abajo.");
+        bloque(s,fila++,0,16,seleccion?"Selección personalizada: sin aplicar los saldos anteriores del mes.":"Sustento de saldos anteriores: "+r.fiscal().saldoAnterior().sustento(),nota);
+        s.getRow(fila-1).setHeightInPoints(34);
+        bloque(s,fila++,0,16,"Periodo, crédito fiscal y sustento de compras y notas",seccion);
+        bloque(s,fila,0,3,"Documento",encabezado);
+        bloque(s,fila,4,7,"Periodo / estado del crédito",encabezado);
+        bloque(s,fila,9,14,"Sustento",encabezado);
+        bloque(s,fila++,15,16,"Crédito de compra completa (moneda original)",encabezado);
+        s.getRow(fila-1).setHeightInPoints(40);
+        for(var mov:r.movimientos()) {
+            var d=r.fiscal().documentos().get(mov.clave());if(d==null)continue;
+            bloque(s,fila,0,3,mov.tipo()+" "+mov.numero(),texto);
+            bloque(s,fila,4,7,"Periodo: "+d.periodo()+" / "+d.estado(),texto);
+            bloque(s,fila,9,14,d.sustento(),nota);
+            celda(s,fila++,15,d.credito(),numero);s.getRow(fila-1).setHeightInPoints(40);
+        }
+        if(r.fiscal().totales().stream().anyMatch(x->x.moneda().equals("DOLARES")&&(x.igvVentas().signum()!=0||x.creditoValidado().signum()!=0))) {
+            bloque(s,fila++,0,16,"USD: consulte los documentos en Operaciones. No se suman a PEN sin conversión fiscal por documento.",nota);
+        }
+        return fila;
     }
     private void totales(Sheet s,int fin) {
         int fila=fin+1;

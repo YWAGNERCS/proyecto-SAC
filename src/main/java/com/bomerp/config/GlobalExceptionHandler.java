@@ -81,6 +81,12 @@ public class GlobalExceptionHandler {
     }
 
     // ---------- 409 ----------
+    @ExceptionHandler({org.springframework.dao.OptimisticLockingFailureException.class,
+            jakarta.persistence.OptimisticLockException.class})
+    public ResponseEntity<Map<String,Object>> handleRevisionConcurrente(RuntimeException ex) {
+        return respuesta(HttpStatus.CONFLICT,"Otro usuario actualizó la revisión. Vuelva a cargar los datos antes de guardar.");
+    }
+
     @ExceptionHandler({ReglaNegocioException.class, IllegalStateException.class})
     public ResponseEntity<Map<String, Object>> handleReglaNegocio(RuntimeException ex) {
         log.warn("Regla de negocio: {}", ex.getMessage());

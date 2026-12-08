@@ -18,8 +18,13 @@ public class CierreMensualService {
     private final VentaService ventas;
     private final CompraService compras;
     private final FacturacionService facturacion;
+    private final RevisionMensualService revision;
     public CierreMensualService(VentaService ventas, CompraService compras, FacturacionService facturacion) {
-        this.ventas=ventas; this.compras=compras; this.facturacion=facturacion;
+        this(ventas,compras,facturacion,null);
+    }
+    @org.springframework.beans.factory.annotation.Autowired
+    public CierreMensualService(VentaService ventas,CompraService compras,FacturacionService facturacion,RevisionMensualService revision) {
+        this.ventas=ventas;this.compras=compras;this.facturacion=facturacion;this.revision=revision;
     }
     public record Fila(String tipo, Long id, LocalDate fecha, String numero, String tercero, String moneda,
                        String estado, String ambiente, BigDecimal base, BigDecimal igv, BigDecimal total, boolean incluido, List<Linea> detalles) {
@@ -36,7 +41,10 @@ public class CierreMensualService {
                           BigDecimal igvComprasRegistradas, BigDecimal documentosValidos, BigDecimal notasValidas,
                           BigDecimal igvDocumentosNeto, BigDecimal diferenciaIgvReferencial, BigDecimal diferenciaIgvOperativa) {}
     public record Reporte(String periodo, List<Resumen> resumen, List<Fila> movimientos, List<String> observaciones,
-                          BigDecimal tasaRentaPorcentaje, List<CuadrosMensuales.Cuadro> cuadros) {}
+                          BigDecimal tasaRentaPorcentaje, List<CuadrosMensuales.Cuadro> cuadros,CierreFiscal.Resumen fiscal) {
+        public Reporte(String periodo,List<Resumen> resumen,List<Fila> movimientos,List<String> observaciones,
+                BigDecimal tasa,List<CuadrosMensuales.Cuadro> cuadros){this(periodo,resumen,movimientos,observaciones,tasa,cuadros,null);}
+    }
     @Transactional(readOnly = true)
     public Reporte obtener(int anio, int mes) {
         return obtener(anio,mes,CuadrosMensuales.TASA_MODELO);
@@ -47,9 +55,23 @@ public class CierreMensualService {
         if(anio<2000 || anio>2100 || mes<1 || mes>12) throw new IllegalArgumentException("Indique un mes y año válidos (2000 a 2100).");
         YearMonth p=YearMonth.of(anio,mes); var desde=p.atDay(1); var hasta=p.atEndOfMonth();
         List<Fila> filas=new ArrayList<>();
-        var comprasPeriodo=compras.buscar(desde,hasta,null);
+        var revisiones=revision==null?Map.<String,RevisionDocumentoMensual>of():revision.revisiones();
+        var comprasMapa=new LinkedHashMap<Long,com.bomerp.compras.compra.entity.Compra>();
+        compras.buscar(desde,hasta,null).forEach(c->comprasMapa.put(c.getId(),c));
+        for(var rev:revisiones.values()) if(rev.getClave().startsWith("COMPRA:")&&rev.getPeriodo().equals(p.toString())) {
+            long id=Long.parseLong(rev.getClave().substring(7));
+            compras.buscarPorId(id).ifPresent(c->comprasMapa.put(id,c));
+        }
+        var comprasPeriodo=comprasMapa.values().stream().filter(c->!revisiones.containsKey("COMPRA:"+c.getId())
+            || revisiones.get("COMPRA:"+c.getId()).getPeriodo().equals(p.toString())).toList();
         var documentos=facturacion.comprobantesEntre(desde,hasta);
-        var notas=facturacion.notasEntre(desde,hasta);
+        var notasMapa=new LinkedHashMap<Long,com.bomerp.facturacion.notacredito.entity.NotaCredito>();
+        facturacion.notasEntre(desde,hasta).forEach(n->notasMapa.put(n.getId(),n));
+        var idsNotas=revisiones.values().stream().filter(r->r.getClave().startsWith("NOTA_CREDITO:")&&r.getPeriodo().equals(p.toString()))
+            .map(r->Long.parseLong(r.getClave().substring(13))).toList();
+        if(!idsNotas.isEmpty())facturacion.notasPorIds(idsNotas).forEach(n->notasMapa.put(n.getId(),n));
+        var notas=notasMapa.values().stream().filter(n->!revisiones.containsKey("NOTA_CREDITO:"+n.getId())
+            || revisiones.get("NOTA_CREDITO:"+n.getId()).getPeriodo().equals(p.toString())).toList();
         var operaciones=ventas.buscar(null,desde,hasta,null);
         var devoluciones=facturacion.devolucionesDeVentas(operaciones.stream().map(Venta::getId).toList());
         for(var v:operaciones) {
@@ -90,18 +112,20 @@ public class CierreMensualService {
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
         List<Resumen> resumen=resumir(filas);
         filas.sort(Comparator.comparing(Fila::fecha).thenComparing(Fila::tipo).thenComparing(Fila::id));
+        var saldos=revision==null?new RevisionMensualService.Saldo(p.toString(),BigDecimal.ZERO,BigDecimal.ZERO,"",null,null):revision.saldo(p.toString());
+        var fiscal=revision==null?null:CierreFiscal.calcular(filas,CierreFiscal.documentos(filas,revisiones),saldos,tasa);
         return new Reporte(p.toString(),resumen,filas,List.of(
                 "Control mensual preliminar: no bloquea periodos ni presenta declaraciones a SUNAT.",
                 "Ventas operativas: ventas del periodo por fecha de venta, con importes vigentes tras las devoluciones registradas al consultar; excluye anuladas o cerradas por devolución total.",
                 "El importe operativo puede actualizarse por una devolución posterior al mes consultado. Los comprobantes conservan sus importes originales y las notas se muestran por su propia fecha de emisión.",
                 "Bloque fiscal: solo comprobantes y notas aceptados/observados en PRODUCCION. Se calcula original menos notas del periodo; este neto es independiente del operativo y no vuelve a descontarse de él.",
-                "El IGV de compras es el registrado, pendiente de validar requisitos de crédito fiscal y documentos de respaldo. La diferencia no equivale al impuesto definitivo.",
+                "El cálculo fiscal usa solo el crédito de compras marcado VALIDADO. Pendientes y NO_APLICA se muestran por separado. Los saldos anteriores de IGV y renta se aplican únicamente a su tributo y periodo.",
                 "Monedas separadas: los cuadros en soles no consolidan operaciones en dólares. Se requiere validar el tipo de cambio de cada documento para la conversión fiscal.",
-                "La estimación usa ventas operativas vigentes y compras registradas; puede incluir pruebas BETA o SIMULADO. No sustituye el bloque documental de producción ni una declaración.",
+                "El resumen comercial usa ventas operativas y compras registradas; puede incluir pruebas. La estimación fiscal usa exclusivamente documentos válidos en producción y crédito validado.",
                 "La tasa inicial de renta es 1 %. Verifique el régimen y la tasa aplicable con el contador; el límite de 300 UIT del RMT es anual, no mensual.",
-                "Renta estimada: ventas vigentes sin IGV por la tasa consultada, redondeada a soles. El total suma solo el IGV positivo más la renta; el saldo de IGV a favor se muestra aparte.",
-                "No incluye saldos fiscales anteriores, retenciones, percepciones, compensaciones ni deducción de pagos a cuenta. Detracciones y cobros no reducen el IGV de la operación.",
-                "Facturas, notas o ambientes pendientes, rechazados, BETA, SIMULADO o no registrados se muestran, pero no se incluyen como documentos válidos."),tasa,CuadrosMensuales.calcular(resumen,tasa));
+                "Renta estimada: ingresos netos documentales por la tasa consultada, redondeada a soles, menos el saldo anterior de renta. Los saldos de IGV no se compensan contra la renta.",
+                "Los periodos contables revisados no cambian fechas de emisión, stock ni pagos. Las notas se asignan a un único periodo y no se restan nuevamente de las ventas operativas.",
+                "Facturas, notas o ambientes pendientes, rechazados, BETA, SIMULADO o no registrados se muestran, pero no se incluyen como documentos válidos."),tasa,CuadrosMensuales.calcular(resumen,tasa),fiscal);
     }
     private static String tipoProducto(com.bomerp.catalogo.producto.entity.Producto producto) {
         return producto.getTipoProducto()==null?"SIN_CLASIFICAR":producto.getTipoProducto().name();
@@ -153,8 +177,10 @@ public class CierreMensualService {
         List<String> notas=new ArrayList<>(original.observaciones());
         notas.addFirst("SELECCIÓN PERSONALIZADA: importes de los movimientos y detalles elegidos. No representa el cierre completo ni una declaración tributaria. No modifica compras, ventas ni comprobantes.");
         var resumen=resumir(filas);
+        var fiscal=original.fiscal()==null?null:CierreFiscal.calcular(filas,original.fiscal().documentos(),
+            new RevisionMensualService.Saldo(original.periodo(),BigDecimal.ZERO,BigDecimal.ZERO,"Selección sin saldos anteriores",null,null),original.tasaRentaPorcentaje());
         return new Reporte(original.periodo(),resumen,List.copyOf(filas),notas,original.tasaRentaPorcentaje(),
-                CuadrosMensuales.calcular(resumen,original.tasaRentaPorcentaje()));
+                CuadrosMensuales.calcular(resumen,original.tasaRentaPorcentaje()),fiscal);
     }
     private static List<Resumen> resumir(List<Fila> filas) {
         List<Resumen> resumen=new ArrayList<>();

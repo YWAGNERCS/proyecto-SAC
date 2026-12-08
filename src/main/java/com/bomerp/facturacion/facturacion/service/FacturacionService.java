@@ -34,6 +34,9 @@ public class FacturacionService implements ComprobantesDeVenta {
     public java.util.List<NotaCredito> notasEntre(java.time.LocalDate desde, java.time.LocalDate hasta) {
         return notaCreditoRepository.findByFechaEmisionBetween(desde, hasta);
     }
+    public java.util.List<NotaCredito> notasPorIds(java.util.List<Long> ids) {
+        return notaCreditoRepository.findAllById(ids);
+    }
 
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;

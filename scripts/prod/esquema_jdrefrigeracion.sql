@@ -856,4 +856,6 @@ END;
 
 @@migracion_cobertura_orden.sql
 
+@@migracion_revision_cierre_mensual.sql
+
 exit
