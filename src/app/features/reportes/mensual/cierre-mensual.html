@@ -59,7 +59,7 @@
     </form>
     <p class="muted">
       El Excel organiza el cierre en Resumen mensual, Operaciones y Productos y servicios. La
-      Plantilla manual queda al final y sus ediciones no se guardan en SGE-JD.
+      Plantilla manual queda al final. La tasa RMT amarilla del resumen es editable; sus cambios en Excel no se guardan en SGE-JD.
     </p>
     <p id="ayuda-tasa" class="muted">
       La tasa inicial es 1 %. Confirme la tasa aplicable según el régimen tributario. Cambiarla
@@ -82,13 +82,13 @@
     <ol>
       <li><strong>Compras y crédito fiscal:</strong> identificar qué comprobantes y qué importes de IGV puede utilizar. El IGV registrado no equivale automáticamente a crédito fiscal validado.</li>
       <li><strong>Notas de crédito:</strong> confirmar el periodo de cada nota y el documento que corrige. Revisar que su descuento no se cuente dos veces.</li>
-      <li><strong>Saldos anteriores:</strong> pedir el saldo a favor del mes previo y su sustento. No se aplica automáticamente en esta estimación.</li>
+      <li><strong>Saldos anteriores:</strong> registrar por separado los saldos sustentados de IGV y renta. Se aplican al mes consultado, sin trasladarlos automáticamente al siguiente.</li>
       <li><strong>Detracciones:</strong> conciliar las constancias con el Banco de la Nación. Su depósito y el pago posterior de impuestos son operaciones distintas.</li>
       <li><strong>Conciliación final:</strong> comparar ventas, compras, IGV, ingresos netos, tasa de renta y total con el Excel de Lucy; documentar las diferencias.</li>
     </ol>
     <p>Las casillas de selección del reporte sirven para exportar información. Seleccionar un producto o compra no valida su tratamiento tributario.</p>
   </details>
-  @for (c of r.cuadros ?? []; track c.moneda) {
+  @for (c of cuadrosVista(); track c.moneda) {
     @if (c.moneda === 'SOLES' || c.ventasConIgv !== 0 || c.comprasConIgv !== 0) {
       <section class="cuadros-mes" [attr.aria-label]="'Cuadros mensuales de ' + c.moneda">
         <div class="card cuadro-comercial">
@@ -127,10 +127,13 @@
               02 · Estimación mensual · {{ c.moneda === 'SOLES' ? 'PEN' : 'USD' }}
             </p>
             <h2>IGV y renta estimados</h2>
+            @if (sinDocumentosFiscales(c.moneda)) {
+              <p class="muted"><strong>Sin documentos válidos en producción en este periodo.</strong> Las ventas BETA y SIMULADO no generan impuestos en este cuadro.</p>
+            }
             <table class="table">
               <tbody>
                 <tr>
-                  <th scope="row">IGV</th>
+                  <th scope="row">IGV a pagar</th>
                   <td class="text-end">{{ c.igvEstimadoAPagar | number: '1.2-2' }}</td>
                 </tr>
                 <tr>
@@ -161,11 +164,11 @@
               <summary>Ver indicadores adicionales</summary>
               <table class="table"><tbody>
                 <tr>
-                  <th scope="row">IGV de ventas vigentes</th>
+                  <th scope="row">Débito fiscal</th>
                   <td class="text-end">{{ c.igvVentas | number: '1.2-2' }}</td>
                 </tr>
                 <tr>
-                  <th scope="row">IGV de compras registrado</th>
+                  <th scope="row">Crédito fiscal</th>
                   <td class="text-end">{{ c.igvCompras | number: '1.2-2' }}</td>
                 </tr>
                 <tr>
@@ -173,7 +176,7 @@
                   <td class="text-end">{{ c.diferenciaIgv | number: '1.2-2' }}</td>
                 </tr>
                 <tr>
-                  <th scope="row">IGV positivo estimado</th>
+                  <th scope="row">IGV a pagar</th>
                   <td class="text-end">{{ c.igvEstimadoAPagar | number: '1.2-2' }}</td>
                 </tr>
                 @if (c.saldoIgvFavor > 0) {
@@ -182,12 +185,19 @@
                     <td class="text-end">{{ c.saldoIgvFavor | number: '1.2-2' }}</td>
                   </tr>
                 }
+                @if (fiscal(c.moneda); as f) {
+                  <tr><th>IGV de compras por revisar ({{ f.comprasPendientes }})</th><td class="text-end">{{ f.igvPendiente | number:'1.2-2' }}</td></tr>
+                  <tr><th>IGV de compras no aplicable</th><td class="text-end">{{ f.igvNoAplicable | number:'1.2-2' }}</td></tr>
+                  <tr><th>Saldo anterior de IGV disponible</th><td class="text-end">{{ f.saldoIgvAnterior | number:'1.2-2' }}</td></tr>
+                  <tr><th>Saldo anterior de renta</th><td class="text-end">{{ f.saldoRentaAnterior | number:'1.2-2' }}</td></tr>
+                  <tr><th>Saldo de renta para revisar el siguiente mes</th><td class="text-end">{{ f.saldoRentaSiguiente | number:'1.2-2' }}</td></tr>
+                }
               </tbody></table>
             </details>
             @if (c.moneda === 'SOLES') {
               <p class="muted">
-                Ingresos netos × tasa aplicada; renta redondeada a soles. El total
-                suma el IGV positivo y la renta. Un saldo a favor de IGV se muestra aparte.
+                Documentos aceptados en producción, menos notas del periodo. Solo se descuenta
+                crédito fiscal validado y los saldos anteriores registrados. Renta redondeada a soles.
               </p>
               @if (c.estimacionParcial) {
                 <p class="alert alert-warning">
@@ -210,7 +220,7 @@
     <span class="leyenda-calculo">Azul: encabezados y secciones</span>
     <span class="leyenda-totales">Verde suave: totales de compras y ventas</span>
     <span class="leyenda-total">Amarillo intenso: total estimado de impuestos</span>
-    <span class="leyenda-editable">Amarillo claro: celdas editables en Plantilla manual del Excel</span>
+    <span class="leyenda-editable">Amarillo claro: tasa RMT del resumen y entradas de Plantilla manual del Excel</span>
     <span class="leyenda-consulta">Gris: información de consulta</span>
   </div>
   <div class="alert alert-warning">
@@ -220,10 +230,35 @@
     Tasa RMT es la tasa consultada; debe confirmarse según el régimen del negocio.
   </div>
   <p class="muted">
-    Estos cuadros usan ventas operativas y compras registradas, incluidas las pruebas. Las casillas
-    de exportación no cambian este resumen completo. El cálculo no presenta declaraciones ante
-    SUNAT.
+    El resumen comercial incluye operaciones de prueba; el cálculo fiscal solo usa documentos válidos
+    en producción. Las casillas de exportación no validan crédito fiscal. Una selección no aplica los
+    saldos anteriores del mes. Este cierre no presenta declaraciones ante SUNAT.
   </p>
+  @if (mensaje()) { <p class="alert alert-success" role="status">{{ mensaje() }}</p> }
+  @if (errorRevision() && !documentoRevision()) { <p class="alert alert-danger" role="alert">{{ errorRevision() }}</p> }
+  <details class="revision-lucy card">
+    <summary>Revisar compras, notas de crédito y saldos anteriores</summary>
+    <p>Busque por el mes de emisión para incluir una compra anterior. Cada documento se asigna a un único periodo contable; su fecha original se conserva.</p>
+    <form class="d-flex gap-2 align-items-end flex-wrap" (ngSubmit)="cargarDocumentosRevision()">
+      <div><label for="origen-revision" class="form-label">Mes de emisión del documento</label><input id="origen-revision" name="origenRevision" type="month" class="form-control" [(ngModel)]="origenRevision" required /></div>
+      <button class="btn btn-secondary" [disabled]="buscandoRevision() || guardando()">{{ buscandoRevision() ? 'Buscando…' : 'Buscar documentos' }}</button>
+    </form>
+    <div class="table-responsive"><table class="table"><thead><tr><th>Fecha / documento</th><th>Proveedor o cliente</th><th>Periodo contable</th><th>Crédito fiscal</th><th>Revisión</th></tr></thead><tbody>
+      @for (d of documentosRevision(); track d.clave) {
+        <tr><td>{{ d.fecha }}<br />{{ d.numero }}</td><td>{{ d.tercero }}</td><td>{{ d.periodo }}</td><td>{{ d.clave.startsWith('COMPRA:') ? estadoCredito(d.estadoCredito) : 'Nota de crédito' }}</td><td><button type="button" class="btn btn-secondary" (click)="editarRevision(d)" [disabled]="guardando()">Revisar</button></td></tr>
+      }
+    </tbody></table></div>
+    <h3>Saldos anteriores para {{ r.periodo }} (PEN)</h3>
+    <p>Ingrese únicamente saldos disponibles y conciliados del mes anterior. IGV y renta se compensan por separado. No registre aquí detracciones ni pagos bancarios.</p>
+    <form (ngSubmit)="guardarSaldos()">
+      <div class="revision-campos">
+        <div><label for="saldo-igv" class="form-label">Saldo anterior de IGV a favor (S/)</label><input id="saldo-igv" name="saldoIgv" type="number" min="0" step="0.01" class="form-control" [(ngModel)]="saldoEdicion.igv" required /></div>
+        <div><label for="saldo-renta" class="form-label">Saldo anterior de renta disponible (S/)</label><input id="saldo-renta" name="saldoRenta" type="number" min="0" step="0.01" class="form-control" [(ngModel)]="saldoEdicion.renta" required /></div>
+      </div>
+      <label for="sustento-saldo" class="form-label">Sustento y referencia de la conciliación</label><textarea id="sustento-saldo" name="sustentoSaldo" class="form-control" [(ngModel)]="saldoEdicion.sustento" minlength="5" maxlength="500" required></textarea>
+      <button class="btn btn-primary" [disabled]="guardando() || cargando()" [class.en-proceso]="guardando()">Guardar saldos y recalcular</button>
+    </form>
+  </details>
   <details class="card conciliacion-mensual">
     <summary>Ver conciliación y documentos aceptados en producción</summary>
     @for (s of r.resumen; track s.moneda) {
@@ -366,6 +401,13 @@
                 </td>
                 <td>
                   {{ f.numero ?? '#' + f.id }}
+                  @if (f.tipo === 'COMPRA' || f.tipo === 'NOTA_CREDITO') {
+                    @if (revision(f); as rev) {
+                      <div class="muted">Periodo contable: {{ rev.periodo }}</div>
+                      @if (f.tipo === 'COMPRA') { <div>{{ estadoCredito(rev.estado) }}</div> }
+                    }
+                    <button type="button" class="btn btn-secondary" (click)="revisarMovimiento(f)" [disabled]="buscandoRevision() || guardando()">Revisar</button>
+                  }
                 </td>
                 <td>{{ f.tercero ?? '—' }}</td>
                 <td>
@@ -442,5 +484,27 @@
         }
       </ul>
     </div>
+  </div>
+}
+@if (documentoRevision(); as d) {
+  <div class="dialogo-fondo">
+    <section class="dialogo card" role="dialog" aria-modal="true" aria-labelledby="titulo-revision" (keydown.escape)="!guardando() && documentoRevision.set(null)">
+      <h2 id="titulo-revision">Revisión contable · {{ d.numero }}</h2>
+      <p>{{ d.tercero }} · Fecha de emisión: {{ d.fecha }} · IGV: {{ d.igv | number:'1.2-2' }} {{ d.moneda }}</p>
+      <form (ngSubmit)="guardarRevision()">
+        <label for="periodo-revision" class="form-label">Periodo contable</label><input id="periodo-revision" name="periodoRevision" type="month" class="form-control" [(ngModel)]="periodoRevision" [min]="d.fecha.slice(0,7)" required autofocus />
+        @if (d.clave.startsWith('COMPRA:')) {
+          <label for="estado-revision" class="form-label">¿Puede utilizarse el IGV de esta compra?</label>
+          <select id="estado-revision" name="estadoRevision" class="form-select" [(ngModel)]="estadoRevision"><option value="PENDIENTE">Por revisar — no descontar todavía</option><option value="VALIDADO">Validado por contabilidad</option><option value="NO_APLICA">No genera crédito fiscal</option></select>
+          @if (estadoRevision === 'VALIDADO') {
+            <label for="credito-revision" class="form-label">IGV validado ({{ d.moneda }})</label><input id="credito-revision" name="creditoRevision" type="number" class="form-control" min="0" [max]="d.igv" step="0.01" [(ngModel)]="creditoRevision" required />
+            <button type="button" class="btn btn-secondary" (click)="validarTodoCredito()">Usar todo el IGV: {{ d.igv | number:'1.2-2' }}</button>
+          }
+        } @else { <p>La nota se descontará una sola vez en el periodo elegido, siempre que esté aceptada en producción. No cambia la venta ni sus pagos.</p> }
+        <label for="sustento-revision" class="form-label">Sustento de la revisión</label><textarea id="sustento-revision" name="sustentoRevision" class="form-control" [(ngModel)]="sustentoRevision" minlength="5" maxlength="500" required></textarea>
+        @if (errorRevision()) { <p class="alert alert-danger" role="alert">{{ errorRevision() }}</p> }
+        <div class="d-flex gap-2 justify-content-end"><button type="button" class="btn btn-secondary" (click)="documentoRevision.set(null)" [disabled]="guardando()">Cancelar</button><button class="btn btn-primary" [disabled]="guardando()" [class.en-proceso]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar revisión' }}</button></div>
+      </form>
+    </section>
   </div>
 }

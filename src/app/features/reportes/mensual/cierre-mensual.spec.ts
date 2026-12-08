@@ -6,6 +6,37 @@ import { DescargaService } from '../../../core/services/descarga-service';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 describe('Cierre mensual', () => {
+  it('usa el cálculo fiscal revisado y guarda los saldos en el mes mostrado con su versión', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: DescargaService, useValue: {} }] });
+    const fixture = TestBed.createComponent(CierreMensualComponent);
+    const http = TestBed.inject(HttpTestingController);
+    const reporte = { periodo: '2026-11', tasaRentaPorcentaje: 1, resumen: [], movimientos: [], observaciones: [],
+      cuadros: [{ moneda: 'SOLES', ventasConIgv: 1180, comprasConIgv: 590, diferenciaComercial: 590, totalEstimado: 100, tasaRentaPorcentaje: 1 }],
+      fiscal: { documentos: {}, saldoAnterior: { periodo: '2026-11', igv: 50, renta: 3, sustento: 'Conciliado con Lucy', version: 2 }, totales: [{ moneda: 'SOLES', ingresosNetos: 1000, igvVentas: 180, creditoValidado: 60, igvAPagar: 70, rentaAPagar: 7, totalEstimado: 77, igvPendiente: 0, comprasPendientes: 0 }] }
+    };
+    http.expectOne(r => r.url.endsWith('/reportes/cierre-mensual')).flush(reporte);
+    await fixture.whenStable(); const c = fixture.componentInstance;
+    expect(c.cuadrosVista()[0].totalEstimado).toBe(77);
+    expect(c.cuadrosVista()[0].ventasConIgv).toBe(1180);
+    c.periodo = '2026-12'; c.guardarSaldos();
+    const put = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/saldos/2026-11'));
+    expect(put.request.body.version).toBe(2); put.flush({});
+    const recarga = http.expectOne(r => r.url.endsWith('/reportes/cierre-mensual'));
+    expect(recarga.request.params.get('mes')).toBe('11'); recarga.flush(reporte); http.verify();
+  });
+  it('busca compras anteriores y mantiene el formulario abierto si otra revisión cambió', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: DescargaService, useValue: {} }] });
+    const c = TestBed.createComponent(CierreMensualComponent).componentInstance; const http = TestBed.inject(HttpTestingController);
+    http.expectOne(r => r.url.endsWith('/reportes/cierre-mensual')).flush({ periodo: '2026-11', resumen: [], movimientos: [], observaciones: [] });
+    c.origenRevision = '2026-10'; c.cargarDocumentosRevision('COMPRA:1');
+    const lista = http.expectOne(r => r.url.endsWith('/revision/documentos'));
+    expect(lista.request.params.get('origen')).toBe('2026-10');
+    lista.flush([{ clave: 'COMPRA:1', fecha: '2026-10-05', numero: 'F001-1', tercero: 'Proveedor', moneda: 'SOLES', igv: 18, periodo: '2026-10', estadoCredito: 'PENDIENTE', creditoValidado: 0, sustento: '', version: 1 }]);
+    c.periodoRevision = '2026-11'; c.validarTodoCredito(); c.sustentoRevision = 'Validado por Lucy'; c.guardarRevision();
+    const put = http.expectOne(r => r.method === 'PUT'); expect(put.request.body.creditoValidado).toBe(18); expect(put.request.body.periodo).toBe('2026-11');
+    put.flush({ message: 'La revisión cambió. Vuelva a cargar.' }, { status: 409, statusText: 'Conflict' });
+    expect(c.documentoRevision()).not.toBeNull(); expect(c.errorRevision()).toContain('La revisión cambió'); expect(c.guardando()).toBe(false); http.verify();
+  });
   it('consulta el periodo y exporta el mismo mes mostrado aunque cambie el selector', async () => {
     const descargarSeleccion = vi.fn(() => of(undefined));
     TestBed.configureTestingModule({

@@ -11,6 +11,8 @@
 }
 
 .sugerencias {
+  max-height: 280px;
+  overflow-y: auto;
   position: absolute;
   z-index: 20;
   left: 0;

@@ -64,8 +64,8 @@
             <h4 style="font-weight: 700; margin-bottom: 12px;">Detalle de Productos</h4>
             <div class="row mb-3 align-items-end" style="background-color: var(--surface-muted); padding: 1.25rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
                 <div class="col-md-4">
-                    <label class="form-label">Producto</label>
-                    <select appBuscable="Producto" class="form-select" [formControl]="nuevoDetalle.controls.productoId">
+                    <label class="form-label" for="productoCompraSelect">Producto</label>
+                    <select appBuscable="Producto" id="productoCompraSelect" class="form-select" [formControl]="nuevoDetalle.controls.productoId">
                         <option [ngValue]="null">-- Seleccione --</option>
                         <option *ngFor="let p of productos()" [ngValue]="p.id">
                             {{ p.nombre }}
@@ -84,6 +84,23 @@
                     <button type="button" class="btn btn-secondary w-100" (click)="agregarDetalle()">
                         + Agregar
                     </button>
+                </div>
+                <div class="col-12 mt-2" aria-live="polite">
+                    @if (productoSeleccionado()) {
+                        @if (precioReferencia(); as referencia) {
+                            <small class="muted">
+                                {{ referencia.origen }}: <strong>{{ referencia.simbolo }}{{ referencia.conIgv | number:'1.2-2' }} por unidad, con IGV</strong>.
+                                @if (referencia.fecha) { Fecha: {{ referencia.fecha | date:'dd/MM/yyyy' }}. }
+                                @if (referencia.mismaMoneda) {
+                                    Puede modificar el precio según la factura del proveedor.
+                                } @else {
+                                    La compra está en otra moneda. Ingrese el precio de la factura en la moneda seleccionada.
+                                }
+                            </small>
+                        } @else {
+                            <small class="muted">Sin costo de referencia disponible. Ingrese el precio con IGV de la factura del proveedor.</small>
+                        }
+                    }
                 </div>
             </div>
 

@@ -78,3 +78,7 @@ details[open] summary {
 .revision-lucy { margin: 16px 0; padding: 18px 22px; background: var(--surface-muted); border: 1px solid var(--border-color); border-radius: 14px; }
 .revision-lucy p, .revision-lucy li { line-height: 1.6; color: var(--text-muted); }
 .revision-lucy li { margin-bottom: 10px; }
+.revision-campos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin:1rem 0; }
+.revision-lucy textarea, .dialogo textarea { margin-bottom:1rem; }
+.dialogo .form-control, .dialogo .form-select { margin-bottom:1rem; }
+@media(max-width:600px) { .revision-campos { grid-template-columns:1fr; } }

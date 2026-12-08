@@ -2,7 +2,7 @@ import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CompraService } from './compra-service';
@@ -71,6 +71,35 @@ export class CompraFormComponent implements OnInit {
   /** Valor de las líneas como señal, para que el total se recalcule solo. */
   private readonly lineas = toSignal(this.detalles.valueChanges, { initialValue: this.detalles.getRawValue() });
   private readonly moneda = toSignal(this.form.controls.moneda.valueChanges, { initialValue: this.form.controls.moneda.value });
+  private readonly productoElegido = toSignal(this.nuevoDetalle.controls.productoId.valueChanges, { initialValue: this.nuevoDetalle.controls.productoId.value });
+  readonly productoSeleccionado = computed(() => this.productos().find(p => p.id === this.productoElegido()));
+  readonly precioReferencia = computed(() => {
+    const p = this.productoSeleccionado();
+    if (!p || (p.moneda !== 'SOLES' && p.moneda !== 'DOLARES')) return null;
+    const ultima = p.ultimoCostoCompra;
+    const tieneUltima = ultima !== null && ultima !== undefined && Number.isFinite(Number(ultima)) && Number(ultima) >= 0;
+    const costo = tieneUltima ? Number(ultima) : p.costoBase;
+    if (costo === null || costo === undefined || !Number.isFinite(Number(costo)) || Number(costo) < 0) return null;
+    return {
+      conIgv: Math.round((Number(costo) * 1.18 + Number.EPSILON) * 100) / 100,
+      moneda: p.moneda,
+      simbolo: p.moneda === 'SOLES' ? 'S/ ' : 'US$ ',
+      origen: tieneUltima ? 'Última compra registrada' : 'Costo base del catálogo',
+      fecha: tieneUltima ? p.fechaUltimaCompra : null,
+      mismaMoneda: p.moneda === this.moneda(),
+    };
+  });
+
+  constructor() {
+    this.nuevoDetalle.controls.productoId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.sugerirPrecio());
+    this.form.controls.moneda.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.sugerirPrecio());
+  }
+
+  private sugerirPrecio() {
+    const referencia = this.precioReferencia();
+    this.nuevoDetalle.controls.precioUnitarioCompra.setValue(referencia?.mismaMoneda ? referencia.conIgv : 0);
+    this.nuevoDetalle.controls.precioUnitarioCompra.markAsPristine();
+  }
 
   /** Auditoría M2: los precios se escriben con IGV incluido; el servidor separa igual subtotal e IGV. */
   readonly subtotalSinIgv = computed(() => Math.round((this.total() / 1.18) * 100) / 100);
@@ -86,7 +115,10 @@ export class CompraFormComponent implements OnInit {
       error: (err: HttpErrorResponse) => console.error('Error al cargar proveedores:', err)
     });
     this.productoService.listarTodos().subscribe({
-      next: (data) => this.productos.set(data),
+      next: (data) => {
+        this.productos.set(data);
+        if (!this.nuevoDetalle.controls.precioUnitarioCompra.dirty) this.sugerirPrecio();
+      },
       error: (err: HttpErrorResponse) => console.error('Error al cargar productos:', err)
     });
   }

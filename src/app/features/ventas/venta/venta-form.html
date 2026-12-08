@@ -88,7 +88,7 @@
       <table class="table detalle-table" formArrayName="detalles">
         <thead>
           <tr>
-            <th>Producto (buscar por nombre)</th>
+            <th>Producto (seleccionar o buscar)</th>
             <th style="width: 110px;" class="text-center">Cantidad</th>
             <th style="width: 150px; text-align: right;">P. Unitario</th>
             <th style="width: 110px;" class="text-center">Dscto. %<div style="font-weight: 400; font-size: 0.75rem;">máx. {{ topeDescuento() }}</div></th>
@@ -101,7 +101,7 @@
             <tr [formGroupName]="i">
               <td class="producto-cell" data-label="Producto">
                 <input type="text" class="form-control" formControlName="busqueda" autocomplete="off" [attr.aria-label]="'Producto de la línea ' + (i + 1)"
-                       placeholder="Escriba para buscar…"
+                       placeholder="Seleccione o escriba para buscar…"
                        [class.is-invalid]="linea.controls.productoId.invalid && linea.touched"
                        (input)="onBuscar(i)" (focus)="lineaAbierta.set(i)" (blur)="cerrarSugerencias(i)">
                 @if (lineaAbierta() === i && sugerencias(i).length > 0) {

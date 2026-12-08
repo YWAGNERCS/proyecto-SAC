@@ -23,6 +23,7 @@ export interface CuadroMensual {
   estimacionParcial: boolean;
 }
 export interface ReporteMensual {
+  fiscal?: { totales: FiscalTotal[]; saldoAnterior: SaldoFiscal; documentos: Record<string, RevisionFiscal> };
   tasaRentaPorcentaje?: number;
   cuadros?: CuadroMensual[];
   periodo: string;
@@ -64,6 +65,10 @@ export interface ReporteMensual {
   observaciones: string[];
 }
 type Movimiento = ReporteMensual['movimientos'][number];
+interface RevisionFiscal { periodo: string; estado: string; credito: number; igvOriginal: number; sustento: string }
+interface SaldoFiscal { periodo: string; igv: number; renta: number; sustento: string; version: number | null }
+interface DocumentoFiscal { clave: string; fecha: string; numero: string; tercero: string; moneda: string; igv: number; periodo: string; estadoCredito: string; creditoValidado: number; sustento: string; version: number | null }
+interface FiscalTotal { moneda: string; ingresosNetos: number; igvVentas: number; creditoValidado: number; igvPendiente: number; igvNoAplicable: number; saldoIgvAnterior: number; saldoRentaAnterior: number; igvAPagar: number; saldoIgvSiguiente: number; rentaBruta: number | null; rentaAPagar: number | null; saldoRentaSiguiente: number | null; totalEstimado: number | null; comprasPendientes: number }
 
 @Component({
   selector: 'app-cierre-mensual',
@@ -81,6 +86,76 @@ export class CierreMensualComponent {
   error = signal('');
   cargando = signal(false);
   exportando = signal(false);
+  guardando = signal(false);
+  mensaje = signal('');
+  errorRevision = signal('');
+  documentosRevision = signal<DocumentoFiscal[]>([]);
+  buscandoRevision = signal(false);
+  origenRevision = this.periodo;
+  documentoRevision = signal<DocumentoFiscal | null>(null);
+  periodoRevision = this.periodo;
+  estadoRevision = 'PENDIENTE';
+  creditoRevision = 0;
+  sustentoRevision = '';
+  saldoEdicion: SaldoFiscal = { periodo: '', igv: 0, renta: 0, sustento: '', version: null };
+  cuadrosVista = computed(() => (this.datos()?.cuadros ?? []).map(c => {
+    const f = this.datos()?.fiscal?.totales.find(f => f.moneda === c.moneda);
+    return f ? { ...c, ingresosNetos: f.ingresosNetos, igvVentas: f.igvVentas,
+      igvCompras: f.creditoValidado, diferenciaIgv: f.igvVentas - f.creditoValidado,
+      igvEstimadoAPagar: f.igvAPagar, saldoIgvFavor: f.saldoIgvSiguiente,
+      rentaEstimada: f.rentaAPagar, totalEstimado: f.totalEstimado } : c;
+  }));
+  fiscal(moneda: string) { return this.datos()?.fiscal?.totales.find(f => f.moneda === moneda); }
+  sinDocumentosFiscales(moneda: string) {
+    return !!this.datos()?.fiscal && !this.datos()?.movimientos.some(f => f.moneda === moneda && f.incluido && (f.tipo === 'COMPROBANTE' || f.tipo === 'NOTA_CREDITO'));
+  }
+  revision(f: Movimiento) { return this.datos()?.fiscal?.documentos[f.tipo + ':' + f.id]; }
+  estadoCredito(estado: string) { return ({ VALIDADO: 'Crédito fiscal validado', NO_APLICA: 'Sin crédito fiscal', PENDIENTE: 'Crédito fiscal por revisar' } as Record<string, string>)[estado] ?? estado; }
+  private urlRevision = '/v1/admin/reportes/cierre-mensual/revision';
+  private actualizarCierreMostrado() {
+    const r = this.datos();
+    if (r) { this.periodo = r.periodo; this.tasaRenta = r.tasaRentaPorcentaje ?? 1; }
+    this.consultar();
+  }
+  cargarDocumentosRevision(abrirClave?: string) {
+    if (this.buscandoRevision() || this.guardando()) return;
+    this.errorRevision.set(''); this.buscandoRevision.set(true);
+    this.http.get<DocumentoFiscal[]>(this.api.buildUrl(this.urlRevision + '/documentos'), { params: { origen: this.origenRevision } }).subscribe({
+      next: documentos => {
+        this.documentosRevision.set(documentos); this.buscandoRevision.set(false);
+        if (abrirClave) { const d = documentos.find(d => d.clave === abrirClave); if (d) this.editarRevision(d); }
+      },
+      error: e => { this.buscandoRevision.set(false); this.errorRevision.set(e.error?.message ?? 'No se pudieron cargar los documentos.'); }
+    });
+  }
+  revisarMovimiento(f: Movimiento) {
+    this.origenRevision = f.fecha.slice(0, 7);
+    this.cargarDocumentosRevision(f.tipo + ':' + f.id);
+  }
+  editarRevision(d: DocumentoFiscal) {
+    this.documentoRevision.set(d); this.periodoRevision = d.periodo; this.estadoRevision = d.estadoCredito;
+    this.creditoRevision = d.creditoValidado; this.sustentoRevision = d.sustento; this.errorRevision.set('');
+  }
+  validarTodoCredito() { const d = this.documentoRevision(); if (d) { this.estadoRevision = 'VALIDADO'; this.creditoRevision = d.igv; } }
+  guardarRevision() {
+    const d = this.documentoRevision(); if (!d || this.guardando()) return;
+    this.guardando.set(true); this.errorRevision.set('');
+    this.http.put(this.api.buildUrl(this.urlRevision + '/documentos/' + encodeURIComponent(d.clave)), {
+      periodo: this.periodoRevision, estadoCredito: this.estadoRevision, creditoValidado: this.creditoRevision,
+      sustento: this.sustentoRevision, version: d.version
+    }).subscribe({
+      next: () => { this.guardando.set(false); this.documentoRevision.set(null); this.mensaje.set('Revisión guardada. El cierre y el Excel usan estos datos.'); this.actualizarCierreMostrado(); this.cargarDocumentosRevision(); },
+      error: e => { this.guardando.set(false); this.errorRevision.set(e.error?.message ?? 'No se pudo guardar la revisión.'); }
+    });
+  }
+  guardarSaldos() {
+    const r = this.datos(); if (!r || this.guardando()) return;
+    this.guardando.set(true); this.errorRevision.set('');
+    this.http.put(this.api.buildUrl(this.urlRevision + '/saldos/' + r.periodo), this.saldoEdicion).subscribe({
+      next: () => { this.guardando.set(false); this.mensaje.set('Saldos anteriores guardados para ' + r.periodo + '.'); this.actualizarCierreMostrado(); },
+      error: e => { this.guardando.set(false); this.errorRevision.set(e.error?.message ?? 'No se pudieron guardar los saldos.'); }
+    });
+  }
   seleccion = signal(new Set<string>());
   claves = computed(() => this.datos()?.movimientos.flatMap((f) => this.clavesFila(f)) ?? []);
   todas = computed(
@@ -153,7 +228,7 @@ export class CierreMensualComponent {
     return new HttpParams().set('anio', a).set('mes', m).set('tasaRenta', this.tasaRenta);
   }
   consultar() {
-    if (this.cargando() || this.exportando()) return;
+    if (this.cargando() || this.exportando() || this.guardando()) return;
     if (
       !Number.isFinite(this.tasaRenta) ||
       this.tasaRenta < 0 ||
@@ -178,6 +253,7 @@ export class CierreMensualComponent {
       .subscribe({
         next: (r) => {
           this.datos.set({ ...r, tasaRentaPorcentaje: r.tasaRentaPorcentaje ?? this.tasaRenta });
+          if (r.fiscal) this.saldoEdicion = { ...r.fiscal.saldoAnterior };
           this.seleccion.set(new Set(r.movimientos.flatMap((f) => this.clavesFila(f))));
           this.cargando.set(false);
         },
@@ -189,7 +265,7 @@ export class CierreMensualComponent {
   }
   exportar(completo = false) {
     const r = this.datos();
-    if (!r || this.exportando()) return;
+    if (!r || this.exportando() || this.guardando() || this.cargando()) return;
     if (!completo && !this.seleccion().size) {
       this.error.set('Marque al menos un movimiento o detalle para exportar.');
       return;

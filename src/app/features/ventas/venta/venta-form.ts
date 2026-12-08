@@ -23,7 +23,6 @@ import { avisoUltimaCompra, errorPrecioEditado } from './precio-editado';
 import { EditarPrecioComponent, PrecioElegido } from './editar-precio';
 
 const IGV = 0.18;
-const MAX_SUGERENCIAS = 8;
 
 /** Validador de la colección completa: el mismo producto no puede repetirse en dos líneas. */
 function sinProductosRepetidos(control: AbstractControl): ValidationErrors | null {
@@ -274,10 +273,9 @@ export class VentaFormComponent implements OnInit {
 
   sugerencias(i: number): Producto[] {
     const texto = (this.lineas()[i]?.busqueda ?? '').trim().toLowerCase();
-    if (!texto) return [];
-    return this.productos()
-      .filter((p) => p.nombre.toLowerCase().includes(texto))
-      .slice(0, MAX_SUGERENCIAS);
+    const seleccionado = this.productosPorLinea()[i];
+    if (!texto || texto === seleccionado?.nombre.trim().toLowerCase()) return this.productos();
+    return this.productos().filter((p) => p.nombre.toLowerCase().includes(texto));
   }
 
   /** Al escribir se descarta la selección anterior: hay que volver a elegir de la lista. */
