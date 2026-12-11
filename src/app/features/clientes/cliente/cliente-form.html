@@ -23,9 +23,12 @@
     <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
       <div class="form-group">
         <span class="form-label">Tipo de cliente</span>
-        <div class="d-flex gap-3">
+        <div class="d-flex gap-3" style="flex-wrap: wrap;">
           <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
             <input type="radio" formControlName="tipo" value="EMPRESA" /> Empresa (RUC)
+          </label>
+          <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+            <input type="radio" formControlName="tipo" value="PERSONA_CON_NEGOCIO" /> Persona con negocio (RUC)
           </label>
           <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
             <input type="radio" formControlName="tipo" value="PERSONA_NATURAL" /> Persona natural (DNI)

@@ -46,8 +46,8 @@ export function resumenRutina(r: RutinaMantenimiento, fechaVenta = hoyIso()): st
 }
 
 /**
- * Botón "Implementar rutinas de mantenimiento" (Nueva venta y conversión de proforma).
- * Sin pulsarlo la venta no programa mantenimientos; al aplicarlo muestra el resumen con "Cambiar" y "Quitar".
+ * Programación opcional de visitas acordadas (Nueva venta y conversión de cotización).
+ * Solo programa al confirmar una cantidad de visitas; permite cambiar o quitar la programación.
  * Uso: `<app-rutina-mantenimiento [(rutina)]="rutina" />`.
  */
 @Component({
@@ -57,22 +57,23 @@ export function resumenRutina(r: RutinaMantenimiento, fechaVenta = hoyIso()): st
     <div class="rutina" role="group" aria-label="Rutina de mantenimiento">
       @if (editando()) {
         <div class="editor">
-          <strong class="titulo"><app-icono nombre="agenda" /> Rutina de mantenimiento</strong>
+          <strong class="titulo"><app-icono nombre="agenda" /> Programar visitas acordadas</strong>
+          <p class="ayuda">Programe solo las visitas incluidas en el acuerdo con el cliente o contratadas aparte. Esta programación no agrega un servicio ni cambia el precio de la venta.</p>
           <div class="campos">
             <label>
               <span class="form-label">Cada</span>
-              <select class="form-select" [ngModel]="frecuencia()" (ngModelChange)="cambiarFrecuencia(+$event)" [disabled]="deshabilitado()">
+              <select class="form-select" [ngModelOptions]="{standalone:true}" [ngModel]="frecuencia()" (ngModelChange)="cambiarFrecuencia(+$event)" [disabled]="deshabilitado()">
                 @for (f of frecuencias; track f) { <option [value]="f">{{ f === 1 ? '1 mes' : f + ' meses' }}</option> }
               </select>
             </label>
             <label>
-              <span class="form-label">Visitas</span>
-              <input type="number" class="form-control" min="1" [max]="maxVisitas" [ngModel]="visitas()"
-                     (ngModelChange)="visitas.set(+$event)" [disabled]="deshabilitado()">
+              <span class="form-label">Visitas acordadas</span>
+              <input type="number" class="form-control" min="1" [max]="maxVisitas" placeholder="Cantidad de visitas" [ngModelOptions]="{standalone:true}" [ngModel]="visitas()"
+                     (ngModelChange)="visitas.set($event)" [disabled]="deshabilitado()">
             </label>
             <label>
               <span class="form-label">Primera visita</span>
-              <input type="date" class="form-control" [min]="fechaVenta()" [ngModel]="primera()"
+              <input type="date" class="form-control" [min]="fechaVenta()" [ngModelOptions]="{standalone:true}" [ngModel]="primera()"
                      (ngModelChange)="elegirPrimera($event)" [disabled]="deshabilitado()">
             </label>
           </div>
@@ -85,22 +86,22 @@ export function resumenRutina(r: RutinaMantenimiento, fechaVenta = hoyIso()): st
           }
           <div class="acciones">
             <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelar()" [disabled]="deshabilitado()">Cancelar</button>
-            <button type="button" class="btn btn-sm btn-primary" (click)="aplicar()" [disabled]="!!error() || deshabilitado()">Aplicar</button>
+            <button type="button" class="btn btn-sm btn-primary" (click)="aplicar()" [disabled]="!!error() || deshabilitado()">Programar visitas</button>
           </div>
         </div>
       } @else if (rutina(); as r) {
         <div class="aplicada">
-          <span><app-icono nombre="agenda" /> <strong>Mantenimiento:</strong> {{ resumen(r) }}</span>
+          <span><app-icono nombre="agenda" /> <strong>Visitas de mantenimiento acordadas:</strong> {{ resumen(r) }}</span>
           <span class="botones">
             <button type="button" class="btn btn-sm btn-outline-secondary" (click)="abrir()" [disabled]="deshabilitado()">Cambiar</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="rutina.set(null)" [disabled]="deshabilitado()">Quitar</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="rutina.set(null)" [disabled]="deshabilitado()">Quitar programación</button>
           </span>
         </div>
       } @else {
         <button type="button" class="btn btn-outline-primary btn-implementar" (click)="abrir()" [disabled]="deshabilitado()">
-          <app-icono nombre="agenda" /> Implementar rutinas de mantenimiento
+          <app-icono nombre="agenda" /> Programar mantenimiento (opcional)
         </button>
-        <small class="muted ayuda">La venta incluye equipos de climatización o refrigeración. Si no se implementa una rutina, no se programan visitas.</small>
+        <small class="muted ayuda">Vender el equipo no incluye visitas de mantenimiento automáticamente. Si el cliente las contratará después, puede continuar sin programarlas.</small>
       }
     </div>
   `,
@@ -109,8 +110,9 @@ export function resumenRutina(r: RutinaMantenimiento, fechaVenta = hoyIso()): st
     .btn-implementar { display: inline-flex; align-items: center; gap: 6px; }
     .ayuda { display: block; margin-top: 6px; }
     .titulo { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-    .campos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .campos label { display: flex; flex-direction: column; margin: 0; }
+    .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px; }
+    .campos label { display: flex; flex-direction: column; margin: 0; min-width:0; }
+    .campos input,.campos select { width:100%; min-width:0; box-sizing:border-box; }
     .fechas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .fechas .badge { background: var(--primary-light); color: var(--primary); font-weight: 500; }
     .acciones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
@@ -131,13 +133,14 @@ export class RutinaMantenimientoComponent {
   protected readonly maxVisitas = MAX_VISITAS;
   protected readonly editando = signal(false);
   protected readonly frecuencia = signal(3);
-  protected readonly visitas = signal(4);
+  protected readonly visitas = signal<number|null>(4);
   protected readonly primera = signal('');
   /** Si el vendedor eligió la primera fecha a mano, cambiar la frecuencia ya no la mueve. */
   private primeraManual = false;
 
   protected readonly error = computed(() => {
     const v = this.visitas();
+    if (v === null) return 'Indique cuántas visitas se acordaron con el cliente.';
     if (!Number.isInteger(v) || v < 1 || v > MAX_VISITAS) return `Las visitas deben ser entre 1 y ${MAX_VISITAS}.`;
     if (!this.primera()) return 'Elija la fecha de la primera visita.';
     if (this.primera() < this.fechaVenta()) return 'La primera visita no puede ser anterior a la venta.';
@@ -173,8 +176,8 @@ export class RutinaMantenimientoComponent {
   }
 
   protected aplicar() {
-    if (this.error()) return;
-    this.rutina.set({ frecuenciaMeses: this.frecuencia(), visitas: this.visitas(), primeraVisita: this.primera() });
+    if (this.error() || this.deshabilitado()) return;
+    this.rutina.set({ frecuenciaMeses: this.frecuencia(), visitas: this.visitas()!, primeraVisita: this.primera() });
     this.editando.set(false);
   }
 

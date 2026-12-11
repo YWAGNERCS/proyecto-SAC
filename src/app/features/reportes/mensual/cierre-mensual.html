@@ -77,17 +77,52 @@
     pagar.
   </div>
   <details class="revision-lucy card">
-    <summary>Revisión con Lucy antes de declarar · pendiente de validación contable</summary>
-    <p>Compare un mes real con el Excel revisado por Lucy. Este reporte prepara información; no presenta la declaración ni confirma el impuesto definitivo.</p>
+    <summary>Revisión contable antes de declarar · pendiente de validación</summary>
+    <p>Compare un mes real con el Excel validado por el responsable contable. Este reporte prepara información; no presenta la declaración ni confirma el impuesto definitivo.</p>
     <ol>
       <li><strong>Compras y crédito fiscal:</strong> identificar qué comprobantes y qué importes de IGV puede utilizar. El IGV registrado no equivale automáticamente a crédito fiscal validado.</li>
       <li><strong>Notas de crédito:</strong> confirmar el periodo de cada nota y el documento que corrige. Revisar que su descuento no se cuente dos veces.</li>
       <li><strong>Saldos anteriores:</strong> registrar por separado los saldos sustentados de IGV y renta. Se aplican al mes consultado, sin trasladarlos automáticamente al siguiente.</li>
       <li><strong>Detracciones:</strong> conciliar las constancias con el Banco de la Nación. Su depósito y el pago posterior de impuestos son operaciones distintas.</li>
-      <li><strong>Conciliación final:</strong> comparar ventas, compras, IGV, ingresos netos, tasa de renta y total con el Excel de Lucy; documentar las diferencias.</li>
+      <li><strong>Conciliación final:</strong> comparar ventas, compras, IGV, ingresos netos, tasa de renta y total con el Excel de referencia contable; documentar las diferencias.</li>
     </ol>
     <p>Las casillas de selección del reporte sirven para exportar información. Seleccionar un producto o compra no valida su tratamiento tributario.</p>
   </details>
+  @if(r.cobranza; as cobros){
+    <section class="card cobranza-mes" aria-labelledby="titulo-cobranza-mes">
+      <div class="card-body">
+        <h2 id="titulo-cobranza-mes">¿Cuánto se vendió y cuánto falta cobrar?</h2>
+        <p class="muted">Estado actual de las ventas de {{r.periodo}}. Incluye pagos recibidos después de ese mes; no es el dinero ingresado únicamente durante el mes.</p>
+        @for(c of cobros.totales;track c.moneda){
+          <h3>{{c.moneda==='DOLARES'?'Dólares (US$)':'Soles (S/)'}}</h3>
+          <div class="cobranza-cifras">
+            <div><span>Venta vigente con IGV</span><strong>{{c.ventas | number:'1.2-2'}}</strong></div>
+            <div><span>Constancias acreditadas</span><strong>{{c.constancias | number:'1.2-2'}}</strong><small>Detracción / retención. No es dinero recibido directamente por JD.</small></div>
+            <div><span>Recibido directamente por JD</span><strong>{{c.recibidoJD===null?'Sin desglose':(c.recibidoJD | number:'1.2-2')}}</strong><small>Antes de reembolsos; incluye pagos declarados al contado.</small></div>
+            <div class="cobranza-pendiente"><span>Pendiente de pago a JD</span><strong>{{c.pendienteJD | number:'1.2-2'}}</strong><small>Continúa pendiente en Cobranza hasta registrar el pago.</small></div>
+          </div>
+          @if(c.constanciasPendientes>0){<p class="aviso-cobranza" role="status">Además, faltan constancias por acreditar: {{c.constanciasPendientes | number:'1.2-2'}}. Saldo total pendiente: {{c.saldoPendiente | number:'1.2-2'}}.</p>}
+          @if(c.reembolsosPendientes>0){<p class="aviso-cobranza" role="status">Pendiente de devolver al cliente: {{c.reembolsosPendientes | number:'1.2-2'}}. Tener saldo por cobrar en cero no significa que se haya reembolsado.</p>}
+          @if(c.reembolsosRealizados>0){<p class="muted">Dinero ya reembolsado: {{c.reembolsosRealizados | number:'1.2-2'}}.</p>}
+          @if(c.ventasSinDesglose>0){<p class="muted">Hay {{c.ventasSinDesglose}} venta(s) al contado sin información suficiente para separar dinero recibido y constancias. Revise su detalle.</p>}
+        } @empty {<p class="muted">No hay ventas en este periodo.</p>}
+        @if(cobros.ventas.length){
+          <details><summary>Ver cobros y pendientes por venta</summary>
+            <div class="tabla-cobranza"><table class="table"><thead><tr><th>Venta / cliente</th><th>Moneda</th><th>Venta vigente</th><th>Constancias</th><th>Recibido por JD</th><th>Pendiente a JD</th><th>Por acreditar</th><th>Acción</th></tr></thead><tbody>
+              @for(v of cobros.ventas;track v.ventaId){
+                <tr><td><a [routerLink]="['/ventas',v.ventaId]">Venta #{{v.ventaId}}</a><small class="cliente-cobranza">{{v.cliente}}</small>
+                  @if(v.importes.contadoDeclarado){<small class="cliente-cobranza">Pago declarado al contado.</small>}
+                </td><td>{{v.importes.moneda==='DOLARES'?'US$':'S/'}}</td><td>{{v.importes.importeVigente | number:'1.2-2'}}</td><td>{{v.importes.deduccionesRegistradas | number:'1.2-2'}}</td>
+                <td>{{v.importes.dineroRecibidoJD===null?'Sin desglose':(v.importes.dineroRecibidoJD | number:'1.2-2')}}</td><td>{{v.importes.saldoPorCobrarJD | number:'1.2-2'}}</td><td>{{v.importes.deduccionesPendientes | number:'1.2-2'}}</td>
+                <td><a routerLink="/cobranza" [queryParams]="{clienteId:v.importes.clienteId}">Ver en Cobranza</a></td></tr>
+              }
+            </tbody></table></div>
+          </details>
+        }
+        <p class="muted">Este bloque es de cobranza y puede incluir pruebas. No modifica el cálculo fiscal ni borra saldos al cambiar de mes. El Excel del cierre completo incluye estos datos.</p>
+      </div>
+    </section>
+  }
   @for (c of cuadrosVista(); track c.moneda) {
     @if (c.moneda === 'SOLES' || c.ventasConIgv !== 0 || c.comprasConIgv !== 0) {
       <section class="cuadros-mes" [attr.aria-label]="'Cuadros mensuales de ' + c.moneda">

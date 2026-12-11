@@ -1,7 +1,10 @@
+import { ImportarVentas } from './importar-ventas';
+import { EmisionVentaComponent } from './emision-venta';
 import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
 import { ResumenEconomicoComponent } from './resumen-economico';
 import { DialogoFocoDirective } from '../../../core/layout/dialogo-foco';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { timer, take } from 'rxjs';
 import { MantenimientoService } from '../../postventa/mantenimiento/mantenimiento-service';
 import { Mantenimiento } from '../../postventa/mantenimiento/mantenimiento.model';
 import { importeVigente,cantidadConservada,subtotalConservado } from './importes-venta';
@@ -50,11 +53,12 @@ interface Agregado {
 @Component({
   selector: 'app-venta-list',
   standalone: true,
-  imports: [EstadoEtiquetaComponent,ResumenEconomicoComponent, DialogoFocoDirective, PaginadorComponent, OrdenComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
+  imports: [EmisionVentaComponent,ImportarVentas,EstadoEtiquetaComponent,ResumenEconomicoComponent, DialogoFocoDirective, PaginadorComponent, OrdenComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
   templateUrl: './venta-list.html',
   styleUrls: ['./venta-list.css', './devolucion-dialogo.css'],
 })
 export class VentaListComponent implements OnInit {
+  comprobanteActualizado(){this.recargar();}
   private readonly cambios = inject(ChangeDetectorRef);
   cierreDevolucion=signal<VentaResponse|null>(null);
   cerrandoDevolucion=signal(false);
@@ -140,6 +144,8 @@ export class VentaListComponent implements OnInit {
   /** Solo ADMIN modifica/elimina/anula (el backend lo vuelve a exigir con 403). */
   private readonly auth = inject(AuthService);
   /** ADMIN o asistente con el permiso ANULAR_VENTAS delegado (el backend exige lo mismo). */
+  readonly puedeImportar = computed(() => this.auth.puede('IMPORTAR_VENTAS'));
+  importacionTerminada(): void { this.buscar(); }
   readonly puedeAnular = computed(() => this.auth.puede('ANULAR_VENTAS'));
 
   private ventaService = inject(VentaService);
@@ -205,17 +211,24 @@ export class VentaListComponent implements OnInit {
   );
 
   ngOnInit() {
+    const aviso = history.state?.mensaje;
+    if (typeof aviso === 'string') this.mensaje.set(aviso);
     if (this.esDetalle) {
       this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(parametros => {
         const id = Number(parametros.get('id'));
         this.ventaId.set(id);
         this.cargarVentaDetalle();
       });
+      timer(5000,5000).pipe(take(12),takeUntilDestroyed(this.destroyRef)).subscribe(()=>{
+        const venta=this.ventas()[0];
+        if(!venta)return;
+        const estado=this.sunat(venta);
+        if(!estado||estado.porEmitir||documentosSunat(estado).some(l=>l.d.estado==='PENDIENTE'&&!l.d.simulado&&!porConfirmar(l.d)))
+          this.cargarEstadosSunat();
+      });
       return;
     }
     // Aviso que deja otra pantalla al navegar aquí (p. ej. "Convertir en venta" de una proforma).
-    const aviso = history.state?.mensaje;
-    if (typeof aviso === 'string') this.mensaje.set(aviso);
     this.buscar();
   }
 
@@ -422,6 +435,7 @@ export class VentaListComponent implements OnInit {
       error: () => this.estadosSunat.set(new Map()),
     });
   }
+  actualizarEstadoSunat(){this.cargarEstadosSunat();}
 
   sunat(v: VentaResponse): EstadoSunatVenta | undefined {
     return this.estadosSunat().get(v.id);

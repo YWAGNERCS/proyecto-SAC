@@ -44,7 +44,7 @@ export function avisosDeFacturacion(plazo: PlazoEnvio | null): Alerta[] {
   // Ventas con detracción esperando la cuenta de detracciones: no tienen comprobante todavía
   if (plazo.porEmitir > 0) {
     lista.push({ nivel: 'alta', titulo: plural(plazo.porEmitir, 'venta sin comprobante', 'ventas sin comprobante'),
-      detalle: `Falta configurar la cuenta de detracciones para emitirlo (venta ${primeros(plazo.ventasPorEmitir.map((id) => '#' + id))})`,
+      detalle: `Revisa la venta y elige emitir desde SGE-JD o en el portal SUNAT (${primeros(plazo.ventasPorEmitir.map((id) => '#' + id))})`,
       ruta: '/ventas' });
   }
   if (plazo.porVencer > 0) {

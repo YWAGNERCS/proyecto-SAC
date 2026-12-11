@@ -57,32 +57,12 @@
                 <small id="ayudaCondicionesPago" class="text-muted">Escriba el acuerdo con este cliente. Se incluirá en el PDF de esta cotización. Máximo 1000 caracteres.</small>
             </div>
             <div formGroupName="cotizacion">
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label" for="cotAtencion">Atención (opcional)</label>
-                        <input id="cotAtencion" class="form-control" formControlName="atencion" maxlength="150" placeholder="Persona que recibirá la cotización">
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label" for="cotReferencia">Referencia / proyecto (opcional)</label>
-                        <input id="cotReferencia" class="form-control" formControlName="referencia" maxlength="250" placeholder="Ej. Oficina 703 - mantenimiento preventivo">
-                    </div>
-                </div>
                 <details class="datos-cotizacion">
                     <summary>Alcance y condiciones del trabajo (opcional)</summary>
                     <label class="form-label" for="cotAlcance">Alcance del trabajo</label>
                     <textarea id="cotAlcance" class="form-control" formControlName="alcance" rows="3" maxlength="2000" placeholder="Actividades incluidas en la cotización"></textarea>
                     <label class="form-label" for="cotExclusiones">No incluye / exclusiones</label>
                     <textarea id="cotExclusiones" class="form-control" formControlName="exclusiones" rows="2" maxlength="2000" placeholder="Piezas, reparaciones o trabajos que se cotizarán por separado"></textarea>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <label class="form-label" for="cotEntrega">Plazo de entrega</label>
-                            <input id="cotEntrega" class="form-control" formControlName="plazoEntrega" maxlength="250" placeholder="Ej. Equipos de entrega inmediata">
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="cotEjecucion">Plazo de ejecución</label>
-                            <input id="cotEjecucion" class="form-control" formControlName="plazoEjecucion" maxlength="250" placeholder="Ej. 10 días desde la aprobación">
-                        </div>
-                    </div>
                     <label class="form-label" for="cotGarantia">Garantía y condiciones</label>
                     <textarea id="cotGarantia" class="form-control" formControlName="garantia" rows="2" maxlength="1000" placeholder="Indique el plazo y las condiciones que acuerden con el cliente"></textarea>
                 </details>
@@ -112,12 +92,25 @@
             </div>
             <hr>
             <h4 style="font-weight: 700; margin-bottom: 12px;">Detalle de Ítems</h4>
+            <p class="form-label">1. Seleccione la categoría</p>
+            <div class="categorias-productos" role="group" aria-label="Categorías de productos">
+                @for (categoria of categoriasProductos(); track categoria.clave) {
+                    <button type="button" class="categoria-producto"
+                            [class.seleccionada]="categoriaSeleccionada() === categoria.clave"
+                            [attr.aria-pressed]="categoriaSeleccionada() === categoria.clave"
+                            (click)="seleccionarCategoria(categoria.clave)">
+                        <strong>{{ categoria.nombre }}</strong>
+                        <span>{{ categoria.cantidad }} {{ categoria.cantidad === 1 ? 'producto' : 'productos' }}</span>
+                    </button>
+                }
+            </div>
+            @if (categoriaSeleccionada()) {
             <div class="row mb-3 align-items-end" style="background-color: var(--surface-muted); padding: 1.25rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
                 <div class="col-md-6">
-                    <label class="form-label">Producto del Catálogo</label>
-                    <select appBuscable="Producto" class="form-select" [formControl]="nuevoItem.controls.productoId">
+                    <label class="form-label" for="productoCotizacion">2. Producto de {{ nombreCategoria() }}</label>
+                    <select id="productoCotizacion" appBuscable="Producto" class="form-select" [formControl]="nuevoItem.controls.productoId">
                         <option [ngValue]="null">-- Seleccione un producto --</option>
-                        <option *ngFor="let p of productos()" [ngValue]="p.id">
+                        <option *ngFor="let p of productosDeCategoria()" [ngValue]="p.id">
                             {{ p.nombre }}
                         </option>
                     </select>
@@ -127,23 +120,15 @@
                     <input type="number" class="form-control" [formControl]="nuevoItem.controls.cantidad" min="1">
                 </div>
                 <div class="col-md-3">
-                    <button type="button" class="btn btn-secondary w-100" (click)="agregarItem()">
+                    <button type="button" class="btn btn-secondary w-100" (click)="agregarItem()" [disabled]="!nuevoItem.controls.productoId.value || nuevoItem.controls.cantidad.invalid">
                         + Agregar Ítem
                     </button>
                 </div>
             </div>
+            } @else {
+                <p class="categoria-pendiente">Seleccione una categoría para ver sus productos y agregarlos a la cotización.</p>
+            }
 
-            <div class="row mb-3">
-                <div class="col-md-8">
-                    <label class="form-label" for="nuevoAmbiente">Ambiente de los ítems a agregar (opcional)</label>
-                    <input id="nuevoAmbiente" class="form-control" [formControl]="nuevoItem.controls.ambiente" maxlength="80" placeholder="Ej. Oficina 1 - Manualidades">
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label" for="nuevaUnidad">Unidad de medida</label>
-                    <input id="nuevaUnidad" class="form-control" [formControl]="nuevoItem.controls.unidadMedida" maxlength="30" list="unidadesCotizacion">
-                    <datalist id="unidadesCotizacion"><option value="Unid."></option><option value="Metro"></option><option value="Global"></option><option value="Servicio"></option><option value="Juego"></option></datalist>
-                </div>
-            </div>
 
             <table class="table" *ngIf="items.length > 0" style="margin-top: 15px;">
                 <thead>
@@ -159,13 +144,8 @@
                     <tr *ngFor="let item of items.controls; let i = index" [formGroupName]="i">
                         <td>
                             <strong>{{ getNombreProducto(item.controls.productoId.value) }}</strong>
-                            @if (item.controls.ambiente.value) { <small class="ambiente-item">{{ item.controls.ambiente.value }}</small> }
                             <details class="linea-comercial">
-                                <summary>Ambiente, unidad y descripción</summary>
-                                <label class="form-label" [for]="'ambienteItem'+i">Ambiente</label>
-                                <input [id]="'ambienteItem'+i" class="form-control" formControlName="ambiente" maxlength="80">
-                                <label class="form-label" [for]="'unidadItem'+i">Unidad de medida</label>
-                                <input [id]="'unidadItem'+i" class="form-control" formControlName="unidadMedida" maxlength="30" list="unidadesCotizacion">
+                                <summary>Descripción del producto</summary>
                                 <label class="form-label" [for]="'descripcionItem'+i">Descripción para esta cotización</label>
                                 <textarea [id]="'descripcionItem'+i" class="form-control" formControlName="descripcionAmpliada" rows="3" maxlength="2000"></textarea>
                                 <small class="text-muted">No modifica la descripción del catálogo.</small>
@@ -212,6 +192,8 @@
                 No hay ítems agregados a la cotización todavía. Seleccione un producto y presione '+ Agregar Ítem'.
             </div>
 
+            <app-selector-detraccion [(trabajoContratado)]="trabajoContratado" [hayServicios]="hayServiciosDetraccion()" [hayEquipos]="hayEquiposDetraccion()" [(clasificacion)]="detraccion" [deshabilitado]="loading()" />
+            <small class="text-muted">Esta elección corresponde a esta cotización y se revisará al convertirla en venta.</small>
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <a routerLink="/proformas" class="btn btn-outline-secondary">Cancelar</a>
                 <button type="submit" class="btn btn-primary" [disabled]="loading() || leyendoFirma()" [class.en-proceso]="loading()" [attr.aria-busy]="loading()">

@@ -1,5 +1,6 @@
 import { Component, inject, signal, computed } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ApiService } from '../../../core/services/api-service';
@@ -23,6 +24,8 @@ export interface CuadroMensual {
   estimacionParcial: boolean;
 }
 export interface ReporteMensual {
+  cobranza?: { totales: { moneda:string; ventas:number; constancias:number; recibidoJD:number|null; pendienteJD:number; constanciasPendientes:number; saldoPendiente:number; reembolsosPendientes:number; reembolsosRealizados:number; ventasSinDesglose:number }[];
+    ventas:{ventaId:number;fechaVenta:string;cliente:string;importes:{moneda:string;importeVigente:number;deduccionesRegistradas:number;dineroRecibidoJD:number|null;saldoPorCobrarJD:number;deduccionesPendientes:number;saldoVenta:number;reembolsosPendientes:number;contadoDeclarado:boolean;clienteId:number}}[] };
   fiscal?: { totales: FiscalTotal[]; saldoAnterior: SaldoFiscal; documentos: Record<string, RevisionFiscal> };
   tasaRentaPorcentaje?: number;
   cuadros?: CuadroMensual[];
@@ -72,7 +75,7 @@ interface FiscalTotal { moneda: string; ingresosNetos: number; igvVentas: number
 
 @Component({
   selector: 'app-cierre-mensual',
-  imports: [FormsModule, DecimalPipe],
+  imports: [FormsModule, DecimalPipe, RouterLink],
   templateUrl: './cierre-mensual.html',
   styleUrl: './cierre-mensual.css',
 })

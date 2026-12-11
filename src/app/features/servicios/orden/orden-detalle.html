@@ -212,7 +212,7 @@
 <!-- ── Diálogo: facturar la mano de obra ── -->
 @if (dialogo() === 'FACTURAR') {
   <div class="dialogo-fondo" (click)="cerrarDialogo()">
-    <form class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tFacturar"
+    <form class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tFacturar" [attr.inert]="revisionEmision()?'':null" [attr.aria-hidden]="revisionEmision()?'true':null"
           [formGroup]="facturaForm" (ngSubmit)="confirmarFactura()" (click)="$event.stopPropagation()" novalidate>
       <h3 id="tFacturar">Facturar la orden #{{ orden()?.id }}</h3>
       @if (tarifaContrato(); as tarifa) {
@@ -273,15 +273,20 @@
           }
         </div>
       </div>
+      <app-selector-detraccion [(trabajoContratado)]="trabajoContratado" [(clasificacion)]="detraccion" [hayServicios]="true" [hayEquipos]="false" [deshabilitado]="guardando() || revisandoFactura()" />
       @if (errorDialogo()) {
         <div class="alert alert-danger" role="alert" style="margin-top: 12px;">{{ errorDialogo() }}</div>
       }
       <div class="d-flex justify-content-end gap-2" style="margin-top: 16px;">
         <button type="button" class="btn btn-secondary" (click)="cerrarDialogo()" [disabled]="guardando()">Cancelar</button>
-        <button type="submit" class="btn btn-primary" [disabled]="guardando()" [class.en-proceso]="guardando()" [attr.aria-busy]="guardando()">{{ guardando() ? 'Facturando' : 'Crear venta' }}</button>
+        <button type="submit" class="btn btn-primary" [disabled]="guardando() || revisandoFactura() || resultadoIncierto()" [class.en-proceso]="guardando() || revisandoFactura()">{{ revisandoFactura() ? 'Revisando' : 'Revisar y guardar venta' }}</button>
       </div>
     </form>
   </div>
+}
+@if(revisionEmision();as revision){
+  <app-revision-emision [soloRegistro]="true" [datos]="revision" [descuentaStock]="false" [ocupado]="guardando()" [error]="errorDialogo()" [incierto]="resultadoIncierto()"
+    (cancelado)="cerrarRevisionFactura()" (confirmado)="confirmarEmisionFactura()" />
 }
 
 <!-- ── Diálogo: cancelar (solo administrador) ── -->

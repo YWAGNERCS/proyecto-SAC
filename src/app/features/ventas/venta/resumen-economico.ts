@@ -6,10 +6,21 @@ import { ResumenEconomicoService, ResumenEconomico } from './resumen-economico-s
 
 @Component({selector:'app-resumen-economico',imports:[DecimalPipe,RouterLink],template:`
 <section class="economia" aria-labelledby="tituloEconomia">
- <header><div><h3 id="tituloEconomia">Resumen económico</h3><p>La venta, los pagos y los reembolsos se muestran por separado.</p></div><button type="button" class="btn btn-sm btn-outline-secondary" (click)="cargar()" [disabled]="cargando()">Actualizar importes</button></header>
+ <header><div><h3 id="tituloEconomia">Resumen del pago</h3></div><button type="button" class="btn btn-sm btn-outline-secondary" (click)="cargar()" [disabled]="cargando()">Actualizar importes</button></header>
  @if(cargando()){<p class="muted" role="status">Consultando cobros y reembolsos…</p>}
  @else if(error()) {<p class="alert alert-danger" role="alert">{{ error() }}</p><button type="button" class="btn btn-secondary" (click)="cargar()">Reintentar resumen</button>}
  @else if(resumen();as r) {
+  <div class="economia-principal">
+   <div><span>Total de venta · con IGV</span><strong>{{ simbolo(r) }} {{ r.importeVigente | number:'1.2-2' }}</strong></div>
+   <div><span>Pagado</span><strong>{{ simbolo(r) }} {{ r.pagosAplicados | number:'1.2-2' }}</strong>
+    @if(r.deduccionesRegistradas>0){<small>Incluye {{ simbolo(r) }} {{ r.deduccionesRegistradas | number:'1.2-2' }} acreditados mediante constancias.</small>}
+    @if(r.contadoDeclarado){<small>Declarado al registrar la venta al contado.</small>}
+   </div>
+   <div><span>Saldo pendiente</span><strong>{{ simbolo(r) }} {{ r.saldoVenta | number:'1.2-2' }}</strong></div>
+  </div>
+  @if(r.deduccionesPendientes>0){<p class="economia-aviso" role="status">Falta acreditar {{ simbolo(r) }} {{ r.deduccionesPendientes | number:'1.2-2' }} de detracción / retención; está incluido en el saldo pendiente.</p>}
+  @if(r.reembolsosPendientes>0){<div class="economia-aviso" role="status">Pendiente de devolver al cliente: <strong>{{ simbolo(r) }} {{ r.reembolsosPendientes | number:'1.2-2' }}</strong>. Un saldo por cobrar de cero no significa que el reembolso esté realizado. <a routerLink="/cobranza" [queryParams]="{vista:'DEVOLUCIONES',clienteId:r.clienteId}">Ver reembolsos en Cobranza →</a></div>}
+  <details class="economia-detalle"><summary>Ver detalle económico</summary>
   <div class="economia-operacion">
    <div><span>Venta original · con IGV</span><strong>{{ simbolo(r) }} {{ r.importeOriginal | number:'1.2-2' }}</strong></div>
    <span class="operador" aria-hidden="true">−</span>
@@ -30,7 +41,7 @@ import { ResumenEconomicoService, ResumenEconomico } from './resumen-economico-s
   </div>
   <p class="economia-nota">Importe aplicado al saldo de la venta: <strong>{{ simbolo(r) }} {{ r.pagosAplicados | number:'1.2-2' }}</strong> (incluye constancias). Saldo total pendiente: <strong>{{ simbolo(r) }} {{ r.saldoVenta | number:'1.2-2' }}</strong>.</p>
   @if(r.contadoDeclarado){<p class="economia-nota">Esta venta se marcó pagada al registrarla al contado y no tiene un cobro individual asociado. @if(!r.desgloseDisponible){No hay información suficiente para separar lo recibido por JD de la deducción.}</p>}
-  @if(r.reembolsosPendientes>0){<div class="economia-aviso" role="status">La devolución ya redujo la venta, pero todavía hay dinero por entregar al cliente. Un saldo por cobrar de cero no significa que el reembolso esté realizado.</div>}
+  </details>
  }
 </section>`,styleUrl:'./resumen-economico.css'})
 export class ResumenEconomicoComponent implements OnChanges {

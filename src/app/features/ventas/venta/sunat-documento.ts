@@ -22,8 +22,12 @@ export function porConfirmar(d: DocumentoSunat): boolean {
   return d.estado === 'PENDIENTE' && d.codigo === 1033;
 }
 
-export function etiquetaSunat(d: DocumentoSunat, reemplazado = false): string {
+export function etiquetaSunat(d: DocumentoSunat, reemplazado = false, ambiente?: string|null): string {
+  if (d.estado === 'PORTAL') return 'Portal SUNAT · XML vinculado, aceptación sin verificar';
+  if (d.estado === 'IMPORTADO') return 'Importado · SUNAT sin verificar';
   if (d.simulado) return 'Simulado (sin envío a SUNAT)';
+  if (ambiente === 'BETA' && d.estado === 'ACEPTADO') return 'Aceptado en pruebas';
+  if (ambiente === 'BETA' && d.estado === 'OBSERVADO') return 'Aceptado en pruebas con observaciones';
   // Reemplazado sin rechazo de SUNAT: pasó su plazo sin llegar a SUNAT
   if (reemplazado && !d.rechazoDefinitivo && (d.estado === 'PENDIENTE' || d.estado === 'RECHAZADO')) return 'No llegó a SUNAT a tiempo';
   if (porConfirmar(d)) return 'Por confirmar en SUNAT';
@@ -38,14 +42,18 @@ export function etiquetaSunat(d: DocumentoSunat, reemplazado = false): string {
 
 /** Etiqueta corta bajo el estado de la venta, en la fila de la tabla. */
 export function etiquetaCorta(d: DocumentoSunat): string {
+  if (d.estado === 'PORTAL') return 'Comprobante del portal vinculado';
+  if (d.estado === 'IMPORTADO') return 'Comprobante importado';
   if (d.simulado) return 'SUNAT: simulado';
   if (porConfirmar(d)) return 'SUNAT: por confirmar';
   if (d.fueraDePlazo) return 'SUNAT: fuera de plazo';
   if (d.estado === 'RECHAZADO' && !d.rechazoDefinitivo) return 'SUNAT: no recibido';
-  return { ACEPTADO: 'SUNAT: aceptado', OBSERVADO: 'SUNAT: observado', RECHAZADO: 'SUNAT: rechazado', PENDIENTE: 'SUNAT: pendiente' }[d.estado];
+  return { ACEPTADO: 'SUNAT: aceptado', OBSERVADO: 'SUNAT: aceptado con observaciones', RECHAZADO: 'SUNAT: rechazado', PENDIENTE: 'SUNAT: pendiente de envío' }[d.estado];
 }
 
 export function claseSunat(d: DocumentoSunat): string {
+  if (d.estado === 'PORTAL') return 'badge-neutro';
+  if (d.estado === 'IMPORTADO') return 'badge-neutro';
   if (d.simulado) return 'badge-neutro';
   if (d.fueraDePlazo) return 'badge-danger';
   const estado = d.estado;
@@ -71,6 +79,8 @@ export function documentosSunat(s: EstadoSunatVenta): LineaSunat[] {
  * ni lo que necesita un comprobante de reemplazo (p. ej. el cliente cambió de tipo): ahí se ofrece el reemplazo.
  */
 export function puedeReenviar(d: DocumentoSunat): boolean {
+  if (d.estado === 'PORTAL') return false;
+  if (d.estado === 'IMPORTADO') return false;
   if (porConfirmar(d) || d.rechazoDefinitivo || d.fueraDePlazo || d.puedeReemplazar) return false;
   return d.estado === 'RECHAZADO' || (d.estado === 'PENDIENTE' && d.intentos > 0);
 }

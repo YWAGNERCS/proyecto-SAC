@@ -11,7 +11,7 @@ import { CamposOrden, Orden, OrdenComponent, ordenarLista } from '../../../core/
 const CAMPOS_ORDEN: CamposOrden<Cliente> = {
   id: (x) => x.id,
   nombre: (x) => x.nombreORazonSocial,
-  tipo: (x) => (x.tipo === 'EMPRESA' ? 'Empresa' : 'Persona'),
+  tipo: (x) => (x.tipo === 'EMPRESA' ? 'Empresa' : x.tipo === 'PERSONA_CON_NEGOCIO' ? 'Persona con negocio' : 'Persona'),
   documento: (x) => x.ruc ?? x.dni,
 };
 

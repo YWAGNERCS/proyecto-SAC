@@ -58,6 +58,7 @@
 .tipo-pago small {
   color: var(--text-muted);
 }
+.resumen-conversion { display:block; margin:14px 0; padding:16px; border:1px solid var(--border-color); border-radius:var(--radius-sm); background:var(--primary-light); color:var(--text-main); line-height:1.6; }
 
 .badge-info {
   background-color: var(--primary-light);

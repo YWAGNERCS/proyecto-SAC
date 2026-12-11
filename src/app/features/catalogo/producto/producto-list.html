@@ -10,6 +10,8 @@
   }
 </div>
 
+@if (puedeCatalogo()) { <app-importar-catalogo (importado)="recargarImportacion()" /> }
+
 <div class="card d-flex align-items-center gap-3" style="padding: 16px; margin-bottom: 20px; flex-wrap: wrap;">
   <label class="form-label mb-0" for="filtroCategoria">Categoría</label>
   <select appBuscable="Categoría" id="filtroCategoria" class="form-select filtro-select" [(ngModel)]="filtro" (ngModelChange)="cargar()">
@@ -57,6 +59,7 @@
           <tr>
             <td>
               <strong style="color: var(--text-main);">{{ p.nombre }}</strong>
+              @if (puedeCatalogo() && p.costoPendiente) { <small class="muted" style="display: block;">Costo base pendiente</small> }
               @if (!p.visibleEnCatalogo) {
                 <span class="badge" style="margin-left: 6px; background-color: var(--suave); color: var(--text-muted);">Oculto</span>
               }

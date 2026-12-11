@@ -72,38 +72,21 @@
         </div>
       }
 
-      @if (esServicio()) {
-        <section class="form-group detraccion-ayuda" aria-labelledby="tituloDetraccion">
-          <h3 id="tituloDetraccion">{{ etiquetaDetraccion() }}</h3>
-          <p class="detraccion-intro">Elija según el trabajo que realizará JD. El porcentaje se calcula automáticamente cuando corresponde.</p>
-          <label class="form-label" for="clasificacionDetraccion">¿Qué trabajo se realizará?</label>
-          <select id="clasificacionDetraccion" class="form-select" formControlName="clasificacionDetraccion" aria-describedby="ayudaDetraccion">
-            <option [ngValue]="null">No estoy seguro · revisar con Lucy</option>
-            <option value="MANTENIMIENTO_REPARACION">Mantenimiento o reparación de equipos · 12 %</option>
-            <option value="OTROS_SERVICIOS_EMPRESARIALES">Servicios profesionales para empresas · 12 %</option>
-            <option value="DEMAS_SERVICIOS">Otro servicio gravado · 12 % (requiere revisión)</option>
-            <option value="CONSTRUCCION">Obra o contrato de construcción · 4 %</option>
-            <option value="ARRENDAMIENTO">Alquiler de equipos u otros bienes · 10 %</option>
-            <option value="NO_SUJETO">No aplica detracción (confirmado)</option>
-          </select>
-          <div id="ayudaDetraccion" class="detraccion-explicacion" aria-live="polite">
-            <p>{{ ayudaDetraccion().descripcion }}</p>
-          </div>
-          @if (ayudaDetraccion().oficial) {
-            <details class="detraccion-detalle">
-              <summary>Ver clasificación tributaria</summary>
-              <p>{{ ayudaDetraccion().oficial }}</p>
-            </details>
-          }
-          <small>Esto configura el servicio. El depósito del cliente se registra después, en Cobranza, con su constancia.</small>
-        </section>
-      }
       <div class="form-group">
         <label class="form-label" for="descripcion">Descripción <span style="color: var(--text-muted); font-weight: 400;">(Opcional)</span></label>
         <textarea id="descripcion" class="form-control" formControlName="descripcion" rows="2"></textarea>
         @if (mensajeValidacion('descripcion'); as m) { <span class="error-text">{{ m }}</span> }
       </div>
 
+      @if (precioFijoActivo()) {
+        <div class="alert alert-info">
+          Este producto usa el precio del Excel. Puede editarlo sin cambiar el costo.
+          Si el costo queda vacío, seguirá pendiente; no se usará como costo cero en rentabilidad.
+          <label class="form-label" for="precioFijo">Precio de venta sin IGV</label>
+          <input id="precioFijo" type="number" min="0" step="0.01" class="form-control" formControlName="precioVentaFijo" />
+          <button type="button" class="btn btn-secondary mt-2" (click)="calcularConMargen()">Calcular precio usando costo y margen</button>
+        </div>
+      }
       <div class="row">
         <div class="col-md-3 form-group">
           <label class="form-label" for="moneda">Moneda</label>
@@ -113,7 +96,7 @@
           </select>
         </div>
         <div class="col-md-3 form-group">
-          <label class="form-label" for="costoBase">Costo base <span style="color: var(--danger);">*</span></label>
+          <label class="form-label" for="costoBase">Costo base @if (!precioFijoActivo()) { <span style="color: var(--danger);">*</span> } @else { (opcional) }</label>
           <input id="costoBase" type="number" step="0.01" min="0" class="form-control" formControlName="costoBase"
                  [class.is-invalid]="mensajeValidacion('costoBase')" />
           @if (mensajeValidacion('costoBase'); as m) { <span class="error-text">{{ m }}</span> }
@@ -121,18 +104,20 @@
             <small class="muted" style="display: block;">Última compra: {{ simbolo() }} {{ u.costo | number: '1.2-2' }} sin IGV{{ u.fecha ? ' (' + u.fecha + ')' : '' }}</small>
           }
         </div>
+        @if (!precioFijoActivo()) {
         <div class="col-md-3 form-group">
           <label class="form-label" for="margen">Margen % <span style="color: var(--danger);">*</span></label>
           <input id="margen" type="number" step="0.01" min="0" class="form-control" formControlName="margenPorcentaje"
                  [class.is-invalid]="mensajeValidacion('margenPorcentaje')" />
           @if (mensajeValidacion('margenPorcentaje'); as m) { <span class="error-text">{{ m }}</span> }
         </div>
+        }
         <div class="col-md-3 form-group">
           <span class="form-label">Precio de venta</span>
           <div style="padding: 10px 0; font-size: 1.15rem; font-weight: 700; color: var(--primary);">
             {{ simbolo() }} {{ precioVenta() | number: '1.2-2' }}
           </div>
-          <small style="color: var(--text-muted);">sin IGV · calculado</small>
+          <small style="color: var(--text-muted);">sin IGV · {{ precioFijoActivo() ? 'precio fijo' : 'calculado' }}</small>
         </div>
       </div>
 

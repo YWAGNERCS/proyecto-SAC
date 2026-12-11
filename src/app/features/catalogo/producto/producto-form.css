@@ -29,6 +29,17 @@
 .detraccion-detalle summary { cursor: pointer; color: var(--primary); }
 .detraccion-detalle p { padding-top: 8px; }
 .detraccion-ayuda > small { display: block; margin-top: 14px; line-height: 1.5; }
+.trabajos-detraccion { padding: 0; margin: 0; border: 0; min-width: 0; }
+.trabajo-detraccion {
+  display: flex; align-items: flex-start; gap: 12px; margin: 8px 0; padding: 12px 14px;
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  background: var(--surface); cursor: pointer;
+}
+.trabajo-detraccion.elegido { border-color: var(--primary); background: var(--primary-light); }
+.trabajo-detraccion input { margin-top: 4px; flex-shrink: 0; accent-color: var(--primary); }
+.trabajo-detraccion strong { display: block; font-size: .92rem; font-weight: 600; color: var(--text-main); }
+.trabajo-detraccion small { display: block; margin-top: 4px; line-height: 1.45; color: var(--text-muted); }
+.trabajo-detraccion:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
 @media (max-width: 480px) {
   .detraccion-ayuda { padding: 14px; }
 }

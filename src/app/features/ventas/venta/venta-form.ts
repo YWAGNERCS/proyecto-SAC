@@ -1,5 +1,7 @@
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { SelectorDetraccionComponent } from '../tributos/selector-detraccion';
+import { RevisionEmisionComponent, RevisionEmision } from './revision-emision';
 import { CommonModule } from '@angular/common';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, map, of, startWith, switchMap, timer } from 'rxjs';
@@ -11,7 +13,7 @@ import { ClienteService } from '../../clientes/cliente/cliente-service';
 import { ProductoService } from '../../catalogo/producto/producto-service';
 import { VentaDirectaRequest } from './venta.model';
 import { Cliente } from '../../clientes/cliente/cliente.model';
-import { Producto, precioVenta, requiereMantenimiento, controlaStock } from '../../catalogo/producto/producto.model';
+import { Producto, precioVenta, requiereMantenimiento, controlaStock, tipoProducto } from '../../catalogo/producto/producto.model';
 import { Moneda, TipoCambioService, convertir, simboloMoneda } from '../../../core/services/tipo-cambio-service';
 import { DescuentoService } from '../../../core/services/descuento-service';
 import { IconoComponent } from '../../../core/layout/icono';
@@ -36,11 +38,18 @@ function sinProductosRepetidos(control: AbstractControl): ValidationErrors | nul
   selector: 'app-venta-form',
   standalone: true,
   imports: [SelectBuscableDirective, IconoComponent, CommonModule, ReactiveFormsModule, RouterLink, ClienteFormComponent, RutinaMantenimientoComponent,
-    EditarPrecioComponent],
+    EditarPrecioComponent, SelectorDetraccionComponent, RevisionEmisionComponent],
   templateUrl: './venta-form.html',
   styleUrl: './venta-form.css',
 })
 export class VentaFormComponent implements OnInit {
+  readonly revisionEmision=signal<RevisionEmision|null>(null);
+  readonly resultadoIncierto=signal(false);
+  private pedidoRevisado:VentaDirectaRequest|null=null;
+  private claveRevisada='';
+  readonly trabajoContratado=signal<import('../../ventas/tributos/selector-detraccion').TrabajoContratado>('SOLO_BIENES');
+  readonly detraccion = signal<import('../../catalogo/producto/producto.model').ClasificacionDetraccion | null>('NO_SUJETO');
+  readonly selectorDetraccion = viewChild(SelectorDetraccionComponent);
   private fb = inject(FormBuilder);
   private ventaService = inject(VentaService);
   private tipoCambioService = inject(TipoCambioService);
@@ -61,6 +70,37 @@ export class VentaFormComponent implements OnInit {
 
   clientes = signal<Cliente[]>([]);
   productos = signal<Producto[]>([]);
+  readonly categoriaSeleccionada = signal<string | null>(null);
+  readonly categoriasProductos = computed(() => {
+    const grupos = new Map<string, {clave:string; nombre:string; cantidad:number}>();
+    for (const producto of this.productos()) {
+      const categoria = this.categoriaDelProducto(producto);
+      const grupo = grupos.get(categoria.clave);
+      if (grupo) grupo.cantidad++;
+      else grupos.set(categoria.clave, {...categoria, cantidad:1});
+    }
+    return [...grupos.values()].sort((a,b) => a.nombre.localeCompare(b.nombre,'es'));
+  });
+  readonly productosDeCategoria = computed(() => this.productos().filter(p =>
+    this.categoriaDelProducto(p).clave === this.categoriaSeleccionada()));
+  readonly nombreCategoria = computed(() => this.categoriasProductos()
+    .find(c => c.clave === this.categoriaSeleccionada())?.nombre ?? '');
+
+  private categoriaDelProducto(p: Producto) {
+    const tipo = tipoProducto(p);
+    const nombre = p.categoriaNombre?.trim() || (tipo === 'EQUIPO' ? 'Equipos'
+      : tipo === 'MATERIAL' ? 'Materiales' : tipo === 'SERVICIO' ? 'Servicios' : 'Sin categoría');
+    return {clave: p.categoriaId != null ? `categoria:${p.categoriaId}` : `nombre:${nombre}`, nombre};
+  }
+
+  seleccionarCategoria(clave: string) {
+    if (clave === this.categoriaSeleccionada()) return;
+    this.categoriaSeleccionada.set(clave);
+    this.lineaAbierta.set(-1);
+    for (const linea of this.detalles.controls) {
+      if (!linea.controls.productoId.value) linea.controls.busqueda.setValue('');
+    }
+  }
   errorMessage = signal('');
   loading = signal(false);
   /** Diálogo "Nuevo cliente": registrar al cliente sin salir de la venta. */
@@ -151,7 +191,7 @@ export class VentaFormComponent implements OnInit {
   private readonly solicitudResumen = computed(() => {
     this.valorFormulario();
     this.revisionResumen();
-    if (this.form.invalid || this.faltaTipoCambio() || this.errorFecha()
+    if (this.detraccion() === null || this.form.invalid || this.faltaTipoCambio() || this.errorFecha()
         || this.lineas().some((_, i) => this.excedeDescuento(i))) return null;
     return this.solicitudVenta();
   });
@@ -274,8 +314,8 @@ export class VentaFormComponent implements OnInit {
   sugerencias(i: number): Producto[] {
     const texto = (this.lineas()[i]?.busqueda ?? '').trim().toLowerCase();
     const seleccionado = this.productosPorLinea()[i];
-    if (!texto || texto === seleccionado?.nombre.trim().toLowerCase()) return this.productos();
-    return this.productos().filter((p) => p.nombre.toLowerCase().includes(texto));
+    if (!texto || texto === seleccionado?.nombre.trim().toLowerCase()) return this.productosDeCategoria();
+    return this.productosDeCategoria().filter((p) => p.nombre.toLowerCase().includes(texto));
   }
 
   /** Al escribir se descarta la selección anterior: hay que volver a elegir de la lista. */
@@ -332,6 +372,11 @@ export class VentaFormComponent implements OnInit {
   }
 
   confirmarYGuardar() {
+    if(this.loading() || this.resultadoIncierto())return;
+    if (this.selectorDetraccion()?.valido() === false) {
+      this.errorMessage.set('Revise la opción de detracción antes de registrar la venta.');
+      return;
+    }
     this.errorMessage.set('');
     if (this.lineas().some((_, i) => this.excedeDescuento(i))) {
       this.errorMessage.set(`El descuento por línea no puede superar ${this.topeDescuento()} %.`);
@@ -368,30 +413,28 @@ export class VentaFormComponent implements OnInit {
       this.errorMessage.set(this.errorResumen() || 'Espere a que termine la revisión de importes antes de confirmar.');
       return;
     }
-    const lineasTexto = this.productosPorLinea()
-      .map((p, i) => `  • ${p?.nombre} × ${valor.detalles[i].cantidad}`
-        + (this.precioEditado(i)
-          ? ` a ${this.simbolo()} ${Number(valor.detalles[i].precioEditado).toFixed(2)}`
-            + ` (catálogo ${this.simbolo()} ${(this.preciosCatalogoPorLinea()[i] ?? 0).toFixed(2)}; motivo: ${valor.detalles[i].motivoPrecio})`
-          : '')
-        + (Number(valor.detalles[i].descuento) > 0 ? ` (−${valor.detalles[i].descuento} %)` : ''))
-      .join('\n');
-    const resumen =
-      `Vas a registrar una venta para ${cliente?.nombreORazonSocial}:\n\n${lineasTexto}\n\n` +
-      `${this.detalles.length} línea(s) — Total aprox. ${this.simbolo()} ${this.total().toFixed(2)} (IGV incluido)\n` +
-      `Pago: ${valor.tipoPago === 'CREDITO' ? `crédito a ${valor.diasCredito} días` : 'contado'}` +
-      ` en ${valor.moneda === 'DOLARES' ? 'dólares' : 'soles'}\n` +
-      this.lineaTipoCambio(valor.tipoCambio) +
-      (previa.detraccion ? `Detracción ${previa.porcentaje} %: depósito al Banco de la Nación S/ ${Number(previa.depositoSoles).toFixed(2)}. Pago directo a JD: ${this.simbolo()} ${Number(previa.pagoJD).toFixed(2)}\n` : '') +
-      this.lineaMantenimiento() +
-      (fechaParaEnviar(valor.fechaVenta)
-        ? `Fecha de la venta: ${fechaLarga(valor.fechaVenta)} (la factura sale con fecha de hoy)\n`
-        : '') +
-      `\n` +
-      `Se descontará el stock de los materiales. ¿Confirmar?`;
-    if (!confirm(resumen)) return;
+    this.pedidoRevisado=this.solicitudVenta();
+    this.claveRevisada=JSON.stringify(this.pedidoRevisado);
+    this.revisionEmision.set({cliente:cliente?.nombreORazonSocial??'',documentoCliente:cliente?.ruc||cliente?.dni,
+      comprobante:previa.comprobante,ambiente:previa.ambienteEmision??'NO_CONFIGURADO',moneda:valor.moneda,total:previa.total,
+      pago:valor.tipoPago==='CREDITO'?`Crédito a ${valor.diasCredito} días`:'Contado (se declarará pagada)',
+      productos:this.productosPorLinea().map((p,i)=>({nombre:p?.nombre??'',cantidad:Number(valor.detalles[i].cantidad),
+        precio:this.preciosPorLinea()[i]??0,descuento:Number(valor.detalles[i].descuento||0)})),
+      porcentaje:previa.porcentaje,deposito:previa.depositoSoles,neto:previa.pagoJD,
+      notas:[this.lineaTipoCambio(valor.tipoCambio).trim(),this.lineaMantenimiento().trim(),
+        fechaParaEnviar(valor.fechaVenta)?`Fecha de venta: ${fechaLarga(valor.fechaVenta)}.`:''].filter(Boolean)});
+  }
 
-    this.guardar();
+  cerrarRevision(){if(!this.loading()){this.revisionEmision.set(null);this.pedidoRevisado=null;}}
+  confirmarEmision(){
+    if(this.loading()||this.resultadoIncierto())return;
+    const revision=this.revisionEmision();
+    if(!revision||!this.pedidoRevisado)return;
+    
+    if(this.claveRevisada!==JSON.stringify(this.solicitudVenta())||!this.resumenVenta()){
+      this.cerrarRevision();this.errorMessage.set('Los datos cambiaron. Revise nuevamente antes de emitir.');return;
+    }
+    this.guardar({...this.pedidoRevisado,ambienteConfirmado:revision.ambiente});
   }
 
   /** Línea del resumen de confirmación; avisa si el tipo de cambio no es el de SUNAT. */
@@ -409,10 +452,14 @@ export class VentaFormComponent implements OnInit {
     return r ? `Mantenimiento: ${resumenRutina(r)}\n` : 'Sin rutina de mantenimiento (no se programarán visitas)\n';
   }
 
+  hayServiciosDetraccion(){return this.productosPorLinea().some(p=>!!p&&tipoProducto(p)==='SERVICIO');}
+  hayEquiposDetraccion(){return this.productosPorLinea().some(p=>!!p&&tipoProducto(p)==='EQUIPO');}
   private solicitudVenta(): VentaDirectaRequest {
     const valor = this.form.getRawValue();
     return {
       clienteId: Number(valor.clienteId),
+      clasificacionDetraccion: this.detraccion(),
+      trabajoContratado:this.trabajoContratado(),
       items: valor.detalles.map((l) => ({
         productoId: Number(l.productoId),
         cantidad: Number(l.cantidad),
@@ -429,17 +476,19 @@ export class VentaFormComponent implements OnInit {
     };
   }
 
-  private guardar() {
-    const payload = this.solicitudVenta();
+  private guardar(payload:VentaDirectaRequest) {
+    payload.conDetraccion = this.selectorDetraccion()?.seleccion() ?? null;
 
     this.loading.set(true);
     this.ventaService.registrarVentaDirecta(payload).subscribe({
-      next: () => {
+      next: (venta) => {
         this.loading.set(false);
-        this.router.navigate(['/ventas']);
+        this.revisionEmision.set(null);
+        this.router.navigate(['/ventas',venta.id],{state:{mensaje:`Venta #${venta.id} registrada. Elija cómo emitir el comprobante: desde SGE-JD o en el portal SUNAT.`}});
       },
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);
+        if(err.status===0)this.resultadoIncierto.set(true);
         this.errorMessage.set(this.mensajeDeError(err));
       },
     });
@@ -450,7 +499,7 @@ export class VentaFormComponent implements OnInit {
     const detalle = err.error?.message ?? '';
     switch (err.status) {
       case 0:
-        return 'No se pudo conectar con el servidor. ¿Está el backend encendido?';
+        return 'No se pudo confirmar el resultado. Revise las ventas registradas antes de repetir la operación.';
       case 400:
         return `Datos inválidos: ${detalle}`;
       case 404:

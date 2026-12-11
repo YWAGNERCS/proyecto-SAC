@@ -41,10 +41,10 @@ describe('Avisos de facturación en la campana', () => {
     expect(aviso.detalle).toBe(texto);
   });
 
-  it('ventas por emitir por falta de la cuenta de detracciones, con "…" si son más de tres', () => {
+  it('ventas pendientes de elegir cómo emitir, con "…" si son más de tres', () => {
     const [aviso] = avisosDeFacturacion(plazo({ porEmitir: 4, ventasPorEmitir: [425, 426, 427, 428] }));
     expect(aviso.titulo).toBe('4 ventas sin comprobante');
-    expect(aviso.detalle).toBe('Falta configurar la cuenta de detracciones para emitirlo (venta #425, #426, #427…)');
+    expect(aviso.detalle).toBe('Revisa la venta y elige emitir desde SGE-JD o en el portal SUNAT (#425, #426, #427…)');
   });
 
   it('plural y primeros', () => {

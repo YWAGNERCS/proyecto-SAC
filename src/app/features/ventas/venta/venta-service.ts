@@ -50,15 +50,22 @@ export class VentaService {
   }
 
   /** @param rutina "Implementar rutinas de mantenimiento" (null = la venta no programa visitas) */
-  netoCredito(id:number) { return this.http.get<ResumenConversion>(this.api.buildUrl(`${this.endpoint}/desde-proforma/${id}/credito`)); }
+  netoCredito(id:number, clasificacion?: import('../../catalogo/producto/producto.model').ClasificacionDetraccion, trabajoContratado?:import('../tributos/selector-detraccion').TrabajoContratado) {
+    let params = clasificacion ? new HttpParams().set('clasificacionDetraccion',clasificacion) : new HttpParams();
+    if(trabajoContratado)params=params.set('trabajoContratado',trabajoContratado);
+    return this.http.get<ResumenConversion>(this.api.buildUrl(`${this.endpoint}/desde-proforma/${id}/credito`),{params});
+  }
   /** fechaVenta: fecha real de la venta (AAAA-MM-DD) o null para hoy (auditoría M3). */
   convertirDesdeProforma(proformaId: number, tipoPago: string, diasCredito?: number, rutina: RutinaMantenimiento | null = null,
-                         fechaVenta: string | null = null, cuotas: {vencimiento:string;monto:number}[] | null = null) {
+                         fechaVenta: string | null = null, cuotas: {vencimiento:string;monto:number}[] | null = null,
+                         conDetraccion: boolean | null = null,
+                         clasificacionDetraccion: import('../../catalogo/producto/producto.model').ClasificacionDetraccion | null = null,
+                         ambienteConfirmado?:string,trabajoContratado?:import('../tributos/selector-detraccion').TrabajoContratado) {
     let url = `${this.api.buildUrl(this.endpoint)}/desde-proforma/${proformaId}?tipoPago=${tipoPago}`;
     if (diasCredito) {
       url += `&diasCredito=${diasCredito}`;
     }
-    return this.http.post<VentaResponse>(url, { rutinaMantenimiento: rutina, fechaVenta, cuotas });
+    return this.http.post<VentaResponse>(url, { rutinaMantenimiento: rutina, fechaVenta, cuotas, conDetraccion, clasificacionDetraccion, ambienteConfirmado,trabajoContratado });
   }
 
   registrarVentaDirecta(request: VentaDirectaRequest) {
@@ -84,9 +91,14 @@ export class VentaService {
 }
 
 export interface ResumenVentaPrevia {
+  productos?:{nombre:string;cantidad:number;precio:number;descuento:number}[];
+  ambienteEmision?:string;
+  motivoDetraccion?: string;
   total: number; comprobante: 'Factura' | 'Boleta'; moneda: 'SOLES' | 'DOLARES';
   porcentaje: number | null; detraccion: number | null; depositoSoles: number | null; pagoJD: number;
 }
 export interface ResumenConversion {
+  ambienteEmision?:string;comprobante?:string;
+  motivoDetraccion?: string;
   total: number; neto: number; deduccion: number | null; porcentaje: number | null; depositoSoles: number | null;
 }

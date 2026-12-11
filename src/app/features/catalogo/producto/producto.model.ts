@@ -16,6 +16,8 @@ export interface Producto {
   margenPorcentaje?: number;
   /** Precio sin IGV calculado por el backend. */
   precioVenta?: number;
+  precioVentaFijo?: number | null;
+  costoPendiente?: boolean;
   moneda?: Moneda;
   stockActual?: number | null;
   stockMinimo?: number | null;
@@ -42,7 +44,8 @@ export interface ProductoRequest {
   areaId?: number | null;
   mantenimientoPreventivo?: boolean;
   clasificacionDetraccion?: ClasificacionDetraccion | null;
-  costoBase: number;
+  costoBase: number | null;
+  precioVentaFijo?: number | null;
   margenPorcentaje: number;
   moneda: Moneda;
   stockActual: number | null;

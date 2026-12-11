@@ -2,9 +2,25 @@
   vertical-align: top;
 }
 
+.categorias-productos { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+.categoria-producto {
+  text-align:left; display:flex; flex-direction:column; gap:6px; padding:16px;
+  border:1px solid var(--border-color); border-radius:var(--radius-sm);
+  background:var(--surface); color:var(--text-main); cursor:pointer; font:inherit;
+}
+.categoria-producto strong { font-size:1rem; }
+.categoria-producto span, .categoria-indicacion { font-size:.85rem; color:var(--text-muted); }
+.categoria-producto:hover, .categoria-producto.seleccionada { border-color:var(--primary); background:var(--primary-light); }
+.categoria-producto:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+@media(max-width:560px) { .categorias-productos { grid-template-columns:1fr; } }
+
 .celda-subtotal {
   font-weight: 600;
 }
+
+.agregar-producto { margin: 12px 0 20px; }
+.agregar-producto .btn { min-height:44px; padding:10px 20px; font-weight:600; }
+@media(max-width:640px) { .agregar-producto .btn { width:100%; } }
 
 .producto-cell {
   position: relative;

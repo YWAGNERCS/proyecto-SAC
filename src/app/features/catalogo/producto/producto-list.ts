@@ -1,3 +1,4 @@
+import { ImportarCatalogo } from './importar-catalogo';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -18,7 +19,7 @@ type FiltroCategoria = 'TODAS' | 'SIN_CATEGORIA' | number;
 
 @Component({
   selector: 'app-producto-list',
-  imports: [SelectBuscableDirective, IconoComponent, OrdenComponent, RouterLink, FormsModule, DecimalPipe],
+  imports: [ImportarCatalogo, SelectBuscableDirective, IconoComponent, OrdenComponent, RouterLink, FormsModule, DecimalPipe],
   templateUrl: './producto-list.html',
 })
 export class ProductoList implements OnInit {
@@ -70,6 +71,11 @@ export class ProductoList implements OnInit {
       next: (data) => this.categorias.set(data),
       error: () => this.error.set('No se pudieron cargar las categorías.'),
     });
+    this.cargar();
+  }
+
+  recargarImportacion(): void {
+    this.categoriaService.listar().subscribe({ next: c => this.categorias.set(c) });
     this.cargar();
   }
 

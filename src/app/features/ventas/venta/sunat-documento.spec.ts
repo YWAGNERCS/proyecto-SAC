@@ -15,7 +15,20 @@ function doc(cambios: Partial<DocumentoSunat> = {}): DocumentoSunat {
 }
 
 describe('Comprobante electrónico en Ventas (sunat-documento)', () => {
+  it('distingue el XML vinculado del portal y nunca ofrece reenviarlo',()=>{
+    const portal=doc({estado:'PORTAL',tieneXml:true});
+    expect(etiquetaSunat(portal)).toContain('aceptación sin verificar');
+    expect(etiquetaCorta(portal)).toBe('Comprobante del portal vinculado');
+    expect(claseSunat(portal)).toBe('badge-neutro');expect(puedeReenviar(portal)).toBe(false);
+  });
   describe('etiquetas', () => {
+    it('identifica la aceptación de Beta como prueba sin cambiar las reglas de reenvío',()=>{
+      const aceptado=doc({estado:'ACEPTADO'});
+      expect(etiquetaSunat(aceptado,false,'BETA')).toBe('Aceptado en pruebas');
+      expect(etiquetaSunat(aceptado,false,'PRODUCCION')).toBe('Aceptado por SUNAT');
+      expect(etiquetaSunat(doc({estado:'OBSERVADO'}),false,'BETA')).toBe('Aceptado en pruebas con observaciones');
+      expect(puedeReenviar(aceptado)).toBe(false);
+    });
     it('distingue aceptado, observado, pendiente y simulado', () => {
       expect(etiquetaSunat(doc({ estado: 'ACEPTADO', codigo: 0 }))).toBe('Aceptado por SUNAT');
       expect(etiquetaSunat(doc({ estado: 'OBSERVADO', codigo: 4252 }))).toBe('Aceptado con observaciones');
@@ -141,5 +154,14 @@ describe('Comprobante electrónico en Ventas (sunat-documento)', () => {
     // los envíos copiados por la migración guardan el estado del comprobante
     expect(etiquetaResultado(envio('PENDIENTE'))).toBe('Pendiente (no se envió)');
     expect(etiquetaResultado(envio('OTRO'))).toBe('OTRO');
+  });
+});
+
+
+describe('Comprobante importado', () => {
+  it('no se presenta como aceptado ni se ofrece reenviar', () => {
+    const d = {estado:'IMPORTADO',intentos:0,simulado:false,fueraDePlazo:false,fechaLimiteEnvio:null,rechazoDefinitivo:false,puedeReemplazar:false} as DocumentoSunat;
+    expect(etiquetaSunat(d)).toContain('sin verificar');
+    expect(puedeReenviar(d)).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { TasasDetraccionComponent } from './tasas-detraccion';
 import { RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
 import { AuthService, NOMBRE_PERMISO } from '../auth/auth.service';
@@ -19,7 +20,7 @@ import { environment } from '../../../environments/environment';
  */
 @Component({
   selector: 'app-configuracion',
-  imports: [DecimalPipe, RouterLink, FormsModule],
+  imports: [TasasDetraccionComponent, DecimalPipe, RouterLink, FormsModule],
   templateUrl: './configuracion.html',
   styleUrl: './configuracion.css',
 })

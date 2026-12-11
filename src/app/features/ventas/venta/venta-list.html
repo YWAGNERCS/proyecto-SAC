@@ -26,6 +26,8 @@
   </div>
 </div>
 
+@if (puedeImportar()) { <app-importar-ventas (importado)="importacionTerminada()" /> }
+
 <!-- ── Filtros ──────────────────────────────────────────── -->
 <div class="card filtros">
   <div>
@@ -100,15 +102,16 @@
             </td>
             <td class="text-center muted">{{ v.fechaVenta }}</td>
             <td class="text-center">
-              @if (v.proformaOrigenId) {
+              @if (v.origenImportacion) { <span class="badge">Importada · {{v.origenImportacion}}</span> } @else if (v.proformaOrigenId) {
                 <span class="badge" style="background-color: var(--primary-light); color: var(--primary);">Cot. #{{ v.proformaOrigenId }}</span>
               } @else {
                 <span class="badge" style="background-color: var(--suave); color: var(--text-muted);">Directa</span>
               }
             </td>
-            <td class="text-center">{{ getTipoPagoLabel(v.tipoPago) }}</td>
+            <td class="text-center">{{ v.origenImportacion ? 'Saldo histórico' : getTipoPagoLabel(v.tipoPago) }}</td>
             <td class="text-center">
               <span class="badge" [class.badge-info]="v.estado === 'REGISTRADA'" [class.badge-neutral]="v.estado === 'ANULADA'">{{ v.devueltaTotalmente ? 'Devuelta totalmente' : (totalmenteDevuelta(v) ? 'Devolución total por cerrar' : v.estado) }}</span>
+
               @if (sunat(v); as s) {
                 @if (s.comprobante; as c) {
                   <div class="sunat-corta"><span class="badge" [class]="claseSunat(c)"
@@ -152,7 +155,10 @@
 } @else {
   <div class="detalle-pagina-cabecera">
     <div><h2>Venta #{{ ventaId() }}</h2><p class="muted">Información de la venta, mantenimientos y comprobantes.</p></div>
-    <a class="btn btn-outline-secondary" routerLink="/ventas">Volver a ventas</a>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-secondary" (click)="actualizarEstadoSunat()">Actualizar estado SUNAT</button>
+      <a class="btn btn-outline-secondary" routerLink="/ventas">Volver a ventas</a>
+    </div>
   </div>
   @if (loading()) { <p class="alert alert-info" role="status">Cargando detalle de la venta…</p> }
   @if (error()) { <button type="button" class="btn btn-secondary" (click)="cargarVentaDetalle()">Reintentar</button> }
@@ -161,11 +167,19 @@
       <div class="detalle-resumen">
         <div><h3>{{ v.clienteNombre }}</h3><span class="badge" [class.badge-info]="v.estado === 'REGISTRADA'" [class.badge-neutral]="v.estado === 'ANULADA'">{{ v.devueltaTotalmente ? 'Devuelta totalmente' : v.estado === 'ANULADA' ? 'Anulada' : 'Registrada' }}</span>
           <span class="badge" [class]="claseCobro(v)">Cobro: {{ etiquetaCobro(v) }}</span>
+          @if(sunat(v); as estado){
+            @if(estado.comprobante; as comprobante){<span class="badge" [class]="claseSunat(comprobante)">{{etiquetaSunat(comprobante,false,estado.correo?.ambienteEmision)}}</span>}
+            @else if(estado.porEmitir){<span class="badge badge-warning">Comprobante por emitir</span>}
+          }
+          <div class="venta-datos detalle-fecha"><span>{{v.fechaVenta | date:'dd/MM/yyyy'}}</span><span>{{v.tipoPago==='CREDITO'?'Crédito':'Contado'}}</span>
+            @if(v.fechaLimitePago){<span>Vence: {{v.fechaLimitePago | date:'dd/MM/yyyy'}}</span>}
+            <span>{{v.origenImportacion ? 'Importada desde '+v.origenImportacion : v.proformaOrigenId?'Cotización #'+v.proformaOrigenId:'Venta directa'}}</span>
+          </div>
         </div>
-        <div class="detalle-total"><span>Importe vigente con IGV</span><strong>{{ simbolo(v.moneda) }} {{ importeVigente(v) | number:'1.2-2' }}</strong></div>
       </div>
       @if (v.motivoAnulacion) { <p class="motivo-anulacion">{{ v.motivoAnulacion }}</p> }
       <div class="detalle-pagina-acciones"><ng-container *ngTemplateOutlet="accionesVenta; context: { $implicit: v }" /></div>
+      @if (v.origenImportacion) { <div class="alert alert-info">Venta anterior importada. No se reenvía a SUNAT ni modifica el stock. Conserve el PDF y CDR originales; su aceptación no se verifica al cargarla.</div> }
       <app-resumen-economico [ventaId]="v.id" />
       <ng-container *ngTemplateOutlet="detalleVenta; context: { $implicit: v }" />
     </div>
@@ -174,8 +188,8 @@
 
 <ng-template #accionesVenta let-v>
               @if (v.comprobanteId) {
-                @if (!sunat(v)?.porEmitir) {
-                  <button class="btn btn-sm btn-outline-secondary" (click)="descargarComprobante(v)" title="Descargar factura o boleta en PDF">PDF</button>
+                @if (!esDetalle && !sunat(v)?.porEmitir && !v.origenImportacion && sunat(v)?.comprobante?.estado !== 'PORTAL') {
+                  <button class="btn btn-sm btn-outline-secondary" [disabled]="!!v.origenImportacion" (click)="descargarComprobante(v)" title="Descargar factura o boleta en PDF">PDF</button>
                 }
               }
               @if (v.estado === 'REGISTRADA') {
@@ -183,7 +197,7 @@
                   <a class="btn btn-sm btn-primary" routerLink="/cobranza" [queryParams]="{ clienteId: v.clienteId }"
                      title="Registrar un abono parcial o total en Cobranza">Cobrar</a>
                 }
-                @if (puedeAnular()) {
+                @if (puedeAnular() && !v.origenImportacion && sunat(v)?.comprobante?.estado !== 'PORTAL') {
                   @if(totalmenteDevuelta(v)) {
                     <button class="btn btn-sm btn-primary" (click)="abrirCierre(v)">Cerrar devolución total</button>
                   } @else if(!v.creditoDevoluciones) {
@@ -196,19 +210,56 @@
 
 </ng-template>
 <ng-template #detalleVenta let-v>
-              <div class="venta-detalle-cabecera">
-                <h3>Detalle de la venta #{{ v.id }}</h3>
-                <div class="venta-datos">
-                  <span><strong>Fecha de venta:</strong> {{ v.fechaVenta | date:'dd/MM/yyyy' }}</span>
-                  <span><strong>Pago:</strong> {{ v.tipoPago === 'CREDITO' ? 'Crédito' : 'Contado' }}</span>
-                  @if (v.fechaLimitePago) { <span><strong>Vencimiento del pago:</strong> {{ v.fechaLimitePago | date:'dd/MM/yyyy' }}</span> }
-                  <span><strong>Origen:</strong> {{ v.proformaOrigenId ? 'Cotización #' + v.proformaOrigenId : 'Venta directa' }}</span>
-                </div>
+              @if (v.estado === 'REGISTRADA' && !v.origenImportacion && !v.comprobanteId) {
+                <app-emision-venta [ventaId]="v.id" (actualizado)="comprobanteActualizado()" />
+              }
+
+              <h4 class="detalle-productos-titulo">Productos y montos</h4>
+              <div class="visitas-tabla">
+              <table class="detalle">
+                <thead>
+                  <tr><th>Producto o servicio</th><th class="num">Cantidad</th><th class="num">P. unitario sin IGV</th><th class="num">Dscto.</th><th class="num">{{v.creditoDevoluciones?'Importe original':'Importe sin IGV'}}</th>@if(v.creditoDevoluciones){<th class="num">Vigente sin IGV</th>}</tr>
+                </thead>
+                <tbody>
+                  @for (d of v.detalles; track $index) {
+                    <tr>
+                      <td>{{ d.productoNombre }}
+                        @if(d.cantidadDevuelta){<small class="badge badge-neutral">{{cantidadConservada(d)===0 ? 'Devuelto' : 'Devolución parcial'}} · {{d.cantidadDevuelta}} unidad(es)</small>}
+                      </td>
+                      <td class="num">{{ d.cantidad }}
+                        @if(d.cantidadDevuelta){<small style="display:block">Conserva: {{cantidadConservada(d)}}</small>}
+                      </td>
+                      <td class="num">{{ d.precioUnitario | number: '1.2-2' }}
+                        @if (textoPrecio(d, v.moneda); as nota) { <small class="nota-precio">{{ nota }}</small> }
+                      </td>
+                      <td class="num">{{ d.descuentoPorcentaje > 0 ? (d.descuentoPorcentaje | number: '1.0-2') + ' %' : '—' }}</td>
+                      <td class="num">{{ d.subtotalDetalle | number: '1.2-2' }}</td>@if(v.creditoDevoluciones){<td class="num">{{subtotalConservado(d) | number:'1.2-2'}}</td>}
+                    </tr>
+                  }
+                  <tr class="pie"><td [attr.colspan]="v.creditoDevoluciones?5:4" class="num">{{v.creditoDevoluciones?'Subtotal / IGV originales':'Subtotal / IGV'}}</td><td class="num">{{ v.subtotal | number: '1.2-2' }} / {{ v.igv | number: '1.2-2' }}</td></tr>
+                  @if(v.creditoDevoluciones) {
+                    <tr class="pie"><td colspan="5" class="num">Total original con IGV</td><td class="num">{{v.total | number:'1.2-2'}}</td></tr>
+                    <tr class="pie"><td colspan="5" class="num">Devoluciones con IGV</td><td class="num">− {{v.creditoDevoluciones | number:'1.2-2'}}</td></tr>
+                  }
+
+                  @if (v.tipoDeduccion !== 'NINGUNA') {
+                    <tr class="pie">
+                      <td [attr.colspan]="v.creditoDevoluciones?5:4" class="num">
+                        {{ v.tipoDeduccion === 'DETRACCION' ? 'Detracción (la deposita el cliente en el Banco de la Nación)' : 'Retención del IGV (la retiene el cliente)' }}
+                        {{ v.porcentajeDeduccion | number: '1.0-2' }} % / Neto original a JD
+                      </td>
+                      <td class="num">{{ v.montoDeduccion | number: '1.2-2' }} / <strong>{{ v.netoACobrar | number: '1.2-2' }}</strong></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
               </div>
-              <section class="venta-mantenimientos" [attr.aria-labelledby]="'titulo-visitas-'+v.id">
+              <section class="venta-mantenimientos" [class.sin-visitas]="!cargandoVisitas().has(v.id) && !erroresVisitas()[v.id] && !visitasPorVenta()[v.id]?.length" [attr.aria-labelledby]="'titulo-visitas-'+v.id">
                 <div class="visitas-cabecera">
                   <h4 [id]="'titulo-visitas-'+v.id">Mantenimientos de esta venta</h4>
+                  @if(cargandoVisitas().has(v.id) || erroresVisitas()[v.id] || visitasPorVenta()[v.id]?.length){
                   <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cargarVisitas(v.id)" [disabled]="cargandoVisitas().has(v.id)">Actualizar visitas</button>
+                  }
                 </div>
                 @if (cargandoVisitas().has(v.id)) {
                   <p role="status" class="muted">Cargando fechas y estados de las visitas…</p>
@@ -241,51 +292,9 @@
                   <p class="muted">Esta venta no tiene visitas de mantenimiento vinculadas.</p>
                 }
               </section>
-              <h4 class="detalle-productos-titulo">Productos y montos</h4>
-              <div class="visitas-tabla">
-              <table class="detalle">
-                <thead>
-                  <tr><th>Producto</th><th class="num">Cant. original</th><th class="num">P. Unit.</th><th class="num">Dscto.</th><th class="num">Subtotal original</th><th class="num">Vigente sin IGV</th></tr>
-                </thead>
-                <tbody>
-                  @for (d of v.detalles; track $index) {
-                    <tr>
-                      <td>{{ d.productoNombre }}
-                        @if(d.cantidadDevuelta){<small class="badge badge-neutral">{{cantidadConservada(d)===0 ? 'Devuelto' : 'Devolución parcial'}} · {{d.cantidadDevuelta}} unidad(es)</small>}
-                      </td>
-                      <td class="num">{{ d.cantidad }}
-                        @if(d.cantidadDevuelta){<small style="display:block">Conserva: {{cantidadConservada(d)}}</small>}
-                      </td>
-                      <td class="num">{{ d.precioUnitario | number: '1.2-2' }}
-                        @if (textoPrecio(d, v.moneda); as nota) { <small class="nota-precio">{{ nota }}</small> }
-                      </td>
-                      <td class="num">{{ d.descuentoPorcentaje > 0 ? (d.descuentoPorcentaje | number: '1.0-2') + ' %' : '—' }}</td>
-                      <td class="num">{{ d.subtotalDetalle | number: '1.2-2' }}</td><td class="num">{{subtotalConservado(d) | number:'1.2-2'}}</td>
-                    </tr>
-                  }
-                  <tr class="pie"><td colspan="5" class="num">Subtotal / IGV originales</td><td class="num">{{ v.subtotal | number: '1.2-2' }} / {{ v.igv | number: '1.2-2' }}</td></tr>
-                  @if(v.creditoDevoluciones) {
-                    <tr class="pie"><td colspan="5" class="num">Total original con IGV</td><td class="num">{{v.total | number:'1.2-2'}}</td></tr>
-                    <tr class="pie"><td colspan="5" class="num">Devoluciones con IGV</td><td class="num">− {{v.creditoDevoluciones | number:'1.2-2'}}</td></tr>
-                  }
-                  <tr class="pie"><td colspan="5" class="num"><strong>Importe vigente con IGV</strong></td><td class="num"><strong>{{importeVigente(v) | number:'1.2-2'}}</strong></td></tr>
-                  @if(v.pagosRegistrados != null){<tr class="pie"><td colspan="5" class="num">Importe aplicado al saldo (incluye constancias)</td><td class="num">{{v.pagosRegistrados | number:'1.2-2'}}</td></tr>}
-                  @if(v.saldoPendiente != null){<tr class="pie"><td colspan="5" class="num"><strong>Saldo pendiente</strong></td><td class="num"><strong>{{v.saldoPendiente | number:'1.2-2'}}</strong></td></tr>}
-
-                  @if (v.tipoDeduccion !== 'NINGUNA') {
-                    <tr class="pie">
-                      <td colspan="5" class="num">
-                        {{ v.tipoDeduccion === 'DETRACCION' ? 'Detracción (la deposita el cliente en el Banco de la Nación)' : 'Retención del IGV (la retiene el cliente)' }}
-                        {{ v.porcentajeDeduccion | number: '1.0-2' }} % / Neto original a JD
-                      </td>
-                      <td class="num">{{ v.montoDeduccion | number: '1.2-2' }} / <strong>{{ v.netoACobrar | number: '1.2-2' }}</strong></td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-              </div>
               @if (sunat(v); as s) {
                 <div class="sunat">
+                  <h4 class="detalle-productos-titulo">Comprobante electrónico</h4>
                   @if (s.porEmitir) {
                     <div class="sunat-linea sunat-problema">
                       <span class="sunat-doc">Comprobante</span>
@@ -294,14 +303,15 @@
                     </div>
                   }
                   @for (x of documentosSunat(s); track (x.esNota ? 'n' : 'c') + x.d.id) {
+                    <section class="documento-unico" [attr.aria-label]="x.titulo + ' ' + x.d.numero">
                     <div class="sunat-linea" [class.sunat-reemplazado]="x.reemplazado"
                          [class.sunat-problema]="!x.reemplazado && (x.d.fueraDePlazo || x.d.estado === 'RECHAZADO' || (x.d.estado === 'PENDIENTE' && x.d.intentos > 0))">
                       <span class="sunat-doc">{{ x.titulo }} {{ x.d.numero }}</span>
-                      <span class="badge" [class]="claseSunat(x.d)">{{ etiquetaSunat(x.d, x.reemplazado) }}</span>
+                      <span class="badge" [class]="claseSunat(x.d)">{{ etiquetaSunat(x.d, x.reemplazado, !x.esNota && !x.reemplazado ? s.correo?.ambienteEmision : null) }}</span>
                       @if (x.d.codigo !== null) { <span class="muted">código {{ x.d.codigo }}</span> }
                       @if (x.d.estado === 'PENDIENTE' && x.d.intentos > 0) { <span class="muted">· {{ x.d.intentos }} intento(s)</span> }
                       @if (!x.reemplazado && avisoPlazo(x.d); as plazo) { <span class="sunat-plazo">{{ plazo }}</span> }
-                      @if (x.d.mensaje) { <span class="sunat-mensaje">{{ x.d.mensaje }}</span> }
+                      @if (x.d.mensaje && (x.d.estado!=='ACEPTADO' || x.reemplazado)) { <span class="sunat-mensaje">{{ x.d.mensaje }}</span> }
                       <span class="sunat-acciones">
                         @if (!x.esNota && !x.reemplazado && v.estado === 'REGISTRADA' && !totalmenteDevuelta(v) && puedeAnular() && (x.d.estado === 'ACEPTADO' || x.d.estado === 'OBSERVADO')) {
                           <button class="btn btn-sm" (click)="abrirParcial(x.d.id)">Registrar devolución</button>
@@ -309,6 +319,8 @@
 
                         @if (x.esNota) {
                           <button class="btn btn-sm btn-outline-secondary" (click)="descargarPdfComprobante(x.d, true)" title="Descargar la nota de crédito y consultar su estado">PDF nota de crédito</button>
+                        } @else if (x.d.estado !== 'IMPORTADO' && x.d.estado !== 'PORTAL') {
+                          <button class="btn btn-sm btn-outline-secondary" (click)="descargarPdfComprobante(x.d)" title="Descargar comprobante en PDF">PDF</button>
                         }
                         @if (x.d.tieneXml) {
                           <button class="btn btn-sm btn-outline-secondary" (click)="descargarSunat(x.d, x.esNota, 'xml')" title="XML firmado tal como se envió a SUNAT">XML</button>
@@ -331,12 +343,10 @@
                         }
                       </span>
                     </div>
+                    @if (x.d.estado === 'PORTAL') { <p class="muted">Conserva el PDF y la constancia originales. Las correcciones y notas de este comprobante se realizan en el portal SUNAT.</p> }
                     @if (!x.esNota && !x.reemplazado && s.correo; as c) {
                       <div class="entrega">
-                        <div class="entrega-titulo">Entrega del comprobante</div>
                         <div class="entrega-fila">
-                          <span class="entrega-dato"><span class="muted">SUNAT</span>
-                            <span class="badge" [class]="claseSunat(x.d)">{{ etiquetaSunat(x.d, false) }}</span></span>
                           @if (etiquetaAmbiente(c.ambienteEmision); as amb) {
                             <span class="entrega-dato" title="Ambiente de SUNAT en que se aceptó: queda fijo y solo producción tiene validez tributaria">
                               <span class="muted">Ambiente</span> {{ amb }}</span>
@@ -357,13 +367,6 @@
                         @if (detalleEntrega(c); as det) { <div class="entrega-detalle">{{ det }}</div> }
                         @if (c.ultimo?.ultimoError; as err) { <div class="entrega-error">{{ err }}</div> }
                         <div class="entrega-acciones">
-                          <button class="btn btn-sm btn-outline-secondary" (click)="descargarPdfComprobante(x.d)" title="El PDF que se adjunta al correo">PDF</button>
-                          @if (x.d.tieneXml) {
-                            <button class="btn btn-sm btn-outline-secondary" (click)="descargarSunat(x.d, false, 'xml')" title="XML firmado: el mismo que se adjunta al correo">XML</button>
-                          }
-                          @if (x.d.tieneCdr) {
-                            <button class="btn btn-sm btn-outline-secondary" (click)="descargarSunat(x.d, false, 'cdr')" title="Constancia de recepción de SUNAT">CDR</button>
-                          }
                           @if (c.envios > 0) {
                             <button class="btn btn-sm btn-outline-secondary" (click)="alternarHistorialCorreo(c.comprobanteId)">
                               {{ historialCorreo().has(c.comprobanteId) ? 'Ocultar intentos' : 'Historial de intentos' }}</button>
@@ -416,6 +419,7 @@
                         }
                       </div>
                     }
+                    </section>
                   }
                 </div>
               }

@@ -1,4 +1,4 @@
-<div class="card card-form" style="--ancho-form: 980px">
+<div class="card card-form" style="--ancho-form: 980px" [attr.inert]="revisionEmision() ? '' : null" [attr.aria-hidden]="revisionEmision() ? 'true' : null">
   <div class="card-header">
     <h2>Nueva Venta Directa</h2>
     <p style="margin: 4px 0 0 0; opacity: 0.9; font-size: 0.88rem;">
@@ -82,8 +82,18 @@
       <!-- ── Detalle (FormArray) ──────────────────────────── -->
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 style="font-weight: 700; margin: 0;">Detalle de Productos</h4>
-        <button type="button" class="btn btn-secondary btn-sm" (click)="agregarLinea()">+ Agregar línea</button>
       </div>
+
+      <p>1. Seleccione la categoría</p>
+      <div class="categorias-productos" role="group" aria-label="Categoría de productos">
+        @for (categoria of categoriasProductos(); track categoria.clave) {
+          <button type="button" class="categoria-producto" [class.seleccionada]="categoriaSeleccionada() === categoria.clave"
+                  [attr.aria-pressed]="categoriaSeleccionada() === categoria.clave" (click)="seleccionarCategoria(categoria.clave)">
+            <strong>{{ categoria.nombre }}</strong><span>{{ categoria.cantidad }} productos</span>
+          </button>
+        }
+      </div>
+      <p class="categoria-indicacion" role="status">{{ categoriaSeleccionada() ? '2. Seleccione o busque productos de ' + nombreCategoria() : 'Seleccione una categoría para ver sus productos.' }}</p>
 
       <table class="table detalle-table" formArrayName="detalles">
         <thead>
@@ -101,7 +111,8 @@
             <tr [formGroupName]="i">
               <td class="producto-cell" data-label="Producto">
                 <input type="text" class="form-control" formControlName="busqueda" autocomplete="off" [attr.aria-label]="'Producto de la línea ' + (i + 1)"
-                       placeholder="Seleccione o escriba para buscar…"
+                       [placeholder]="categoriaSeleccionada() ? 'Seleccione o escriba para buscar…' : 'Primero seleccione una categoría'"
+                       [readOnly]="!categoriaSeleccionada()"
                        [class.is-invalid]="linea.controls.productoId.invalid && linea.touched"
                        (input)="onBuscar(i)" (focus)="lineaAbierta.set(i)" (blur)="cerrarSugerencias(i)">
                 @if (lineaAbierta() === i && sugerencias(i).length > 0) {
@@ -170,6 +181,10 @@
         </tbody>
       </table>
 
+      <div class="agregar-producto">
+        <button type="button" class="btn btn-primary" (click)="agregarLinea()" [disabled]="loading()">+ Agregar otro producto</button>
+      </div>
+
       @if (detalles.hasError('productoRepetido')) {
         <div class="alert alert-danger">El mismo producto aparece en dos líneas: junte las cantidades en una sola.</div>
       }
@@ -179,7 +194,7 @@
 
       <!-- ── Mantenimiento: solo si se vende un equipo de climatización o refrigeración ── -->
       @if (conEquipos()) {
-        <app-rutina-mantenimiento class="bloque-rutina" [(rutina)]="rutina" [deshabilitado]="loading()" />
+        <app-rutina-mantenimiento class="bloque-rutina" [(rutina)]="rutina" [fechaVenta]="form.controls.fechaVenta.value" [deshabilitado]="loading()" />
       }
 
       <!-- ── Totales (computed) ──────────────────────────── -->
@@ -189,6 +204,7 @@
         <div class="total"><span>Total</span><strong>{{ simbolo() }} {{ total() | number: '1.2-2' }}</strong></div>
       </div>
 
+      <app-selector-detraccion [(trabajoContratado)]="trabajoContratado" [hayServicios]="hayServiciosDetraccion()" [hayEquipos]="hayEquiposDetraccion()" [(clasificacion)]="detraccion" [deshabilitado]="loading()" />
       @if (consultandoResumen()) {
         <p class="resumen-consulta en-proceso" role="status">Revisando comprobante y detracción</p>
       }
@@ -210,20 +226,27 @@
             }
             <div><span>Pago directo a JD</span><strong>{{ simbolo() }} {{ r.pagoJD | number:'1.2-2' }}</strong></div>
           </div>
-          <p class="resumen-detraccion-nota">{{ r.detraccion ? 'El depósito va a la cuenta de detracciones de JD. Después registre la constancia en Cobranza. Crear la venta no acredita el depósito.' : 'Esta operación no tiene detracción según su configuración actual.' }}</p>
+          @if (r.detraccion) {
+            <p class="resumen-detraccion-nota">El depósito va a la cuenta de detracciones de JD. Después registre la constancia en Cobranza. Crear la venta no acredita el depósito.</p>
+          }
           <small>Vista previa: al registrar se vuelven a validar los precios y la clasificación vigentes.</small>
         </section>
       }
 
       <div class="d-flex justify-content-end gap-2 mt-4">
         <a routerLink="/ventas" class="btn btn-outline-secondary">Cancelar</a>
-        <button type="submit" class="btn btn-primary" [disabled]="loading() || consultandoResumen() || !!errorResumen()" [class.en-proceso]="loading()" [attr.aria-busy]="loading()">
-          {{ loading() ? 'Registrando' : 'Registrar Venta' }}
+        <button type="submit" class="btn btn-primary" [disabled]="loading() || resultadoIncierto() || consultandoResumen() || !!errorResumen() || selectorDetraccion()?.valido() === false" [class.en-proceso]="loading()" [attr.aria-busy]="loading()">
+          {{ loading() ? 'Guardando' : 'Revisar y guardar venta' }}
         </button>
       </div>
     </form>
   </div>
 </div>
+
+@if(revisionEmision();as revision){
+  <app-revision-emision [soloRegistro]="true" [datos]="revision" [ocupado]="loading()" [error]="errorMessage()" [incierto]="resultadoIncierto()"
+    (confirmado)="confirmarEmision()" (cancelado)="cerrarRevision()" />
+}
 
 <!-- ── Diálogo: editar el precio de una línea (auditoría M1) ── -->
 @if (lineaEditandoPrecio() >= 0 && productosPorLinea()[lineaEditandoPrecio()]; as p) {

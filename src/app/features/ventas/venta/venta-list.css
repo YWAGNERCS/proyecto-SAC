@@ -200,3 +200,11 @@
 .detalle-total strong { font-size: 1.5rem; color: var(--primary); }
 .detalle-pagina .detalle { width: 100%; }
 .detalle-pagina .venta-detalle-cabecera h3 { display: none; }
+.detalle-fecha { margin-top:12px; }
+.venta-mantenimientos.sin-visitas { padding:12px 0; margin:12px 0; border:0; background:transparent; }
+.sin-visitas .visitas-cabecera { display:none; }
+.sin-visitas p { margin:0; font-size:.85rem; }
+.documento-unico { border:1px solid var(--border-color); border-radius:var(--radius-sm); overflow:hidden; }
+.documento-unico .sunat-linea { border:0; border-radius:0; }
+.documento-unico .entrega { margin:0; border:0; border-top:1px solid var(--border-color); border-radius:0; padding:14px; }
+.documento-unico .sunat-envios { margin:12px; }

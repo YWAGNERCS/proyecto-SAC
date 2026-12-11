@@ -5,7 +5,19 @@ import { CierreMensualComponent } from './cierre-mensual';
 import { DescargaService } from '../../../core/services/descarga-service';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+import { provideRouter } from '@angular/router';
 describe('Cierre mensual', () => {
+  it('muestra constancias sin contarlas como dinero recibido y conserva el saldo pendiente',async()=>{
+    TestBed.configureTestingModule({providers:[provideRouter([]),provideHttpClient(),provideHttpClientTesting(),{provide:DescargaService,useValue:{}}]});
+    const f=TestBed.createComponent(CierreMensualComponent);const http=TestBed.inject(HttpTestingController);
+    http.expectOne(r=>r.url.endsWith('/reportes/cierre-mensual')).flush({periodo:'2026-12',resumen:[],movimientos:[],observaciones:[],
+      cobranza:{totales:[{moneda:'SOLES',ventas:2648.51,constancias:106,recibidoJD:0,pendienteJD:2542.51,constanciasPendientes:0,saldoPendiente:2542.51,reembolsosPendientes:0,reembolsosRealizados:0,ventasSinDesglose:0}],
+       ventas:[{ventaId:22,fechaVenta:'2026-12-09',cliente:'Cliente de prueba',importes:{clienteId:9,moneda:'SOLES',importeVigente:2648.51,deduccionesRegistradas:106,dineroRecibidoJD:0,saldoPorCobrarJD:2542.51,deduccionesPendientes:0,saldoVenta:2542.51,reembolsosPendientes:0,contadoDeclarado:false}}]}});
+    await f.whenStable();const raiz=f.nativeElement as HTMLElement;const cifras=raiz.querySelectorAll('.cobranza-cifras>div');
+    expect(cifras.length).toBe(4);expect(cifras[1].textContent).toContain('106.00');expect(cifras[2].textContent).toContain('0.00');expect(cifras[3].textContent).toContain('2,542.51');
+    expect(raiz.textContent).toContain('Incluye pagos recibidos después de ese mes');
+    expect(raiz.querySelector('a[href="/cobranza?clienteId=9"]')).not.toBeNull();http.verify();f.destroy();
+  });
   it('usa el cálculo fiscal revisado y guarda los saldos en el mes mostrado con su versión', async () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: DescargaService, useValue: {} }] });
     const fixture = TestBed.createComponent(CierreMensualComponent);

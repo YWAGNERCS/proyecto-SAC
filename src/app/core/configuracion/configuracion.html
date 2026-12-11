@@ -93,6 +93,7 @@
 
   <!-- Administración: solo ADMIN -->
   @if (auth.tieneRol('ADMIN')) {
+    <section class="tarjeta"><app-tasas-detraccion /></section>
     <section class="tarjeta">
       <div class="titulo-con-icono">
         <span class="icono-caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.escudo" /></svg></span>

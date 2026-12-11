@@ -48,7 +48,7 @@ export class ClienteFormComponent {
   });
 
   private readonly tipo = toSignal(this.form.controls.tipo.valueChanges, { initialValue: this.form.controls.tipo.value });
-  protected readonly esEmpresa = computed(() => this.tipo() === 'EMPRESA');
+  protected readonly esEmpresa = computed(() => this.tipo() !== 'PERSONA_NATURAL');
   protected readonly etiquetaDocumento = computed(() => (this.esEmpresa() ? 'RUC' : 'DNI'));
   protected readonly digitos = computed(() => (this.esEmpresa() ? 11 : 8));
 
@@ -56,7 +56,7 @@ export class ClienteFormComponent {
     // El documento cambia de formato según el tipo: RUC (11) o DNI (8)
     this.form.controls.tipo.valueChanges.subscribe((tipo) => {
       const doc = this.form.controls.documento;
-      doc.setValidators([Validators.required, Validators.pattern(tipo === 'EMPRESA' ? /^\d{11}$/ : /^\d{8}$/)]);
+      doc.setValidators([Validators.required, Validators.pattern(tipo !== 'PERSONA_NATURAL' ? /^\d{11}$/ : /^\d{8}$/)]);
       doc.updateValueAndValidity();
       this.avisoBusqueda.set(null);
       this.yaRegistrado.set(null);
@@ -78,7 +78,7 @@ export class ClienteFormComponent {
         next: (c) => {
           this.form.patchValue({
             tipo: c.tipo,
-            documento: (c.tipo === 'EMPRESA' ? c.ruc : c.dni) ?? '',
+            documento: (c.tipo !== 'PERSONA_NATURAL' ? c.ruc : c.dni) ?? '',
             nombreORazonSocial: c.nombreORazonSocial,
             direccion: c.direccion ?? '',
             telefono: c.telefono ?? '',
@@ -160,7 +160,7 @@ export class ClienteFormComponent {
     const v = this.form.getRawValue();
     const cliente: Cliente = {
       tipo: v.tipo,
-      ruc: v.tipo === 'EMPRESA' ? v.documento : null,
+      ruc: v.tipo !== 'PERSONA_NATURAL' ? v.documento : null,
       dni: v.tipo === 'PERSONA_NATURAL' ? v.documento : null,
       nombreORazonSocial: v.nombreORazonSocial.trim(),
       direccion: v.direccion.trim() || null,

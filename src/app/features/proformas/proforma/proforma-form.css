@@ -7,3 +7,15 @@
 .ambiente-item { display: block; color: var(--text-muted); margin-top: 4px; }
 .linea-comercial { margin-top: 8px; min-width: 180px; }
 .linea-comercial summary { font-size: .82rem; color: var(--text-muted); }
+.categorias-productos { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+.categoria-producto {
+  text-align:left; display:flex; flex-direction:column; gap:6px; padding:16px;
+  border:1px solid var(--border-color); border-radius:var(--radius-sm);
+  background:var(--surface); color:var(--text-main); cursor:pointer; font:inherit;
+}
+.categoria-producto strong { font-size:1rem; }
+.categoria-producto span { font-size:.85rem; color:var(--text-muted); }
+.categoria-producto:hover, .categoria-producto.seleccionada { border-color:var(--primary); background:var(--primary-light); }
+.categoria-producto:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+.categoria-pendiente { padding:16px; border:1px dashed var(--border-color); border-radius:var(--radius-sm); color:var(--text-muted); }
+@media(max-width:560px) { .categorias-productos { grid-template-columns:1fr; } }

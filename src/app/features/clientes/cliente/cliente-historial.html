@@ -3,7 +3,7 @@
     <a routerLink="/clientes" class="btn btn-retroceder" title="Retroceder a Clientes"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m7-7-7 7 7 7" /></svg><span>Retroceder</span></a>
     <h2 class="mb-0" style="font-weight: 700;">Historial del cliente</h2>
     @if (historial(); as h) {
-      <p class="texto-muted" style="margin: 4px 0 0 0;">{{ h.nombre }} · {{ h.tipo === 'EMPRESA' ? 'RUC' : 'DNI' }} {{ h.documento }}</p>
+      <p class="texto-muted" style="margin: 4px 0 0 0;">{{ h.nombre }} · {{ h.tipo !== 'PERSONA_NATURAL' ? 'RUC' : 'DNI' }} {{ h.documento }}</p>
     }
   </div>
   <button class="btn btn-secondary" (click)="exportarExcel()" [disabled]="exportando() || !historial()" [class.en-proceso]="exportando()" [attr.aria-busy]="exportando()">

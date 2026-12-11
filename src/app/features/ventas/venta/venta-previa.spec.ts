@@ -1,3 +1,4 @@
+import { proveedorTasasDetraccion } from '../../../core/services/tasas-detraccion.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject } from 'rxjs';
@@ -10,6 +11,8 @@ import { ClienteService } from '../../clientes/cliente/cliente-service';
 import { TipoCambioService } from '../../../core/services/tipo-cambio-service';
 import { DescuentoService } from '../../../core/services/descuento-service';
 import { AuthService } from '../../../core/auth/auth.service';
+
+beforeEach(() => { TestBed.configureTestingModule({providers:[proveedorTasasDetraccion]}); });
 
 describe('Resumen antes de registrar una venta', () => {
   it('consulta al servidor, muestra el depósito y descarta un resumen al cambiar la cantidad', async () => {
@@ -28,15 +31,24 @@ describe('Resumen antes de registrar una venta', () => {
     const fixture=TestBed.createComponent(VentaFormComponent);await fixture.whenStable();
     const pagina=fixture.componentInstance;
     pagina.form.controls.clienteId.setValue(1);pagina.elegirProducto(0,producto);
+    pagina.trabajoContratado.set('MANTENIMIENTO');pagina.detraccion.set('MANTENIMIENTO_REPARACION');
     await fixture.whenStable();
     await vi.waitFor(()=>expect(pagina.resumenVenta()?.pagoJD).toBe(2596));
     await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain('Banco de la Nación');
     expect(fixture.nativeElement.textContent).toContain('354.00');
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const opciones = fixture.nativeElement.querySelectorAll('app-selector-detraccion button') as NodeListOf<HTMLButtonElement>;
+    opciones[1].click();
+    await fixture.whenStable();
+    pagina.confirmarYGuardar();
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(pagina.errorMessage()).toContain('Revise la opción de detracción');
+    pagina.trabajoContratado.set('MANTENIMIENTO');pagina.detraccion.set('MANTENIMIENTO_REPARACION');
+    await fixture.whenStable();
     pagina.detalles.at(0).controls.cantidad.setValue(2);
     expect(pagina.resumenVenta()).toBeNull();
     expect(pagina.consultandoResumen()).toBe(true);
-    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
     pagina.confirmarYGuardar();
     expect(confirmar).not.toHaveBeenCalled();
     expect(pagina.errorMessage()).toContain('Espere');

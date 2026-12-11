@@ -105,4 +105,7 @@ export interface FacturacionRequest {
   items: { productoId: number; cantidad: number; descuentoPorcentaje: number | null }[];
   tipoPago: 'CONTADO' | 'CREDITO';
   diasCredito: number | null;
+  clasificacionDetraccion?: import('../../catalogo/producto/producto.model').ClasificacionDetraccion|null;
+  trabajoContratado?: import('../../ventas/tributos/selector-detraccion').TrabajoContratado;
+  ambienteConfirmado?:string;
 }

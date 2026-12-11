@@ -44,7 +44,7 @@
           <tr>
             <td class="id-cell">{{ cliente.id }}</td>
             <td><strong>{{ cliente.nombreORazonSocial }}</strong></td>
-            <td>{{ cliente.tipo === 'EMPRESA' ? 'Empresa' : 'Persona natural' }}</td>
+            <td>{{ cliente.tipo === 'EMPRESA' ? 'Empresa' : cliente.tipo === 'PERSONA_CON_NEGOCIO' ? 'Persona con negocio' : 'Persona natural' }}</td>
             <td><span class="badge">{{ documento(cliente) }}</span></td>
             <td>{{ cliente.telefono ?? '—' }}</td>
             <td>{{ cliente.correo ?? '—' }}</td>

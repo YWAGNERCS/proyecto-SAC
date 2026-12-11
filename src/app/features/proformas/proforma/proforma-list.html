@@ -113,11 +113,11 @@
 
 <!-- ── Diálogo: convertir proforma en venta ─────────────── -->
 @if (aConvertir(); as p) {
-  <div class="dialogo-fondo" (click)="cerrarConversion()">
+  <div class="dialogo-fondo" (click)="cerrarConversion()" [attr.inert]="revisionEmision() ? '' : null" [attr.aria-hidden]="revisionEmision() ? 'true' : null">
     <div class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloConversion" (click)="$event.stopPropagation()">
       <h3 id="tituloConversion" style="margin: 0 0 4px 0; font-weight: 700;">Convertir cotización #{{ p.id }} en venta</h3>
       <p style="color: var(--text-muted); margin: 0 0 16px 0; font-size: 0.9rem;">
-        Se descuenta el stock y se emite el comprobante. Revise antes de confirmar.
+        Se guarda la venta y se descuenta el stock. El comprobante se emitirá después, cuando lo confirmes.
       </p>
 
       <div class="resumen">
@@ -154,16 +154,18 @@
         </div>
       }
 
+      <app-selector-detraccion [(trabajoContratado)]="trabajoContratado" [hayServicios]="hayServiciosDetraccion(p)" [hayEquipos]="hayEquiposDetraccion(p)" [clasificacion]="detraccionConversion()" (clasificacionChange)="cambiarDetraccion($event)" [deshabilitado]="convirtiendo()"
+        [clasificacionPactada]="p.cotizacion?.clasificacionDetraccion ?? null" [porcentajePactado]="p.cotizacion?.porcentajeDetraccion ?? null" />
       @if (resumenConversion(); as r) {
-        <div class="alert alert-info" aria-live="polite">
+        <div class="resumen-conversion" aria-live="polite">
           @if (r.deduccion) {
             <strong>Detracción ({{ r.porcentaje }} %)</strong><br>
             Depósito del cliente al Banco de la Nación: <strong>S/ {{ r.depositoSoles | number:'1.2-2' }}</strong>.<br>
             Pago directo a JD: <strong>{{ p.moneda === 'DOLARES' ? 'US$' : 'S/' }} {{ r.neto | number:'1.2-2' }}</strong>.
             La constancia se registra después en Cobranza.
-          } @else { Sin detracción según la configuración de esta operación. }
+          } @else { Sin detracción en esta operación: {{r.motivoDetraccion}} }
         </div>
-      } @else if (!errorConversion()) { <p class="en-proceso" role="status">Revisando importes y detracción</p> }
+      } @else if (!errorConversion() && detraccionConversion()) { <p class="en-proceso" role="status">Revisando importes y detracción</p> }
 
       <fieldset class="tipo-pago" [disabled]="convirtiendo()">
         <legend class="form-label">Forma de pago</legend>
@@ -184,7 +186,7 @@
       </fieldset>
 
       @if (conEquipos(p)) {
-        <app-rutina-mantenimiento style="display: block; margin-bottom: 14px;" [(rutina)]="rutina" [deshabilitado]="convirtiendo()" />
+        <app-rutina-mantenimiento style="display: block; margin-bottom: 14px;" [(rutina)]="rutina" [fechaVenta]="fechaVenta" [deshabilitado]="convirtiendo()" />
       }
 
       @if (errorConversion()) {
@@ -193,10 +195,14 @@
 
       <div class="d-flex justify-content-end gap-2">
         <button class="btn btn-secondary" (click)="cerrarConversion()" [disabled]="convirtiendo()">Cancelar</button>
-        <button class="btn btn-primary" (click)="confirmarConversion()" [disabled]="convirtiendo() || !resumenConversion()" [class.en-proceso]="convirtiendo()" [attr.aria-busy]="convirtiendo()">
-          {{ convirtiendo() ? 'Registrando' : 'Confirmar venta' }}
+        <button class="btn btn-primary" (click)="confirmarConversion()" [disabled]="convirtiendo() || resultadoIncierto() || !resumenConversion() || selectorDetraccion()?.valido() === false" [class.en-proceso]="convirtiendo()" [attr.aria-busy]="convirtiendo()">
+          {{ convirtiendo() ? 'Guardando' : 'Revisar y guardar venta' }}
         </button>
       </div>
     </div>
   </div>
+}
+@if(revisionEmision();as revision){
+  <app-revision-emision [soloRegistro]="true" [datos]="revision" [ocupado]="convirtiendo()" [error]="errorConversion()" [incierto]="resultadoIncierto()"
+    (confirmado)="confirmarEmision()" (cancelado)="cerrarRevision()" />
 }

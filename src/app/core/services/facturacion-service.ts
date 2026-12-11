@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { ApiService } from './api-service';
 
 /** Estado ante SUNAT: PENDIENTE se reintenta solo; OBSERVADO es válido con observaciones. */
-export type EstadoSunat = 'PENDIENTE' | 'ACEPTADO' | 'OBSERVADO' | 'RECHAZADO';
+export type EstadoSunat = 'PORTAL' | 'IMPORTADO' | 'PENDIENTE' | 'ACEPTADO' | 'OBSERVADO' | 'RECHAZADO';
 
 /** Comprobante o nota de crédito con la respuesta de SUNAT a su último envío. */
 export interface DocumentoSunat {
@@ -55,7 +55,7 @@ export interface EstadoSunatVenta {
   reemplazados: DocumentoSunat[];
   /**
    * La venta todavía no tiene comprobante porque falta un dato de JD (la cuenta de detracciones): el motivo.
-   * No usó número ni corre su plazo; se emite solo cuando el dato esté. null si ya tiene comprobante.
+   * No usó número. Requiere elegir un canal y confirmar la emisión o vinculación. null si ya tiene comprobante.
    */
   porEmitir: string | null;
   /** Entrega del comprobante vigente por correo al cliente (null si todavía no tiene comprobante). */

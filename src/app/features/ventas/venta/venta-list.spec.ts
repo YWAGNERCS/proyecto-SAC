@@ -39,6 +39,23 @@ function configurar(id?: string, opciones: { obtener?: ReturnType<typeof vi.fn>;
 }
 
 describe('Página de detalle de ventas',()=>{
+ it('reúne los archivos en un solo comprobante y distingue Beta sin un panel de visitas vacío',async()=>{
+  configurar('1',{deVenta:vi.fn(()=>of([]))});
+  vi.spyOn(TestBed.inject(FacturacionService),'estados').mockReturnValue(of([{ventaId:1,porEmitir:null,notaCredito:null,reemplazados:[],
+   comprobante:{id:1,numero:'F001-1',estado:'ACEPTADO',codigo:0,mensaje:'Aceptada',intentos:1,tieneXml:true,tieneCdr:true,simulado:false,rechazoDefinitivo:false,puedeReemplazar:false,fechaLimiteEnvio:null,fueraDePlazo:false},
+   correo:{comprobanteId:1,ambienteEmision:'BETA',correoCliente:'cliente@example.com',motivoNoSeEnvia:'Comprobante de pruebas',ultimo:null,envios:0,ultimaAceptacionSmtp:null,historial:[]}
+  }]));
+  const f=TestBed.createComponent(VentaListComponent);await f.whenStable();
+  const raiz=f.nativeElement as HTMLElement;
+  expect(raiz.textContent).toContain('Aceptado en pruebas');
+  expect(raiz.querySelectorAll('.documento-unico').length).toBe(1);
+  for(const texto of ['PDF','XML','CDR']){
+   expect(Array.from(raiz.querySelectorAll('button')).filter(b=>b.textContent?.trim()===texto).length).toBe(1);
+  }
+  expect(raiz.querySelector('.venta-mantenimientos')?.classList.contains('sin-visitas')).toBe(true);
+  expect(raiz.textContent).not.toContain('Actualizar visitas');
+  expect(raiz.textContent).not.toContain('Vigente sin IGV');f.destroy();
+ });
  it('la lista enlaza al detalle y ya no se expande al pulsar una fila',async()=>{
   const {deVenta,obtener,descargar}=configurar();
   const f=TestBed.createComponent(VentaListComponent);await f.whenStable();
@@ -119,7 +136,7 @@ describe('Página de detalle de ventas',()=>{
   const {emitirNota}=configurar('491');
   const f=TestBed.createComponent(VentaListComponent);await f.whenStable();
   const raiz=f.nativeElement as HTMLElement;
-  const origen=Array.from(raiz.querySelectorAll('button')).find(b=>b.textContent?.trim()==='PDF')!;origen.focus();
+  const origen=Array.from(raiz.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Actualizar estado SUNAT')!;origen.focus();
   f.componentInstance.abrirParcial(15);await f.whenStable();
   const dialogo=raiz.querySelector('[role="dialog"]') as HTMLFormElement;
   expect(document.activeElement).toBe(dialogo);

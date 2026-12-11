@@ -1,7 +1,9 @@
 import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
 import { estadoCorreo } from './estado-correo';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, viewChild } from '@angular/core';
+import { SelectorDetraccionComponent } from '../../ventas/tributos/selector-detraccion';
+import { RevisionEmisionComponent, RevisionEmision } from '../../ventas/venta/revision-emision';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -23,11 +25,19 @@ import { errorFechaVenta, fechaLarga, fechaMinimaVenta, fechaParaEnviar, hoyIso 
 @Component({
   selector: 'app-proforma-list',
   standalone: true,
-  imports: [EstadoEtiquetaComponent,SelectBuscableDirective, PaginadorComponent, OrdenComponent, RutinaMantenimientoComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
+  imports: [RevisionEmisionComponent, SelectorDetraccionComponent, EstadoEtiquetaComponent,SelectBuscableDirective, PaginadorComponent, OrdenComponent, RutinaMantenimientoComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
   templateUrl: './proforma-list.html',
   styleUrl: './proforma-list.css'
 })
 export class ProformaListComponent implements OnInit {
+  readonly revisionEmision=signal<RevisionEmision|null>(null);
+  readonly resultadoIncierto=signal(false);
+  private claveRevisada='';
+  private idResultadoIncierto:number|null=null;
+  readonly trabajoContratado=signal<import('../../ventas/tributos/selector-detraccion').TrabajoContratado>('SOLO_BIENES');
+  readonly detraccionConversion = signal<import('../../catalogo/producto/producto.model').ClasificacionDetraccion | null>('NO_SUJETO');
+  private revisionDetraccion = 0;
+  readonly selectorDetraccion = viewChild(SelectorDetraccionComponent);
   private proformaService = inject(ProformaService);
   private clienteService = inject(ClienteService);
   private ventaService = inject(VentaService);
@@ -202,6 +212,8 @@ export class ProformaListComponent implements OnInit {
   }
 
   abrirConversion(proforma: ProformaResponse) {
+    this.resultadoIncierto.set(this.idResultadoIncierto===proforma.id);
+    this.revisionEmision.set(null);
     this.usarCuotas=false;this.cuotas=[];this.netoCredito=null;
     this.resumenConversion.set(null);
     this.tipoPago = 'CONTADO';
@@ -210,13 +222,30 @@ export class ProformaListComponent implements OnInit {
     this.errorConversion.set('');
     this.rutina.set(null);
     this.aConvertir.set(proforma);
-    this.ventaService.netoCredito(proforma.id).subscribe({
-      next: r => { if (this.aConvertir()?.id === proforma.id) { this.netoCredito=r.neto; this.resumenConversion.set(r); } },
-      error: err => { if (this.aConvertir()?.id === proforma.id) this.errorConversion.set(err.error?.message || 'No se pudo revisar el resumen antes de convertir en venta.'); },
+    this.trabajoContratado.set('SOLO_BIENES');
+    this.detraccionConversion.set('NO_SUJETO');
+    this.revisarDetraccionConversion();
+  }
+
+  cambiarDetraccion(clase: import('../../catalogo/producto/producto.model').ClasificacionDetraccion | null) {
+    this.detraccionConversion.set(clase);
+    this.usarCuotas=false; this.cuotas=[];
+    this.revisarDetraccionConversion();
+  }
+
+  private revisarDetraccionConversion() {
+    const proforma=this.aConvertir(), clase=this.detraccionConversion(), revision=++this.revisionDetraccion;
+    this.resumenConversion.set(null); this.netoCredito=null; this.errorConversion.set('');
+    if (!proforma || !clase) return;
+    this.ventaService.netoCredito(proforma.id,clase,this.trabajoContratado()).subscribe({
+      next: r => { if (this.revisionDetraccion===revision && this.aConvertir()?.id === proforma.id) { this.netoCredito=r.neto; this.resumenConversion.set(r); } },
+      error: err => { if (this.revisionDetraccion===revision && this.aConvertir()?.id === proforma.id) this.errorConversion.set(err.error?.message || 'No se pudo revisar el resumen antes de convertir en venta.'); },
     });
   }
 
   /** La proforma tiene equipos de climatización o refrigeración: se ofrece la rutina de mantenimiento. */
+  hayServiciosDetraccion(p:ProformaResponse):boolean|null{return p.items?.every(i=>i.tipoProducto!=null)?p.items.some(i=>i.tipoProducto==='SERVICIO'):null;}
+  hayEquiposDetraccion(p:ProformaResponse):boolean|null{return p.items?.every(i=>i.tipoProducto!=null)?p.items.some(i=>i.tipoProducto==='EQUIPO'):null;}
   conEquipos(p: ProformaResponse): boolean {
     return !!p.items?.some((i) => i.requiereMantenimiento);
   }
@@ -234,6 +263,12 @@ export class ProformaListComponent implements OnInit {
   }
 
   confirmarConversion() {
+    if(this.convirtiendo()||this.resultadoIncierto())return;
+    this.errorConversion.set('');
+    if (this.selectorDetraccion()?.valido() === false) {
+      this.errorConversion.set('Revise la opción de detracción antes de confirmar la venta.');
+      return;
+    }
     const proforma = this.aConvertir();
     if (!proforma) return;
     if (!this.resumenConversion()) { this.errorConversion.set('Revise los importes y la detracción antes de confirmar.'); return; }
@@ -248,30 +283,54 @@ export class ProformaListComponent implements OnInit {
       return;
     }
     const fecha = this.puedeFechaPasada() ? fechaParaEnviar(this.fechaVenta) : null;
-    const dias = this.tipoPago === 'CREDITO' ? this.diasCredito : undefined;
+    const r=this.resumenConversion()!;
+    this.claveRevisada=this.claveConversion();
+    this.revisionEmision.set({cliente:proforma.clienteNombre||proforma.cliente?.nombreORazonSocial||'',documentoCliente:proforma.cliente?.ruc||proforma.cliente?.dni,
+      comprobante:r.comprobante??'',ambiente:r.ambienteEmision??'NO_CONFIGURADO',moneda:proforma.moneda,total:r.total,
+      pago:this.tipoPago==='CONTADO'?'Contado (se declarará pagada)':this.usarCuotas?`Crédito en ${this.cuotas.length} cuotas`:`Crédito a ${this.diasCredito} días`,
+      productos:(proforma.items??[]).map(it=>({nombre:it.productoNombre,cantidad:it.cantidad,precio:it.precioUnitario,descuento:it.descuentoPorcentaje??0})),
+      porcentaje:r.porcentaje,deposito:r.depositoSoles,neto:r.neto,
+      notas:[`Origen: cotización #${proforma.id}.`,...(this.usarCuotas&&this.tipoPago==='CREDITO'?this.cuotas.map((c,i)=>`Cuota ${i+1}: ${c.vencimiento} · ${c.monto}`):[]),
+        this.rutina()?`Mantenimiento: ${resumenRutina(this.rutina()!)}.`:'Sin rutina de mantenimiento.',
+        fecha?`Fecha de venta: ${fechaLarga(fecha)}.`:''].filter(Boolean)});
+  }
+
+  private claveConversion(){return JSON.stringify({id:this.aConvertir()?.id,pago:this.tipoPago,dias:this.diasCredito,
+    fecha:this.fechaVenta,rutina:this.rutina(),trabajo:this.trabajoContratado(),clasificacion:this.detraccionConversion(),cuotas:this.usarCuotas?this.cuotas:null});}
+  cerrarRevision(){if(!this.convirtiendo())this.revisionEmision.set(null);}
+  confirmarEmision(){
+    if(this.convirtiendo()||this.resultadoIncierto())return;
+    const proforma=this.aConvertir(),revision=this.revisionEmision();
+    if(!proforma||!revision)return;
+    if(this.claveRevisada!==this.claveConversion()||!this.resumenConversion()){
+      this.cerrarRevision();this.errorConversion.set('Los datos cambiaron. Revise nuevamente antes de emitir.');return;
+    }
+    const fecha=this.puedeFechaPasada()?fechaParaEnviar(this.fechaVenta):null;
+    const dias=this.tipoPago==='CREDITO'?this.diasCredito:undefined;
     this.convirtiendo.set(true);
     this.errorConversion.set('');
     const rutina = this.conEquipos(proforma) ? this.rutina() : null;
-    this.ventaService.convertirDesdeProforma(proforma.id, this.tipoPago, dias, rutina, fecha, this.usarCuotas && this.tipoPago==='CREDITO' ? this.cuotas : null).subscribe({
+    this.ventaService.convertirDesdeProforma(proforma.id, this.tipoPago, dias, rutina, fecha,
+      this.usarCuotas && this.tipoPago==='CREDITO' ? this.cuotas : null,
+      this.selectorDetraccion()?.seleccion() ?? null, this.detraccionConversion(),revision.ambiente,this.trabajoContratado()).subscribe({
       next: (venta) => {
         this.convirtiendo.set(false);
         this.aConvertir.set(null);
-        const pago = dias ? `a crédito (${dias} días)` : 'al contado';
-        const mant = rutina ? ` Mantenimiento: ${resumenRutina(rutina)}.` : '';
-        const conFecha = fecha ? ` Fecha de la venta: ${fechaLarga(fecha)} (la factura sale con fecha de hoy).` : '';
-        this.router.navigate(['/ventas'], {
-          state: { mensaje: `Cotización #${proforma.id} convertida en la venta #${venta.id}, ${pago}.${mant}${conFecha}` }
+        this.revisionEmision.set(null);
+        this.router.navigate(['/ventas',venta.id], {
+          state: { mensaje: `Cotización #${proforma.id} convertida en la venta #${venta.id}. Revise abajo el resultado del comprobante electrónico.` }
         });
       },
       error: (err: HttpErrorResponse) => {
         this.convirtiendo.set(false);
+        if(err.status===0){this.resultadoIncierto.set(true);this.idResultadoIncierto=proforma.id;}
         this.errorConversion.set(this.mensajeDeError(err));
       }
     });
   }
 
   private mensajeDeError(err: HttpErrorResponse): string {
-    if (err.status === 0) return 'No hay conexión con el servidor. Revise que el backend esté encendido.';
+    if (err.status === 0) return 'No se pudo confirmar el resultado. Revise las ventas registradas antes de repetir la operación.';
     const detalle = err.error?.message;
     if (detalle) return detalle;
     if (err.status === 409) return 'La cotización no se puede convertir (ya fue convertida, no está aceptada o falta stock).';

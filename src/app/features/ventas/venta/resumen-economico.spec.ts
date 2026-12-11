@@ -6,6 +6,16 @@ import { ResumenEconomicoService, ResumenEconomico } from './resumen-economico-s
 
 const ejemplo:ResumenEconomico={ventaId:491,clienteId:1,moneda:'SOLES',importeOriginal:2139.34,creditoDevoluciones:15.34,ajusteAnulacion:0,importeVigente:2124,pagosAplicados:2139.34,dineroRecibidoJD:2139.34,deduccionesRegistradas:0,reembolsosRealizados:0,reembolsosPendientes:15.34,dineroNetoJD:2139.34,saldoVenta:0,saldoPorCobrarJD:0,deduccionesPendientes:0,contadoDeclarado:true,desgloseDisponible:true};
 describe('Resumen económico de la venta',()=>{
+ it('muestra solo las tres cifras principales y deja cerrado el desglose',async()=>{
+  TestBed.configureTestingModule({providers:[provideRouter([]),{provide:ResumenEconomicoService,useValue:{obtener:()=>of({...ejemplo,creditoDevoluciones:0,reembolsosPendientes:0,importeVigente:2139.34})}}]});
+  const f=TestBed.createComponent(ResumenEconomicoComponent);f.componentRef.setInput('ventaId',491);await f.whenStable();
+  const raiz=f.nativeElement as HTMLElement;
+  expect(raiz.querySelectorAll('.economia-principal>div').length).toBe(3);
+  expect(raiz.querySelector('.economia-principal')?.textContent).toContain('Saldo pendiente');
+  const detalles=raiz.querySelector('details')!;expect(detalles.open).toBe(false);
+  expect(detalles.querySelector('summary')?.textContent).toBe('Ver detalle económico');
+  expect(detalles.textContent).toContain('Dinero ya reembolsado');
+ });
  it('distingue la reducción de la venta del dinero que aún falta reembolsar',async()=>{
   const obtener=vi.fn(()=>of(ejemplo));
   TestBed.configureTestingModule({providers:[provideRouter([]),{provide:ResumenEconomicoService,useValue:{obtener}}]});

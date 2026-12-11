@@ -58,4 +58,7 @@ export class OrdenService {
   facturar(id: number, factura: FacturacionRequest) {
     return this.http.post<OrdenTrabajo>(this.api.buildUrl(`${this.endpoint}/${id}/facturar`), factura);
   }
+  resumenFacturacion(id:number,factura:FacturacionRequest){
+    return this.http.post<import('../../ventas/venta/venta-service').ResumenVentaPrevia>(this.api.buildUrl(`${this.endpoint}/${id}/facturar/resumen`),factura);
+  }
 }

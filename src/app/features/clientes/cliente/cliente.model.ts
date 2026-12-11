@@ -1,7 +1,7 @@
 /** Refleja la entidad Cliente del backend (antes había un campo nroDocumento que el backend no envía). */
 export interface Cliente {
   id?: number;
-  tipo: 'PERSONA_NATURAL' | 'EMPRESA';
+  tipo: 'PERSONA_NATURAL' | 'EMPRESA' | 'PERSONA_CON_NEGOCIO';
   nombreORazonSocial: string;
   ruc?: string | null;
   dni?: string | null;

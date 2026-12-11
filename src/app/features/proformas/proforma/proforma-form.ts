@@ -1,5 +1,6 @@
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { SelectorDetraccionComponent } from '../../ventas/tributos/selector-detraccion';
 import { Moneda, TipoCambioService, convertir, simboloMoneda } from '../../../core/services/tipo-cambio-service';
 import { DescuentoService } from '../../../core/services/descuento-service';
 import { CommonModule } from '@angular/common';
@@ -11,7 +12,7 @@ import { ClienteService } from '../../clientes/cliente/cliente-service';
 import { ProductoService } from '../../catalogo/producto/producto-service';
 import { ProformaRequest } from './proforma.model';
 import { Cliente } from '../../clientes/cliente/cliente.model';
-import { Producto, precioVenta } from '../../catalogo/producto/producto.model';
+import { Producto, precioVenta, tipoProducto } from '../../catalogo/producto/producto.model';
 import { AuthService } from '../../../core/auth/auth.service';
 import { avisoUltimaCompra, errorPrecioEditado } from '../../ventas/venta/precio-editado';
 import { EditarPrecioComponent, PrecioElegido } from '../../ventas/venta/editar-precio';
@@ -35,11 +36,14 @@ type ItemForm = FormGroup<{
 @Component({
   selector: 'app-proforma-form',
   standalone: true,
-  imports: [SelectBuscableDirective, IconoComponent, CommonModule, ReactiveFormsModule, RouterLink, ClienteFormComponent, EditarPrecioComponent],
+  imports: [SelectorDetraccionComponent, SelectBuscableDirective, IconoComponent, CommonModule, ReactiveFormsModule, RouterLink, ClienteFormComponent, EditarPrecioComponent],
   templateUrl: './proforma-form.html',
   styleUrl: './proforma-form.css'
 })
 export class ProformaFormComponent implements OnInit {
+  readonly trabajoContratado=signal<import('../../ventas/tributos/selector-detraccion').TrabajoContratado>('SOLO_BIENES');
+  readonly detraccion = signal<import('../../catalogo/producto/producto.model').ClasificacionDetraccion | null>('NO_SUJETO');
+  readonly selectorDetraccion = viewChild(SelectorDetraccionComponent);
   private fb = inject(FormBuilder);
   private proformaService = inject(ProformaService);
   private clienteService = inject(ClienteService);
@@ -59,6 +63,35 @@ export class ProformaFormComponent implements OnInit {
 
   clientes = signal<Cliente[]>([]);
   productos = signal<Producto[]>([]);
+  readonly categoriaSeleccionada = signal<string | null>(null);
+  readonly categoriasProductos = computed(() => {
+    const grupos = new Map<string, {clave:string; nombre:string; cantidad:number}>();
+    for (const producto of this.productos()) {
+      const categoria = this.categoriaDelProducto(producto);
+      const grupo = grupos.get(categoria.clave);
+      if (grupo) grupo.cantidad++;
+      else grupos.set(categoria.clave, {...categoria, cantidad:1});
+    }
+    return [...grupos.values()].sort((a,b) => a.nombre.localeCompare(b.nombre,'es'));
+  });
+  readonly productosDeCategoria = computed(() => this.productos().filter(p =>
+    this.categoriaDelProducto(p).clave === this.categoriaSeleccionada()));
+  readonly nombreCategoria = computed(() => this.categoriasProductos()
+    .find(c => c.clave === this.categoriaSeleccionada())?.nombre ?? '');
+
+  private categoriaDelProducto(p: Producto) {
+    const tipo = tipoProducto(p);
+    const nombre = p.categoriaNombre?.trim() || (tipo === 'EQUIPO' ? 'Equipos'
+      : tipo === 'MATERIAL' ? 'Materiales' : tipo === 'SERVICIO' ? 'Servicios' : 'Sin categoría');
+    return {clave: p.categoriaId != null ? `categoria:${p.categoriaId}` : `nombre:${nombre}`, nombre};
+  }
+
+  seleccionarCategoria(clave: string) {
+    if (clave === this.categoriaSeleccionada()) return;
+    this.categoriaSeleccionada.set(clave);
+    this.nuevoItem.controls.productoId.setValue(null);
+    this.nuevoItem.controls.cantidad.setValue(1);
+  }
   errorMessage = signal<string>('');
   loading = signal<boolean>(false);
   /** Diálogo "Nuevo cliente": registrar al cliente sin salir de la proforma. */
@@ -251,7 +284,13 @@ export class ProformaFormComponent implements OnInit {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  hayServiciosDetraccion(){return this.items.controls.some(i=>{const p=this.productos().find(p=>p.id===i.controls.productoId.value);return !!p&&tipoProducto(p)==='SERVICIO';});}
+  hayEquiposDetraccion(){return this.items.controls.some(i=>{const p=this.productos().find(p=>p.id===i.controls.productoId.value);return !!p&&tipoProducto(p)==='EQUIPO';});}
   guardar() {
+    if (this.detraccion() === null || this.selectorDetraccion()?.valido()===false) {
+      this.mostrarError('Seleccione el tipo de trabajo para la detracción de esta cotización.');
+      return;
+    }
     if (this.loading() || this.leyendoFirma()) return;
     this.errorMessage.set('');
     const v = this.form.getRawValue();
@@ -300,7 +339,8 @@ export class ProformaFormComponent implements OnInit {
     const payload: ProformaRequest = {
       clienteId: v.clienteId,
       condicionesPago: v.condicionesPago.trim() || null,
-      cotizacion: Object.fromEntries(Object.entries(v.cotizacion).map(([k, valor]) => [k, valor.trim() || null])),
+      cotizacion: {...Object.fromEntries(Object.entries(v.cotizacion).map(([k, valor]) => [k, valor.trim() || null])),
+        clasificacionDetraccion: this.detraccion()},
       moneda: v.moneda,
       diasVigencia: v.diasVigencia || 15,
       tipoCambio: v.tipoCambio || null,

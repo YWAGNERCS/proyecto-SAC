@@ -35,6 +35,7 @@ const ROLES_SISTEMA = ['ADMIN', 'ASISTENTE'];
  * Viajan en el token como roles PERM_<código>; ADMIN los tiene todos. Mismo catálogo que Permiso.java.
  */
 export type Permiso =
+    | 'IMPORTAR_VENTAS'
   | 'ANULAR_VENTAS'
   | 'ANULAR_COBROS'
   | 'DEVOLUCIONES'
@@ -49,6 +50,7 @@ export type Permiso =
 
 /** Cómo se le dice a cada permiso en pantalla (el backend envía además la descripción larga). */
 export const NOMBRE_PERMISO: Record<Permiso, string> = {
+    IMPORTAR_VENTAS: 'Importar ventas anteriores',
   ANULAR_VENTAS: 'Anular ventas',
   ANULAR_COBROS: 'Anular cobros',
   DEVOLUCIONES: 'Registrar devoluciones',

@@ -2,7 +2,11 @@ import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
 import { CoberturaOrdenComponent } from './cobertura-orden';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { RecordatorioServicioComponent } from './recordatorio-servicio';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { SelectorDetraccionComponent, TrabajoContratado } from '../../ventas/tributos/selector-detraccion';
+import { RevisionEmisionComponent, RevisionEmision } from '../../ventas/venta/revision-emision';
+import { ClasificacionDetraccion } from '../../catalogo/producto/producto.model';
+import { FacturacionRequest } from './orden.model';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -32,10 +36,18 @@ type ServicioForm = FormGroup<{ productoId: FormControl<number | null>; cantidad
  */
 @Component({
   selector: 'app-orden-detalle',
-  imports: [EstadoEtiquetaComponent,CoberturaOrdenComponent,RecordatorioServicioComponent, SelectBuscableDirective, IconoComponent, ReactiveFormsModule, RouterLink, DecimalPipe],
+  imports: [SelectorDetraccionComponent,RevisionEmisionComponent,EstadoEtiquetaComponent,CoberturaOrdenComponent,RecordatorioServicioComponent, SelectBuscableDirective, IconoComponent, ReactiveFormsModule, RouterLink, DecimalPipe],
   templateUrl: './orden-detalle.html',
 })
 export class OrdenDetalleComponent {
+  readonly selectorDetraccion=viewChild(SelectorDetraccionComponent);
+  readonly trabajoContratado=signal<TrabajoContratado>('SOLO_BIENES');
+  readonly detraccion=signal<ClasificacionDetraccion|null>('NO_SUJETO');
+  readonly revisionEmision=signal<RevisionEmision|null>(null);
+  readonly revisandoFactura=signal(false);
+  readonly resultadoIncierto=signal(false);
+  private pedidoFactura:{id:number;datos:FacturacionRequest}|null=null;
+  private revisionFactura=0;
   private readonly fb = inject(FormBuilder);
   private readonly ordenService = inject(OrdenService);
   private readonly productoService = inject(ProductoService);
@@ -164,11 +176,14 @@ export class OrdenDetalleComponent {
   abrirFacturar() {
     if (!this.orden() || !esFacturable(this.orden()!)) return;
     this.facturaForm.reset({ tipoPago: 'CREDITO', diasCredito: 30 });
+    this.revisionFactura++;this.revisionEmision.set(null);this.pedidoFactura=null;
+    this.trabajoContratado.set('SOLO_BIENES');this.detraccion.set('NO_SUJETO');
     this.totalFactura.set(0);
     this.mezclaMonedas.set(false);
     this.items.clear();
     this.agregarServicio();
     this.abrir('FACTURAR');
+    if(this.resultadoIncierto())this.errorDialogo.set('La respuesta de la emisión anterior no está confirmada. Revise la venta o actualice la orden antes de emitir otra vez.');
   }
 
   agregarServicio() {
@@ -199,6 +214,7 @@ export class OrdenDetalleComponent {
   }
 
   confirmarFactura() {
+    if(this.guardando() || this.revisandoFactura() || this.resultadoIncierto())return;
     const o = this.orden();
     if (!o) return;
     if (this.facturaForm.invalid) {
@@ -207,12 +223,39 @@ export class OrdenDetalleComponent {
       return;
     }
     if (!esFacturable(o)) { this.errorDialogo.set('Esta atención está cubierta: no corresponde generar un cobro nuevo.'); return; }
+    if(!this.selectorDetraccion()?.valido()){this.errorDialogo.set('Indique el trabajo realizado y revise su clasificación de detracción.');return;}
     const v = this.facturaForm.getRawValue();
-    this.enviar(this.ordenService.facturar(o.id, {
+    const pedido:FacturacionRequest={
       items: v.items.map((i) => ({ productoId: i.productoId!, cantidad: Number(i.cantidad), descuentoPorcentaje: null })),
       tipoPago: v.tipoPago,
       diasCredito: v.tipoPago === 'CREDITO' ? Number(v.diasCredito) : null,
-    }), (r) => `Orden #${r.id} vinculada a la venta #${r.ventaFacturadaId}.`);
+      clasificacionDetraccion:this.detraccion(),trabajoContratado:this.trabajoContratado()
+    };
+    const revision=++this.revisionFactura;
+    this.errorDialogo.set('');this.revisandoFactura.set(true);
+    this.ordenService.resumenFacturacion(o.id,pedido).subscribe({next:r=>{
+      if(revision!==this.revisionFactura || this.dialogo()!=='FACTURAR')return;
+      this.revisandoFactura.set(false);
+      if(!r.productos?.length){this.errorDialogo.set('No se pudo obtener el detalle revisado del comprobante. Vuelva a revisar.');return;}
+      this.pedidoFactura={id:o.id,datos:{...pedido,ambienteConfirmado:r.ambienteEmision}};
+      this.revisionEmision.set({cliente:o.clienteNombre,comprobante:r.comprobante,ambiente:r.ambienteEmision??'',moneda:r.moneda,total:r.total,
+        pago:v.tipoPago==='CREDITO'?`Crédito a ${v.diasCredito} días`:'Contado',porcentaje:r.porcentaje,deposito:r.depositoSoles,neto:r.pagoJD,
+        productos:r.productos??[],
+        notas:[`Origen: orden de trabajo #${o.id}.`,r.motivoDetraccion??'',...(this.tarifaContrato()?[`Se usa el monto por visita del contrato #${this.tarifaContrato()!.contratoId}.`]:[])]});
+    },error:e=>{if(revision===this.revisionFactura){this.revisandoFactura.set(false);this.errorDialogo.set(e.error?.message??'No se pudo revisar el comprobante.');}}});
+  }
+
+  cerrarRevisionFactura(){if(!this.guardando()){this.revisionEmision.set(null);this.pedidoFactura=null;}}
+  confirmarEmisionFactura(){
+    if(this.guardando()||this.resultadoIncierto()||!this.pedidoFactura||!this.revisionEmision())return;
+    this.guardando.set(true);this.errorDialogo.set('');
+    this.ordenService.facturar(this.pedidoFactura.id,this.pedidoFactura.datos).subscribe({next:r=>{
+      this.guardando.set(false);this.revisionEmision.set(null);this.pedidoFactura=null;this.dialogo.set(null);this.orden.set(r);
+      this.mensaje.set(`Orden #${r.id} vinculada a la venta #${r.ventaFacturadaId}.`);
+    },error:(e:HttpErrorResponse)=>{this.guardando.set(false);
+      if(e.status===0){this.resultadoIncierto.set(true);this.errorDialogo.set('No se pudo confirmar la respuesta. Revise la venta o actualice la orden antes de volver a emitir.');}
+      else this.errorDialogo.set(e.error?.message??'No se pudo emitir el comprobante.');
+    }});
   }
 
   // ── Cancelar ──
@@ -233,7 +276,7 @@ export class OrdenDetalleComponent {
   }
 
   cerrarDialogo() {
-    if (!this.guardando()) this.dialogo.set(null);
+    if (!this.guardando()&&!this.revisionEmision()) {this.revisionFactura++;this.revisandoFactura.set(false);this.dialogo.set(null);}
   }
 
   private abrir(d: 'CERRAR' | 'FACTURAR' | 'CANCELAR') {

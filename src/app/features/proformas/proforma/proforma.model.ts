@@ -1,6 +1,8 @@
 import { Cliente } from '../../clientes/cliente/cliente.model';
 
 export interface DatosCotizacion {
+  porcentajeDetraccion?:number|null;
+  clasificacionDetraccion?: import('../../catalogo/producto/producto.model').ClasificacionDetraccion | null;
   atencion?: string | null; referencia?: string | null;
   alcance?: string | null; exclusiones?: string | null;
   plazoEntrega?: string | null; plazoEjecucion?: string | null; garantia?: string | null;
@@ -41,7 +43,7 @@ export interface ProformaResponse {
   ultimoIntentoCorreo?: string | null;
   ultimoDestinatarioCorreo?: string | null;
   enviadoWhatsApp?: boolean;
-  items?: { productoNombre: string; cantidad: number; precioUnitario: number; descuentoPorcentaje: number; subtotalItem: number;
+  items?: { tipoProducto?: 'EQUIPO'|'MATERIAL'|'SERVICIO'; productoNombre: string; cantidad: number; precioUnitario: number; descuentoPorcentaje: number; subtotalItem: number;
     /** Equipo de climatización o refrigeración: al convertir se ofrece la rutina de mantenimiento. */
     requiereMantenimiento?: boolean;
     /** Precio editado al cotizar (auditoría M1): el de catálogo, quién y por qué; null = de catálogo. */

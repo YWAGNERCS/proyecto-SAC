@@ -7,6 +7,21 @@ import { CategoriaService } from '../categoria/categoria-service';
 import { AreaProductoService } from './area-producto-service';
 
 describe('Nueva área desde el producto', () => {
+  it('no solicita clasificación de detracción al registrar un servicio', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]),
+      { provide: ProductoService, useValue: {} },
+      { provide: CategoriaService, useValue: { listar: () => of([]) } },
+      { provide: AreaProductoService, useValue: { listar: () => of([]) } },
+    ] });
+    const f = TestBed.createComponent(ProductoForm); await f.whenStable();
+    const raiz = f.nativeElement as HTMLElement;
+    const tipo = raiz.querySelector('[formControlName="tipoProducto"]') as HTMLSelectElement;
+    tipo.value = 'SERVICIO'; tipo.dispatchEvent(new Event('change'));
+    await f.whenStable();
+    expect(raiz.querySelector('.detraccion-ayuda')).toBeNull();
+    expect(raiz.querySelector('[formControlName="clasificacionDetraccion"]')).toBeNull();
+  });
+
   it('crea y selecciona un área conservando los datos escritos del producto', async () => {
     const crear = vi.fn(() => of({ id: 9, nombre: 'Electricidad' }));
     TestBed.configureTestingModule({ providers: [provideRouter([]),
