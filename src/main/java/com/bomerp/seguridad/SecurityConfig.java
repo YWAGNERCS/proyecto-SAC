@@ -19,6 +19,9 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtDecoderInitializationException;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -94,7 +97,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-                                           ObjectMapper objectMapper, AuditoriaService auditoriaService) throws Exception {
+                                           ObjectMapper objectMapper, AuditoriaService auditoriaService,
+                                           JwtDecoder jwtDecoder) throws Exception {
         http
             .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf.disable())   // API stateless con Bearer: no hay cookie de sesión que proteger
@@ -116,10 +120,11 @@ public class SecurityConfig {
                 // Los topes de descuento también: solo Lisandro los cambia (consultarlos, cualquier usuario)
                 .requestMatchers(HttpMethod.PUT, "/api/v1/admin/descuentos/topes").hasRole("ADMIN")
                 // Cuentas bancarias y WhatsApp de la empresa: solo el administrador puede modificarlos
-                .requestMatchers(HttpMethod.PUT, "/api/v1/admin/empresa/configuracion").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/v1/admin/empresa/configuracion", "/api/v1/admin/configuracion/detracciones").hasRole("ADMIN")
 
                 // Operaciones del dueño (auditoría C2). Cada una acepta además su permiso delegable
                 // (Permiso.rol(), p. ej. PERM_ANULAR_VENTAS): Lisandro puede dárselo a un asistente sin hacerlo ADMIN.
+                .requestMatchers("/api/v1/admin/ventas/importacion/**").hasAnyRole(conPermiso(Permiso.IMPORTAR_VENTAS))
                 // Catálogo (módulo no transaccional): consultar = cualquier usuario; modificar = ADMIN o PERM_CATALOGO
                 .requestMatchers(HttpMethod.GET, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**", "/api/v1/admin/areas-producto/**").hasAnyRole("ADMIN", "ASISTENTE")
                 .requestMatchers(HttpMethod.POST, "/api/v1/admin/productos/**", "/api/v1/admin/categorias/**", "/api/v1/admin/areas-producto/**").hasAnyRole(conPermiso(Permiso.CATALOGO))
@@ -148,7 +153,8 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
             .oauth2ResourceServer(oauth2 -> oauth2
-                .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                .jwt(jwt -> jwt.decoder(decodificadorConFalloControlado(jwtDecoder))
+                        .jwtAuthenticationConverter(jwtAuthenticationConverter))
                 // Mismo formato JSON que GlobalExceptionHandler, para que la SPA muestre el motivo
                 .authenticationEntryPoint((req, res, ex) -> escribir(res, objectMapper, HttpStatus.UNAUTHORIZED,
                         "Falta el token o no es válido (inicie sesión de nuevo)."))
@@ -168,6 +174,19 @@ public class SecurityConfig {
                 .map(BearerTokenAuthenticationFilter.class::cast)
                 .forEach(filter -> filter.setAuthenticationFailureHandler(falloAutenticacion(objectMapper)));
         return chain;
+    }
+
+    /** La inicialización diferida falla fuera de JwtException si Keycloak no responde. */
+    static JwtDecoder decodificadorConFalloControlado(JwtDecoder delegado) {
+        return token -> {
+            try {
+                return delegado.decode(token);
+            } catch (JwtDecoderInitializationException ex) {
+                // JwtAuthenticationProvider convierte JwtException en AuthenticationServiceException;
+                // así se utiliza el mismo 503 JSON que para una caída al descargar las claves.
+                throw new JwtException("No se pudo inicializar la validación de sesión", ex);
+            }
+        };
     }
 
     static AuthenticationFailureHandler falloAutenticacion(ObjectMapper objectMapper) {

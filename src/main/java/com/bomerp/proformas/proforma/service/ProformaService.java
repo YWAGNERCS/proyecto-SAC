@@ -36,6 +36,8 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @Transactional
 public class ProformaService {
+    @Autowired(required=false)
+    private com.bomerp.ventas.tributos.TasasDetraccionService tasasDetraccion;
 
     private final ProformaRepository proformaRepository;
     private final ClienteService clienteService;
@@ -162,6 +164,10 @@ public class ProformaService {
         }
         proforma.setCondicionesPago(condiciones == null || condiciones.isBlank() ? null : condiciones.strip());
         if(request.cotizacion()!=null)proforma.setCotizacion(request.cotizacion().aEntidad());
+        if(proforma.getCotizacion()!=null && proforma.getCotizacion().getClasificacionDetraccion()!=null) {
+            var clase=proforma.getCotizacion().getClasificacionDetraccion();
+            proforma.getCotizacion().setPorcentajeDetraccion(tasasDetraccion!=null?tasasDetraccion.porcentaje(clase):clase.porcentaje());
+        }
 
         int dias = request.diasVigencia() != null ? request.diasVigencia() : 15; // 15 días por defecto
         proforma.setFechaVencimiento(LocalDate.now().plusDays(dias));

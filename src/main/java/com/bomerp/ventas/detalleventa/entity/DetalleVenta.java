@@ -35,8 +35,11 @@ public class DetalleVenta {
     private Integer cantidad;
 
     @NotNull
-    @Column(name = "precio_unitario", nullable = false, precision = 12, scale = 2)
+    @Column(name = "precio_unitario", nullable = false, precision = 18, scale = 6)
     private BigDecimal precioUnitario;
+
+    @Column(name="subtotal_importado", precision=12, scale=2)
+    private BigDecimal subtotalImportado;
 
     /** Descuento negociado de la línea (%), 0 si no hay. Nulo en filas anteriores = 0. */
     @Column(name = "descuento_porcentaje", precision = 5, scale = 2)
@@ -114,11 +117,13 @@ public class DetalleVenta {
     }
 
     public BigDecimal getPrecioUnitario() {
+        if (venta != null && venta.esImportada()) return precioUnitario;
         return precioUnitario != null ? precioUnitario.setScale(2, java.math.RoundingMode.HALF_UP) : null;
     }
 
     /** Precio × cantidad, menos el descuento de la línea. */
     public BigDecimal calcularSubtotalDetalle() {
+        if (venta != null && venta.esImportada() && subtotalImportado != null) return subtotalImportado;
         BigDecimal factor = BigDecimal.ONE.subtract(getDescuentoPorcentaje().movePointLeft(2));
         return getPrecioUnitario().multiply(BigDecimal.valueOf(cantidad)).multiply(factor)
                 .setScale(2, java.math.RoundingMode.HALF_UP);

@@ -94,9 +94,37 @@ public class FacturacionService implements ComprobantesDeVenta {
         this.tx = new org.springframework.transaction.support.TransactionTemplate(txManager);
     }
 
+    @Transactional(readOnly=true)
+    public boolean existeSerieNumero(String serie,String numero) {
+        return comprobanteRepository.existsBySerieAndNumero(serie,numero);
+    }
+    /** Conserva un documento externo: no reserva serie ni publica eventos de emisión. */
+    @Transactional
+    public Comprobante guardarImportado(Comprobante comprobante) {
+        if (!comprobante.esImportado() || !comprobante.getVenta().esImportada())
+            throw new com.bomerp.config.ReglaNegocioException("El comprobante debe pertenecer a una venta histórica.");
+        return comprobanteRepository.saveAndFlush(comprobante);
+    }
+
+    /** Vincula un XML externo validado a una venta existente, sin volver a emitir ni registrar pagos. */
+    @Transactional
+    public Comprobante guardarDelPortal(Comprobante c){
+        Venta v=ventaService.obtenerParaCobro(c.getVenta().getId());
+        if(v.esImportada()||v.getEstado()!=Venta.EstadoVenta.REGISTRADA||!"PORTAL".equals(v.getCanalEmision())||!c.esImportado())
+            throw new com.bomerp.config.ReglaNegocioException("Reserve primero la venta para emitir en el portal SUNAT.");
+        if(v.getComprobanteId()!=null||comprobanteRepository.findByVentaIdAndReemplazadoFalse(v.getId()).isPresent())
+            throw new com.bomerp.config.ReglaNegocioException("La venta ya tiene comprobante.");
+        if(comprobanteRepository.existsBySerieAndNumero(c.getSerie(),c.getNumero()))throw new com.bomerp.config.ReglaNegocioException("Ese comprobante ya está vinculado a otra venta.");
+        c.setVenta(v);c=comprobanteRepository.saveAndFlush(c);ventaService.asignarComprobante(v.getId(),c.getId());
+        return c;
+    }
+
     @Transactional
     public Comprobante emitirComprobanteParaVenta(Long ventaId) {
-        Venta venta = ventaService.obtenerPorIdPublico(ventaId);   // 404 si no existe
+        Venta venta = ventaService.obtenerParaCobro(ventaId);
+        if (venta.esImportada()) throw new com.bomerp.config.ReglaNegocioException("Esta venta es anterior e importada: no se emite otro comprobante.");   // 404 si no existe
+        if(venta.getEstado()!=Venta.EstadoVenta.REGISTRADA)throw new com.bomerp.config.ReglaNegocioException("La venta está anulada.");
+        if("PORTAL".equals(venta.getCanalEmision()))throw new com.bomerp.config.ReglaNegocioException("Esta venta se emitirá en el portal SUNAT. Vincule su XML para evitar una segunda emisión.");
 
         // Una venta tiene un solo comprobante vigente (el rechazado con CDR se sustituye con emitirReemplazo)
         if (comprobanteRepository.findByVentaIdAndReemplazadoFalse(ventaId).isPresent()) {
@@ -106,49 +134,21 @@ public class FacturacionService implements ComprobantesDeVenta {
         if (motivo != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Comprobante de la venta #" + ventaId + " por emitir: " + motivo);
         }
+        venta.setCanalEmision("SGE");
         return crearComprobante(venta, null);
     }
 
-    /**
-     * Al registrar la venta (VentasFacturacionListener). Si falta un dato de JD para emitir el comprobante
-     * (p. ej. la cuenta de detracciones), la venta se guarda igual y queda "por emitir", sin número: así no
-     * consume un correlativo ni corre el plazo de 3 días para enviarlo (informe de rechazos SUNAT, D-6).
-     * emitirVentasPorEmitir lo emite cuando el dato ya está.
-     *
-     * @return el comprobante creado, o vacío si quedó por emitir
-     */
+    /** Registrar la venta no autoriza la emisión. Conservado para llamadas anteriores. */
     @Transactional
     public Optional<Comprobante> emitirAlRegistrar(Long ventaId) {
-        Venta venta = ventaService.obtenerPorIdPublico(ventaId);
-        String motivo = ose.motivoParaNoEmitir(venta);
-        if (motivo != null) {
-            log.warn("Venta #{} registrada sin comprobante (por emitir): {}", ventaId, motivo);
-            return Optional.empty();
-        }
-        return Optional.of(emitirComprobanteParaVenta(ventaId));
+        // Registrar la venta nunca consume un correlativo ni autoriza un envío.
+        return Optional.empty();
     }
 
-    /**
-     * Emite el comprobante de las ventas que quedaron por emitir, en cuanto se puede (p. ej. al arrancar con la
-     * cuenta de detracciones ya configurada). Cada una en su propia transacción: una que falle no frena a las demás.
-     */
-    @org.springframework.scheduling.annotation.Scheduled(initialDelayString = "${app.facturacion.reintento-inicial-ms:60000}",
-            fixedDelayString = "${app.facturacion.reintento-ms:180000}")
+    /** Compatibilidad con llamadas anteriores: ninguna tarea emite ventas sin confirmación del usuario. */
     public void emitirVentasPorEmitir() {
-        List<Long> listas = tx.execute(s -> comprobanteRepository.ventasPorEmitir().stream()
-                .filter(v -> ose.motivoParaNoEmitir(v) == null).map(Venta::getId).toList());
-        if (listas == null || listas.isEmpty()) return;
-        log.info("Emitiendo el comprobante de {} venta(s) que estaban por emitir", listas.size());
-        for (Long ventaId : listas) {
-            try {
-                tx.executeWithoutResult(s -> {
-                    Comprobante c = emitirComprobanteParaVenta(ventaId);
-                    log.info("Venta #{}: comprobante {}-{} emitido (estaba por emitir)", ventaId, c.getSerie(), c.getNumero());
-                });
-            } catch (Exception e) {
-                log.error("No se pudo emitir el comprobante de la venta #{} (por emitir): {}", ventaId, e.getMessage());
-            }
-        }
+        // Los reintentos de documentos ya autorizados siguen en EnvioSunatService.
+        // Las ventas sin comprobante requieren una confirmación explícita del usuario.
     }
 
     /**
@@ -169,6 +169,7 @@ public class FacturacionService implements ComprobantesDeVenta {
     public Comprobante emitirReemplazo(Long comprobanteId) {
         Comprobante rechazado = comprobanteRepository.bloquear(comprobanteId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Comprobante no encontrado: " + comprobanteId));
+        if (rechazado.esImportado()) throw new com.bomerp.config.ReglaNegocioException("Un comprobante importado se gestiona en su sistema de origen.");
         String numero = rechazado.getSerie() + "-" + Integer.parseInt(rechazado.getNumero());
         if (rechazado.isReemplazado()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, numero + " ya fue reemplazado por otro comprobante.");
@@ -213,7 +214,7 @@ public class FacturacionService implements ComprobantesDeVenta {
             comprobante.setMedioPagoDetraccion(medioPagoDetraccion); // Se conserva el medio al emitir.
         }
 
-        if (venta.getCliente().getTipo() == Cliente.TipoCliente.EMPRESA) {
+        if (venta.getCliente().usaRuc()) {
             comprobante.setTipo(Comprobante.TipoComprobante.FACTURA);
             comprobante.setSerie(serieFactura);
         } else {
@@ -257,6 +258,7 @@ public class FacturacionService implements ComprobantesDeVenta {
             return Optional.empty();
         }
         Comprobante original = comprobante.get();
+        if (original.esImportado()) throw new com.bomerp.config.ReglaNegocioException("Las notas de comprobantes importados se gestionan en su sistema de origen.");
         if (original.getVenta().getCreditoDevoluciones().signum() > 0) {
             throw new com.bomerp.config.ReglaNegocioException("La venta tiene notas parciales: no se puede anular de nuevo el total.");
         }
@@ -304,6 +306,7 @@ public class FacturacionService implements ComprobantesDeVenta {
         Comprobante comprobante = comprobanteRepository.findByVentaIdAndReemplazadoFalse(ventaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "La venta #" + ventaId + " no tiene comprobante emitido."));
+        if (comprobante.esImportado()) throw new com.bomerp.config.ReglaNegocioException("Use el PDF original del comprobante importado. El XML cargado está disponible para descargar.");
         java.io.File archivo = null;
         try {
             archivo = generadorPdfFacturacionService.generarFacturaPdf(comprobante);
@@ -323,6 +326,7 @@ public class FacturacionService implements ComprobantesDeVenta {
     public PdfComprobante pdfDeComprobante(Long comprobanteId) {
         Comprobante comprobante = comprobanteRepository.findById(comprobanteId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Comprobante no encontrado: " + comprobanteId));
+        if (comprobante.esImportado()) throw new com.bomerp.config.ReglaNegocioException("Use el PDF original del comprobante importado.");
         try {
             return new PdfComprobante(com.bomerp.facturacion.correo.service.AdjuntosComprobante.nombreBase(empresaRuc(), comprobante) + ".pdf",
                     generadorPdfFacturacionService.generarFacturaPdfBytes(comprobante));
@@ -359,7 +363,8 @@ public class FacturacionService implements ComprobantesDeVenta {
         var pedidas = new java.util.HashSet<>(ventaIds);
         comprobanteRepository.ventasPorEmitir().stream().filter(v -> pedidas.contains(v.getId()))
                 .forEach(v -> estados.add(com.bomerp.facturacion.comprobante.dto.EstadoSunatVentaDTO.porEmitir(v.getId(),
-                        java.util.Objects.requireNonNullElse(ose.motivoParaNoEmitir(v), "Se emite en unos minutos."))));
+                        "PORTAL".equals(v.getCanalEmision()) ? "Pendiente de vincular el XML emitido en el portal SUNAT." :
+                        java.util.Objects.requireNonNullElse(ose.motivoParaNoEmitir(v), "Pendiente de emitir. Elija SGE-JD o el portal SUNAT."))));
         return estados;
     }
 
@@ -594,7 +599,7 @@ public class FacturacionService implements ComprobantesDeVenta {
     }
 
     private static void exigirNotaParcial(Comprobante c) {
-        if (c.isReemplazado() || !c.getEstadoSunat().valido() || c.getVenta().getEstado()!=Venta.EstadoVenta.REGISTRADA)
+        if (c.esImportado() || c.isReemplazado() || !c.getEstadoSunat().valido() || c.getVenta().getEstado()!=Venta.EstadoVenta.REGISTRADA)
             throw new com.bomerp.config.ReglaNegocioException("Solo se devuelve sobre un comprobante vigente aceptado u observado de una venta registrada.");
     }
 

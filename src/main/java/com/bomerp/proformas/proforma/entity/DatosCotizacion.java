@@ -9,6 +9,11 @@ import lombok.Setter;
 /** Condiciones particulares de esta cotización; no alteran el catálogo ni registran pagos. */
 @Embeddable @Getter @Setter
 public class DatosCotizacion {
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(name="cot_detraccion",length=30)
+    private com.bomerp.catalogo.producto.entity.ClasificacionDetraccion clasificacionDetraccion;
+    @Column(name="cot_porcentaje_detraccion",precision=5,scale=2)
+    private java.math.BigDecimal porcentajeDetraccion;
     @Column(name="cot_atencion",length=150) private String atencion;
     @Column(name="cot_referencia",length=250) private String referencia;
     @Column(name="cot_alcance",length=2000) private String alcance;

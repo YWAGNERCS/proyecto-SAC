@@ -24,7 +24,10 @@ import static org.assertj.core.api.Assertions.*;
         "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://localhost:1/keys","spring.mail.username=",
         "app.facturacion.modo=simulado"})
 @Transactional
+@org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 class ProformaDatosPersistenciaTest {
+    @Autowired com.bomerp.ventas.tributos.TasasDetraccionService tasas;
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
     @Autowired ProformaService servicio;
     @Autowired ProformaRepository proformas;
     @Autowired ClienteRepository clientes;
@@ -63,5 +66,72 @@ class ProformaDatosPersistenciaTest {
         var registrada=ventasRepo.findById(venta.id()).orElseThrow();
         assertThat(registrada.getDetalles()).extracting(d->d.getDescripcion()).containsOnly("Servicio original");
         assertThat(registrada.calcularTotal()).isEqualByComparingTo("354.00");
+    }
+
+    @Test void conservaDetraccionDeLaCotizacionAlConvertirSinDependerDelCatalogo() {
+        var clase=com.bomerp.catalogo.producto.entity.ClasificacionDetraccion.CONSTRUCCION;
+        var cliente=new Cliente();cliente.setTipo(Cliente.TipoCliente.EMPRESA);cliente.setRuc("20000000002");cliente.setNombreORazonSocial("Cliente obra");clientes.save(cliente);
+        var producto=new Producto();producto.setNombre("Instalacion");producto.setMoneda(Producto.Moneda.SOLES);
+        producto.setSector(Producto.Sector.SERVICIO);producto.setCostoBase(new BigDecimal("2500"));producto.setMargenPorcentaje(BigDecimal.ZERO);productos.save(producto);
+        var datos=new DatosCotizacionDTO(null,null,null,null,null,null,null,null,null,null,false,clase);
+        var solicitud=new ProformaRequest.CrearProformaDTO(cliente.getId(),Proforma.Moneda.SOLES,15,
+                java.util.List.of(new ProformaRequest.ItemDTO(producto.getId(),1,null)),new BigDecimal("3.5"),null,datos);
+        var creada=servicio.crear(solicitud);em.flush();em.clear();
+        assertThat(servicio.listar(null,cliente.getId()).getFirst().cotizacion().clasificacionDetraccion()).isEqualTo(clase);
+        assertThat(servicio.listar(null,cliente.getId()).getFirst().cotizacion().porcentajeDetraccion()).isEqualByComparingTo("4");
+        var nuevas=tasas.listar().stream().map(t->new com.bomerp.ventas.tributos.TasasDetraccionService.Cambio(t.clasificacion(),
+                t.clasificacion()==clase?new BigDecimal("6"):t.porcentaje(),t.version())).toList();
+        tasas.guardar(nuevas,"admin-prueba");
+        assertThat(tasas.porcentaje(clase)).isEqualByComparingTo("6");
+        var resumen=ventas.creditoDeProforma(creada.id());
+        assertThat(resumen.porcentaje()).isEqualByComparingTo("4");
+        assertThat(resumen.deduccion()).isEqualByComparingTo("118.00");
+        var guardada=proformas.findById(creada.id()).orElseThrow();guardada.setEstado(Proforma.EstadoProforma.ACEPTADA);em.flush();
+        var venta=ventas.convertirProformaEnVenta(creada.id(),com.bomerp.ventas.venta.entity.Venta.TipoPago.CONTADO,null);
+        em.flush();em.clear();
+        var registrada=ventasRepo.findById(venta.id()).orElseThrow();
+        assertThat(registrada.getPorcentajeDeduccion()).isEqualByComparingTo("4");
+        assertThat(registrada.getMontoDeduccion()).isEqualByComparingTo("118.00");
+        assertThat(productos.findById(producto.getId()).orElseThrow().getClasificacionDetraccion()).isNull();
+        var directa=ventas.registrarVentaDirecta(cliente.getId(),java.util.List.of(new com.bomerp.ventas.venta.service.VentaService.ItemVentaDTO(producto.getId(),1,BigDecimal.ZERO)),
+                com.bomerp.ventas.venta.entity.Venta.TipoPago.CONTADO,null,com.bomerp.ventas.venta.entity.Venta.Moneda.SOLES,new BigDecimal("3.5"),
+                "admin","admin",null,null,null,clase);
+        var nuevaVenta=ventasRepo.findById(directa.id()).orElseThrow();
+        assertThat(nuevaVenta.getPorcentajeDeduccion()).isEqualByComparingTo("6");
+        assertThat(nuevaVenta.getMontoDeduccion()).isEqualByComparingTo("177.00");
+    }
+
+    @Test void soloAdminPuedeEditarTasasYAsistentePuedeConsultar() throws Exception {
+        var jwt=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/admin/configuracion/detracciones")
+                .with(jwt.authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ASISTENTE")))
+                .contentType("application/json").content("[]"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/admin/configuracion/detracciones")
+                .with(jwt.authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ASISTENTE"))))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.length()").value(5));
+    }
+    @Test void elAmbienteConfirmadoDebeCoincidirAntesDeEmitir() {
+        ventas.validarAmbienteConfirmado("SIMULADO");
+        assertThatThrownBy(()->ventas.validarAmbienteConfirmado("PRODUCCION")).hasMessageContaining("ambiente de emisión cambió");
+    }
+    @Test void noSePuedeSaltarLaDeclaracionDeTrabajoPorLaApi() throws Exception {
+        var jwt=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"));
+        String incompatible="""
+          {"clienteId":1,"tipoPago":"CONTADO","moneda":"SOLES","items":[{"productoId":1,"cantidad":1}],
+           "clasificacionDetraccion":"CONSTRUCCION","trabajoContratado":"MANTENIMIENTO"}
+          """;
+        for(String ruta:java.util.List.of("/api/v1/admin/ventas/directa/resumen","/api/v1/admin/ventas/directa","/api/v1/admin/ventas/desde-proforma/999?tipoPago=CONTADO")) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(ruta).with(jwt)
+                    .contentType("application/json").content(incompatible))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.message").value(org.hamcrest.Matchers.containsString("no coincide")));
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/admin/ventas/desde-proforma/999/credito")
+                .param("trabajoContratado","INSTALACION").with(jwt))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Falta confirmar")));
     }
 }

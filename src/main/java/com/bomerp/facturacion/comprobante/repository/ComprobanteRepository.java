@@ -12,6 +12,8 @@ import java.util.Optional;
 @Repository
 public interface ComprobanteRepository extends JpaRepository<Comprobante, Long> {
     List<Comprobante> findByFechaEmisionBetween(java.time.LocalDate desde, java.time.LocalDate hasta);
+    boolean existsBySerieAndNumero(String serie, String numero);
+
     /** El comprobante vigente de la venta: el que no fue reemplazado (hay uno como máximo, por índice único). */
     Optional<Comprobante> findByVentaIdAndReemplazadoFalse(Long ventaId);
 
@@ -32,7 +34,7 @@ public interface ComprobanteRepository extends JpaRepository<Comprobante, Long> 
      * antes del límite del lote, los que agotaron sus intentos (F-02) y los que SUNAT respondió con el código
      * "ya registrado" (1033): esos quedan por confirmar y reenviarlos solo repetiría la misma respuesta.
      */
-    @Query("SELECT c FROM Comprobante c WHERE c.estadoSunat = :estado AND c.envio.intentos < :maxIntentos"
+    @Query("SELECT c FROM Comprobante c WHERE (c.importado IS NULL OR c.importado = false) AND c.estadoSunat = :estado AND c.envio.intentos < :maxIntentos"
             + " AND (c.envio.codigo IS NULL OR c.envio.codigo <> :codigoPorConfirmar)"
             + " AND c.fechaEmision >= :emitidosDesde ORDER BY c.id")
     List<Comprobante> pendientesParaReintentar(@Param("estado") Comprobante.EstadoSunat estado,
@@ -46,7 +48,7 @@ public interface ComprobanteRepository extends JpaRepository<Comprobante, Long> 
      * (OseClient.motivoParaNoEmitir). Toda otra venta recibe su comprobante en la misma transacción.
      */
     @Query("SELECT v FROM Venta v WHERE v.estado = com.bomerp.ventas.venta.entity.Venta.EstadoVenta.REGISTRADA"
-            + " AND NOT EXISTS (SELECT c.id FROM Comprobante c WHERE c.venta = v AND c.reemplazado = false) ORDER BY v.id")
+            + " AND v.origenImportacion IS NULL AND NOT EXISTS (SELECT c.id FROM Comprobante c WHERE c.venta = v AND c.reemplazado = false) ORDER BY v.id")
     List<com.bomerp.ventas.venta.entity.Venta> ventasPorEmitir();
 
     /** Comprobantes vigentes que SUNAT aún no tiene (pendientes o rechazados), para el aviso del plazo de envío. */

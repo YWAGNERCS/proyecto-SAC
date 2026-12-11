@@ -32,12 +32,14 @@ public record ProductoResponseDTO(
         Producto.TipoProducto tipoProducto,
         Long areaId,
         String areaNombre,
-        boolean mantenimientoPreventivo
+        boolean mantenimientoPreventivo,
+        BigDecimal precioVentaFijo,
+        boolean costoPendiente
 ) {
     public ProductoResponseDTO sinCostos() {
         return new ProductoResponseDTO(id,nombre,descripcion,categoriaId,categoriaNombre,sector,null,null,
                 precioVenta,moneda,stockActual,stockMinimo,visibleEnCatalogo,null,fechaUltimaCompra,
-                clasificacionDetraccion,tipoProducto,areaId,areaNombre,mantenimientoPreventivo);
+                clasificacionDetraccion,tipoProducto,areaId,areaNombre,mantenimientoPreventivo,precioVentaFijo,costoPendiente);
     }
 
     public static ProductoResponseDTO desdeEntidad(Producto p) {
@@ -48,7 +50,7 @@ public record ProductoResponseDTO(
                 p.getCategoria() != null ? p.getCategoria().getId() : null,
                 p.getCategoria() != null ? p.getCategoria().getNombre() : null,
                 p.getSector().name(),
-                p.getCostoBase(),
+                Boolean.TRUE.equals(p.getCostoPendiente()) ? null : p.getCostoBase(),
                 p.getMargenPorcentaje(),
                 p.calcularPrecioVenta(),
                 p.getMoneda().name(),
@@ -61,7 +63,9 @@ public record ProductoResponseDTO(
                 p.getTipoProducto(),
                 p.getArea() != null ? p.getArea().getId() : null,
                 p.getArea() != null ? p.getArea().getNombre() : null,
-                p.requiereMantenimiento()
+                p.requiereMantenimiento(),
+                p.getPrecioVentaFijo(),
+                Boolean.TRUE.equals(p.getCostoPendiente())
         );
     }
 }

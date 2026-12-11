@@ -26,7 +26,6 @@ public record ProductoRequestDTO(
 
         Producto.Sector sector,
 
-        @NotNull(message = "El costo base es obligatorio")
         @DecimalMin(value = "0.00", message = "El costo base no puede ser negativo")
         BigDecimal costoBase,
 
@@ -47,8 +46,17 @@ public record ProductoRequestDTO(
         com.bomerp.catalogo.producto.entity.ClasificacionDetraccion clasificacionDetraccion,
         Producto.TipoProducto tipoProducto,
         Long areaId,
-        Boolean mantenimientoPreventivo
+        Boolean mantenimientoPreventivo,
+        @DecimalMin("0.00") BigDecimal precioVentaFijo
 ) {
+    public ProductoRequestDTO(String nombre, String descripcion, Long categoriaId, Producto.Sector sector,
+            BigDecimal costoBase, BigDecimal margenPorcentaje, Producto.Moneda moneda,
+            Integer stockActual, Integer stockMinimo, Boolean visibleEnCatalogo,
+            com.bomerp.catalogo.producto.entity.ClasificacionDetraccion clasificacionDetraccion,
+            Producto.TipoProducto tipoProducto, Long areaId, Boolean mantenimientoPreventivo) {
+        this(nombre, descripcion, categoriaId, sector, costoBase, margenPorcentaje, moneda, stockActual,
+            stockMinimo, visibleEnCatalogo, clasificacionDetraccion, tipoProducto, areaId, mantenimientoPreventivo, null);
+    }
     public ProductoRequestDTO(String nombre, String descripcion, Long categoriaId, Producto.Sector sector,
             BigDecimal costoBase, BigDecimal margenPorcentaje, Producto.Moneda moneda,
             Integer stockActual, Integer stockMinimo, Boolean visibleEnCatalogo,

@@ -247,6 +247,7 @@ public class OrdenTrabajoService {
             ventaService.vincularOrdenDeOrigen(ventaAnterior, id);
         }
         OrdenDTO.TarifaContrato tarifa = tarifaContrato(o);
+        validarTrabajoFacturado(dto);
         VentaResponseDTO venta = tarifa == null
                 ? facturarPorCatalogo(o, dto, vendedorId, vendedorNombre)
                 : facturarVisitaDeContrato(o, dto, tarifa, vendedorId, vendedorNombre);
@@ -254,6 +255,36 @@ public class OrdenTrabajoService {
         o.setVentaFacturadaId(venta.id());
         log.info("Orden de trabajo {} facturada con la venta {}", id, venta.id());
         return aDtoConFacturacion(ordenRepository.save(o), tarifa);
+    }
+
+    /** Mismos precios y clasificación que la emisión, sin ventas, stock, eventos ni vínculo de facturación. */
+    @Transactional(readOnly=true)
+    public VentaService.ResumenVentaPrevia resumenFacturacion(Long id, OrdenDTO.Facturacion dto) {
+        OrdenTrabajo o=ordenRepository.findById(id).orElseThrow(()->new RecursoNoEncontradoException("Orden de trabajo no encontrada: "+id));
+        if(o.getEstado()!=OrdenTrabajo.Estado.REALIZADA || !o.esFacturable())
+            throw new ReglaNegocioException("Solo se revisan órdenes realizadas con cobro pendiente.");
+        if(o.getVentaFacturadaId()!=null && ventaService.obtenerPorIdPublico(o.getVentaFacturadaId()).getEstado()!=Venta.EstadoVenta.ANULADA)
+            throw new ReglaNegocioException("La orden ya tiene una venta facturada.");
+        validarTrabajoFacturado(dto);
+        var tarifa=tarifaContrato(o);
+        if(tarifa!=null) {
+            validarItemDeVisita(dto);
+            return ventaService.resumenVisitaDeContrato(o.getCliente().getId(),dto.items().getFirst().productoId(),
+                    tarifa.montoSinIgv(),tarifa.moneda(),dto.tipoPago(),dto.diasCredito(),dto.tipoCambio(),dto.clasificacionDetraccion(),dto.trabajoContratado());
+        }
+        return ventaService.resumenDirecta(o.getCliente().getId(),itemsVenta(dto),dto.moneda(),dto.tipoCambio(),null,
+                dto.clasificacionDetraccion(),dto.trabajoContratado());
+    }
+
+    private void validarTrabajoFacturado(OrdenDTO.Facturacion dto) {
+        com.bomerp.ventas.tributos.TrabajoContratado.validar(dto.trabajoContratado(),dto.clasificacionDetraccion());
+        if(dto.items()==null || dto.items().isEmpty()) throw new IllegalArgumentException("Seleccione al menos un servicio.");
+        for(var item:dto.items()) if(!productoService.obtenerPorId(item.productoId()).esServicio())
+            throw new IllegalArgumentException("La orden se factura con servicios de mano de obra; los materiales ya se descontaron al cerrarla.");
+    }
+
+    private List<VentaService.ItemVentaDTO> itemsVenta(OrdenDTO.Facturacion dto) {
+        return dto.items().stream().map(i->new VentaService.ItemVentaDTO(i.productoId(),i.cantidad(),i.descuentoPorcentaje())).toList();
     }
 
     /** Clasificación comercial sin modificar el cierre técnico, materiales ni pagos. */
@@ -288,6 +319,14 @@ public class OrdenTrabajoService {
 
     private VentaResponseDTO facturarVisitaDeContrato(OrdenTrabajo orden, OrdenDTO.Facturacion dto,
                                                     OrdenDTO.TarifaContrato tarifa, String vendedorId, String vendedorNombre) {
+        validarItemDeVisita(dto);
+        OrdenDTO.ItemFactura item = dto.items().getFirst();
+        return ventaService.registrarVisitaDeContrato(orden.getCliente().getId(), item.productoId(),
+                tarifa.montoSinIgv(), tarifa.moneda(), dto.tipoPago(), dto.diasCredito(), dto.tipoCambio(),
+                vendedorId, vendedorNombre,dto.clasificacionDetraccion(),dto.trabajoContratado());
+    }
+
+    private void validarItemDeVisita(OrdenDTO.Facturacion dto) {
         if (dto.items().size() != 1) {
             throw new IllegalArgumentException("Seleccione un servicio para facturar esta visita de contrato.");
         }
@@ -296,9 +335,6 @@ public class OrdenTrabajoService {
                 || (item.descuentoPorcentaje() != null && item.descuentoPorcentaje().signum() != 0)) {
             throw new IllegalArgumentException("La visita de contrato se factura por una unidad al importe pactado.");
         }
-        return ventaService.registrarVisitaDeContrato(orden.getCliente().getId(), item.productoId(),
-                tarifa.montoSinIgv(), tarifa.moneda(), dto.tipoPago(), dto.diasCredito(), dto.tipoCambio(),
-                vendedorId, vendedorNombre);
     }
 
     private VentaResponseDTO facturarPorCatalogo(OrdenTrabajo o, OrdenDTO.Facturacion dto, String vendedorId, String vendedorNombre) {
@@ -312,7 +348,8 @@ public class OrdenTrabajoService {
         return ventaService.registrarVentaDirecta(
                 o.getCliente().getId(),
                 dto.items().stream().map(i -> new VentaService.ItemVentaDTO(i.productoId(), i.cantidad(), i.descuentoPorcentaje())).toList(),
-                dto.tipoPago(), dto.diasCredito(), dto.moneda(), dto.tipoCambio(), vendedorId, vendedorNombre);
+                dto.tipoPago(), dto.diasCredito(), dto.moneda(), dto.tipoCambio(), vendedorId, vendedorNombre,
+                null,null,null,dto.clasificacionDetraccion(),dto.trabajoContratado());
     }
 
     /** Fachada para Rentabilidad: órdenes REALIZADAS en el periodo, con sus materiales. */

@@ -20,12 +20,15 @@ public class ComprobanteController {
     private final FacturacionService facturacionService;
     private final EnvioSunatService envioSunat;
     private final com.bomerp.facturacion.pdf.service.NotaCreditoPdfService notaPdf;
+    private final com.bomerp.facturacion.facturacion.service.EmisionManualService manual;
 
     public ComprobanteController(FacturacionService facturacionService, EnvioSunatService envioSunat,
-                                com.bomerp.facturacion.pdf.service.NotaCreditoPdfService notaPdf) {
+                                com.bomerp.facturacion.pdf.service.NotaCreditoPdfService notaPdf,
+                                com.bomerp.facturacion.facturacion.service.EmisionManualService manual) {
         this.facturacionService = facturacionService;
         this.envioSunat = envioSunat;
         this.notaPdf = notaPdf;
+        this.manual=manual;
     }
 
     @GetMapping("/notas-credito/{id}/pdf")
@@ -106,9 +109,17 @@ public class ComprobanteController {
     }
 
     @PostMapping("/emitir/{ventaId}")
-    public ComprobanteResponseDTO emitir(@PathVariable Long ventaId) {
-        return facturacionService.emitir(ventaId);
+    public ComprobanteResponseDTO emitir(@PathVariable Long ventaId,@RequestBody com.bomerp.facturacion.facturacion.service.EmisionManualService.Confirmacion pedido) {
+        return manual.confirmar(ventaId,pedido);
     }
+
+    @GetMapping("/ventas/{ventaId}/revision")
+    public com.bomerp.facturacion.facturacion.service.EmisionManualService.Revision revision(@PathVariable Long ventaId){return manual.revisar(ventaId);}
+    @PostMapping("/ventas/{ventaId}/portal")
+    public com.bomerp.facturacion.facturacion.service.EmisionManualService.Revision portal(@PathVariable Long ventaId){return manual.reservarPortal(ventaId);}
+    public record LiberacionPortal(boolean confirmaNoEmitido) {}
+    @PostMapping("/ventas/{ventaId}/liberar-portal")
+    public com.bomerp.facturacion.facturacion.service.EmisionManualService.Revision liberarPortal(@PathVariable Long ventaId,@RequestBody LiberacionPortal pedido){return manual.liberarPortal(ventaId,pedido.confirmaNoEmitido());}
 
     /**
      * Reenvía el comprobante por correo al cliente (a su correo registrado; nunca a una dirección escrita a mano).

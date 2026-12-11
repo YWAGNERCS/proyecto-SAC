@@ -1,0 +1,8 @@
+-- Canal de emisión de las ventas. Las existentes conservan su comprobante y quedan sin canal explícito.
+DECLARE
+  n NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO n FROM USER_TAB_COLUMNS WHERE TABLE_NAME='VENTAS' AND COLUMN_NAME='CANAL_EMISION';
+  IF n=0 THEN EXECUTE IMMEDIATE 'ALTER TABLE VENTAS ADD (CANAL_EMISION VARCHAR2(10 CHAR))'; END IF;
+END;
+/

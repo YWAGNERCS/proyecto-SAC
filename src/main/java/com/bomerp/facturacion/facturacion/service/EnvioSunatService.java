@@ -180,7 +180,7 @@ public class EnvioSunatService {
     /** Paso 1 de enviarComprobante (dentro de la transacción): las reglas para no enviarlo y la precarga. */
     private Preparado<Comprobante> prepararComprobante(Long id) {
         Comprobante c = comprobantes.findById(id).orElse(null);
-        if (c == null || c.getEstadoSunat() != EstadoSunat.PENDIENTE) {
+        if (c == null || c.esImportado() || c.getEstadoSunat() != EstadoSunat.PENDIENTE) {
             return Preparado.terminar(c == null ? null : c.getEstadoSunat());
         }
         if (envioDetenido != null) {
@@ -322,6 +322,7 @@ public class EnvioSunatService {
         tx.executeWithoutResult(s -> {
             // Con bloqueo: si el reintento está guardando la respuesta de SUNAT, espera y lee lo ya guardado (11/11/2026)
             Comprobante c = comprobantes.bloquear(id).orElseThrow(() -> noEncontrado("Comprobante", id));
+            if (c.esImportado()) throw conflicto("Un comprobante importado no se envía a SUNAT desde este sistema.");
             String numero = c.getSerie() + "-" + Integer.parseInt(c.getNumero());
             if (c.isReemplazado()) {
                 throw conflicto(numero + " ya fue reemplazado por otro comprobante: no se vuelve a enviar.");

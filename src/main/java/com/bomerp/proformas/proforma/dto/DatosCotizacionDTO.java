@@ -12,9 +12,24 @@ public record DatosCotizacionDTO(
         @Size(max=250) String plazoEntrega, @Size(max=250) String plazoEjecucion,
         @Size(max=1000) String garantia, @Size(max=150) String firmante,
         @Size(max=100) String cargo, @Size(max=350000) String firmaImagen,
-        boolean tieneFirma) {
+        @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+        Boolean tieneFirma,
+        com.bomerp.catalogo.producto.entity.ClasificacionDetraccion clasificacionDetraccion,
+        @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+        java.math.BigDecimal porcentajeDetraccion) {
+    public DatosCotizacionDTO(String atencion, String referencia, String alcance, String exclusiones,
+            String plazoEntrega, String plazoEjecucion, String garantia, String firmante, String cargo,
+            String firmaImagen, Boolean tieneFirma, com.bomerp.catalogo.producto.entity.ClasificacionDetraccion clase) {
+        this(atencion,referencia,alcance,exclusiones,plazoEntrega,plazoEjecucion,garantia,firmante,cargo,firmaImagen,tieneFirma,clase,null);
+    }
+    public DatosCotizacionDTO(String atencion, String referencia, String alcance, String exclusiones,
+            String plazoEntrega, String plazoEjecucion, String garantia, String firmante, String cargo,
+            String firmaImagen, Boolean tieneFirma) {
+        this(atencion,referencia,alcance,exclusiones,plazoEntrega,plazoEjecucion,garantia,firmante,cargo,firmaImagen,tieneFirma,null);
+    }
     public DatosCotizacion aEntidad() {
         var d=new DatosCotizacion();
+        d.setClasificacionDetraccion(clasificacionDetraccion);
         d.setAtencion(limpiar(atencion));d.setReferencia(limpiar(referencia));d.setAlcance(limpiar(alcance));
         d.setExclusiones(limpiar(exclusiones));d.setPlazoEntrega(limpiar(plazoEntrega));d.setPlazoEjecucion(limpiar(plazoEjecucion));
         d.setGarantia(limpiar(garantia));d.setFirmante(limpiar(firmante));d.setCargo(limpiar(cargo));
@@ -28,7 +43,7 @@ public record DatosCotizacionDTO(
     /** La imagen no viaja en el listado; se utiliza únicamente al generar el PDF. */
     public static DatosCotizacionDTO desdeEntidad(DatosCotizacion d) {
         return d==null?null:new DatosCotizacionDTO(d.getAtencion(),d.getReferencia(),d.getAlcance(),d.getExclusiones(),
-                d.getPlazoEntrega(),d.getPlazoEjecucion(),d.getGarantia(),d.getFirmante(),d.getCargo(),null,d.getFirmaImagen()!=null);
+                d.getPlazoEntrega(),d.getPlazoEjecucion(),d.getGarantia(),d.getFirmante(),d.getCargo(),null,d.getFirmaImagen()!=null,d.getClasificacionDetraccion(),d.getPorcentajeDetraccion());
     }
     private static String limpiar(String v) { return v==null||v.isBlank()?null:v.strip(); }
     static void validarFirma(String imagen) {

@@ -12,6 +12,8 @@ import com.bomerp.ventas.venta.entity.Venta;
 import com.bomerp.ventas.venta.event.VentaAnuladaEvent;
 import com.bomerp.ventas.venta.event.VentaRegistradaEvent;
 import com.bomerp.ventas.venta.event.RutinaMantenimiento;
+import com.bomerp.catalogo.producto.entity.ClasificacionDetraccion;
+import com.bomerp.ventas.tributos.TrabajoContratado;
 import com.bomerp.ventas.detalleventa.entity.DetalleVenta;
 import com.bomerp.ventas.venta.repository.VentaRepository;
 
@@ -45,6 +47,18 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional
 @Slf4j
 public class VentaService {
+    @org.springframework.beans.factory.annotation.Value("${app.facturacion.modo:simulado}")
+    private String modoEmision="simulado";
+    @org.springframework.beans.factory.annotation.Value("${app.sunat.ambiente:}")
+    private String ambienteSunat="";
+    private String ambienteEmision(){
+        if(!"sunat".equalsIgnoreCase(modoEmision))return "SIMULADO";
+        return ambienteSunat==null||ambienteSunat.isBlank()?"NO_CONFIGURADO":ambienteSunat.toUpperCase(java.util.Locale.ROOT);
+    }
+    public void validarAmbienteConfirmado(String esperado){
+        if(esperado!=null && !esperado.equals(ambienteEmision()))
+            throw new ReglaNegocioException("El ambiente de emisión cambió. Vuelva a revisar antes de emitir el comprobante.");
+    }
 
     private final VentaRepository ventaRepository;
     private final ProformaService proformaService;
@@ -103,6 +117,12 @@ public class VentaService {
         this.eventos = eventos;
     }
 
+    /** Alta histórica explícita: sin stock, eventos, mantenimientos ni emisión. */
+    public Venta guardarImportada(Venta venta) {
+        if (!venta.esImportada()) throw new ReglaNegocioException("La carga histórica requiere identificar su origen.");
+        return ventaRepository.saveAndFlush(venta);
+    }
+
     public List<Venta> listarTodas() {
         return ventaRepository.findAll();
     }
@@ -140,14 +160,33 @@ public class VentaService {
     }
 
     public record ResumenCredito(BigDecimal total, BigDecimal deduccion, BigDecimal neto,
-            BigDecimal porcentaje, BigDecimal depositoSoles) {}
+            BigDecimal porcentaje, BigDecimal depositoSoles, String motivoDetraccion, String comprobante, String ambienteEmision) {}
+    public record ProductoRevision(String nombre,int cantidad,BigDecimal precio,BigDecimal descuento) {}
     public record ResumenVentaPrevia(BigDecimal total, String comprobante, String moneda,
-            BigDecimal porcentaje, BigDecimal detraccion, BigDecimal depositoSoles, BigDecimal pagoJD) {}
+            BigDecimal porcentaje, BigDecimal detraccion, BigDecimal depositoSoles, BigDecimal pagoJD, String motivoDetraccion, String ambienteEmision,
+            List<ProductoRevision> productos) {
+        public ResumenVentaPrevia(BigDecimal total,String comprobante,String moneda,BigDecimal porcentaje,BigDecimal detraccion,
+                BigDecimal depositoSoles,BigDecimal pagoJD,String motivoDetraccion,String ambienteEmision) {
+            this(total,comprobante,moneda,porcentaje,detraccion,depositoSoles,pagoJD,motivoDetraccion,ambienteEmision,List.of());
+        }
+    }
+    private List<ProductoRevision> productosRevision(Venta v) {
+        return v.getDetalles().stream().map(d->new ProductoRevision(d.getDescripcion(),d.getCantidad(),d.getPrecioUnitario(),d.getDescuentoPorcentaje())).toList();
+    }
 
     /** Consulta sin guardar ventas, descontar stock ni emitir eventos/comprobantes. */
     @Transactional(readOnly = true)
     public ResumenVentaPrevia resumenDirecta(Long clienteId, List<ItemVentaDTO> items,
             Venta.Moneda moneda, BigDecimal tipoCambio, LocalDate fechaVenta) {
+        return resumenDirecta(clienteId,items,moneda,tipoCambio,fechaVenta,null);
+    }
+    @Transactional(readOnly=true)
+    public ResumenVentaPrevia resumenDirecta(Long clienteId, List<ItemVentaDTO> items,
+            Venta.Moneda moneda, BigDecimal tipoCambio, LocalDate fechaVenta, ClasificacionDetraccion clasificacion) {
+        return resumenDirecta(clienteId,items,moneda,tipoCambio,fechaVenta,clasificacion,null);
+    }
+    public ResumenVentaPrevia resumenDirecta(Long clienteId, List<ItemVentaDTO> items,
+            Venta.Moneda moneda, BigDecimal tipoCambio, LocalDate fechaVenta, ClasificacionDetraccion clasificacion, TrabajoContratado trabajo) {
         if (items == null || items.isEmpty()) throw new IllegalArgumentException("Agregue al menos un producto.");
         Cliente cliente = clienteService.obtenerPorId(clienteId);
         List<Producto> productos = items.stream().map(i -> productoService.obtenerPorId(i.productoId())).toList();
@@ -167,17 +206,28 @@ public class VentaService {
             venta.agregarDetalle(new DetalleVenta(producto, item.cantidad(), precio.precioUnitario(),
                     topeDescuentoService.validar(item.descuentoPorcentaje())));
         }
-        deduccionTributariaService.aplicar(venta);
-        return new ResumenVentaPrevia(venta.calcularTotal(), cliente.getTipo() == Cliente.TipoCliente.EMPRESA ? "Factura" : "Boleta",
-                divisa.name(), venta.getPorcentajeDeduccion(), venta.getMontoDeduccion(), venta.getMontoDetraccionSoles(), venta.calcularNetoACobrar());
+        deduccionTributariaService.aplicarGuiada(venta,clasificacion,null,trabajo);
+        return new ResumenVentaPrevia(venta.calcularTotal(), cliente.usaRuc() ? "Factura" : "Boleta",
+                divisa.name(), venta.getPorcentajeDeduccion(), venta.getMontoDeduccion(), venta.getMontoDetraccionSoles(), venta.calcularNetoACobrar(), deduccionTributariaService.motivo(venta),ambienteEmision(),productosRevision(venta));
     }
     @Transactional(readOnly=true)
     public ResumenCredito creditoDeProforma(Long id) {
+        return creditoDeProforma(id,null);
+    }
+    @Transactional(readOnly=true)
+    public ResumenCredito creditoDeProforma(Long id, ClasificacionDetraccion clasificacion) {
+        return creditoDeProforma(id,clasificacion,null);
+    }
+    public ResumenCredito creditoDeProforma(Long id, ClasificacionDetraccion clasificacion, TrabajoContratado trabajo) {
         var p=proformaService.obtenerPorId(id); var v=new Venta();
         v.setCliente(p.getCliente());v.setMoneda(Venta.Moneda.valueOf(p.getMoneda().name()));v.setTipoCambio(p.getTipoCambio());
         for(var i:p.getItems()) v.agregarDetalle(new DetalleVenta(i.getProducto(),i.getCantidad(),i.getPrecioUnitario(),i.getDescuentoPorcentaje()));
-        deduccionTributariaService.aplicar(v);
-        return new ResumenCredito(v.calcularTotal(),v.getMontoDeduccion(),v.calcularNetoACobrar(),v.getPorcentajeDeduccion(),v.getMontoDetraccionSoles());
+        var elegida = clasificacion != null ? clasificacion
+                : p.getCotizacion() != null && p.getCotizacion().getClasificacionDetraccion() != null
+                    ? p.getCotizacion().getClasificacionDetraccion() : ClasificacionDetraccion.NO_SUJETO;
+        deduccionTributariaService.aplicarGuiada(v,elegida,p.getCotizacion()!=null && elegida==p.getCotizacion().getClasificacionDetraccion()
+                ?p.getCotizacion().getPorcentajeDetraccion():null,trabajo);
+        return new ResumenCredito(v.calcularTotal(),v.getMontoDeduccion(),v.calcularNetoACobrar(),v.getPorcentajeDeduccion(),v.getMontoDetraccionSoles(),deduccionTributariaService.motivo(v),p.getCliente().usaRuc()?"Factura":"Boleta",ambienteEmision());
     }
     /** @param fechaVenta fecha real de la venta (null = hoy); ver resolverFechaVenta */
     public VentaResponseDTO convertirProformaEnVenta(Long proformaId, Venta.TipoPago tipoPago, Integer diasCredito,
@@ -188,6 +238,17 @@ public class VentaService {
     public VentaResponseDTO convertirProformaEnVenta(Long proformaId, Venta.TipoPago tipoPago, Integer diasCredito,
             String vendedorId, String vendedorNombre, RutinaMantenimiento rutina, LocalDate fechaVenta,
             List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas) {
+
+        return convertirProformaEnVenta(proformaId,tipoPago,diasCredito,vendedorId,vendedorNombre,rutina,fechaVenta,cuotas,null);
+    }
+    public VentaResponseDTO convertirProformaEnVenta(Long proformaId, Venta.TipoPago tipoPago, Integer diasCredito,
+            String vendedorId, String vendedorNombre, RutinaMantenimiento rutina, LocalDate fechaVenta,
+            List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas, ClasificacionDetraccion clasificacion) {
+        return convertirProformaEnVenta(proformaId,tipoPago,diasCredito,vendedorId,vendedorNombre,rutina,fechaVenta,cuotas,clasificacion,null);
+    }
+    public VentaResponseDTO convertirProformaEnVenta(Long proformaId, Venta.TipoPago tipoPago, Integer diasCredito,
+            String vendedorId, String vendedorNombre, RutinaMantenimiento rutina, LocalDate fechaVenta,
+            List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas, ClasificacionDetraccion clasificacion, TrabajoContratado trabajo) {
 
         log.info("Iniciando transaccion: Convertir Cotización {} en Venta", proformaId);
         LocalDate fecha = resolverFechaVenta(fechaVenta);
@@ -249,7 +310,11 @@ public class VentaService {
             venta.agregarDetalle(detalle);
         }
 
-        deduccionTributariaService.aplicar(venta);
+        var elegida = clasificacion != null ? clasificacion
+                : proforma.getCotizacion() != null && proforma.getCotizacion().getClasificacionDetraccion() != null
+                    ? proforma.getCotizacion().getClasificacionDetraccion() : ClasificacionDetraccion.NO_SUJETO;
+        deduccionTributariaService.aplicarGuiada(venta,elegida,proforma.getCotizacion()!=null && elegida==proforma.getCotizacion().getClasificacionDetraccion()
+                ?proforma.getCotizacion().getPorcentajeDetraccion():null,trabajo);
         venta.pactarCuotas(cuotas);
         RutinaMantenimiento rutinaValida = validarRutina(venta, rutina);
         Venta ventaGuardada = ventaRepository.save(venta);
@@ -314,6 +379,18 @@ public class VentaService {
                                                   Venta.Moneda monedaVenta, BigDecimal tipoCambio,
                                                   String vendedorId, String vendedorNombre,
                                                   RutinaMantenimiento rutina, LocalDate fechaVenta, List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas) {
+        return registrarVentaDirecta(clienteId,items,tipoPago,diasCredito,monedaVenta,tipoCambio,vendedorId,vendedorNombre,rutina,fechaVenta,cuotas,null);
+    }
+    public VentaResponseDTO registrarVentaDirecta(Long clienteId, List<ItemVentaDTO> items,
+            Venta.TipoPago tipoPago, Integer diasCredito, Venta.Moneda monedaVenta, BigDecimal tipoCambio,
+            String vendedorId, String vendedorNombre, RutinaMantenimiento rutina, LocalDate fechaVenta,
+            List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas, ClasificacionDetraccion clasificacion) {
+        return registrarVentaDirecta(clienteId,items,tipoPago,diasCredito,monedaVenta,tipoCambio,vendedorId,vendedorNombre,rutina,fechaVenta,cuotas,clasificacion,null);
+    }
+    public VentaResponseDTO registrarVentaDirecta(Long clienteId, List<ItemVentaDTO> items,
+            Venta.TipoPago tipoPago, Integer diasCredito, Venta.Moneda monedaVenta, BigDecimal tipoCambio,
+            String vendedorId, String vendedorNombre, RutinaMantenimiento rutina, LocalDate fechaVenta,
+            List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas, ClasificacionDetraccion clasificacion, TrabajoContratado trabajo) {
         log.info("Iniciando transaccion: Registrar Venta directa para Cliente ID {}", clienteId);
         LocalDate fecha = resolverFechaVenta(fechaVenta);
 
@@ -372,13 +449,34 @@ public class VentaService {
             venta.agregarDetalle(detalle);
         }
 
-        return guardarVentaDirecta(venta, rutina, cuotas);
+        return guardarVentaDirecta(venta, rutina, cuotas, clasificacion,trabajo);
     }
 
     /** Factura una visita al importe unitario pactado en el contrato de la orden. */
     public VentaResponseDTO registrarVisitaDeContrato(Long clienteId, Long productoId, BigDecimal montoVisita,
                                                    Venta.Moneda moneda, Venta.TipoPago tipoPago, Integer diasCredito,
-                                                   BigDecimal tipoCambio, String vendedorId, String vendedorNombre) {
+                                                   BigDecimal tipoCambio, String vendedorId, String vendedorNombre,
+                                                   ClasificacionDetraccion clasificacion, TrabajoContratado trabajo) {
+        TrabajoContratado.validar(trabajo,clasificacion);
+        Venta venta=prepararVisitaDeContrato(clienteId,productoId,montoVisita,moneda,tipoPago,diasCredito,tipoCambio,vendedorId,vendedorNombre);
+        return guardarVentaDirecta(venta,null,null,clasificacion,trabajo);
+    }
+
+    @Transactional(readOnly=true)
+    public ResumenVentaPrevia resumenVisitaDeContrato(Long clienteId, Long productoId, BigDecimal montoVisita,
+            Venta.Moneda moneda, Venta.TipoPago tipoPago, Integer diasCredito, BigDecimal tipoCambio,
+            ClasificacionDetraccion clasificacion, TrabajoContratado trabajo) {
+        TrabajoContratado.validar(trabajo,clasificacion);
+        Venta venta=prepararVisitaDeContrato(clienteId,productoId,montoVisita,moneda,tipoPago,diasCredito,tipoCambio,null,null);
+        deduccionTributariaService.aplicarGuiada(venta,clasificacion,null,trabajo);
+        return new ResumenVentaPrevia(venta.calcularTotal(),venta.getCliente().usaRuc()?"Factura":"Boleta",moneda.name(),
+                venta.getPorcentajeDeduccion(),venta.getMontoDeduccion(),venta.getMontoDetraccionSoles(),venta.calcularNetoACobrar(),
+                deduccionTributariaService.motivo(venta),ambienteEmision(),productosRevision(venta));
+    }
+
+    private Venta prepararVisitaDeContrato(Long clienteId, Long productoId, BigDecimal montoVisita,
+            Venta.Moneda moneda, Venta.TipoPago tipoPago, Integer diasCredito,
+            BigDecimal tipoCambio, String vendedorId, String vendedorNombre) {
         Producto servicio = productoService.obtenerPorId(productoId);
         if (!servicio.esServicio()) {
             throw new IllegalArgumentException("Seleccione un servicio de mano de obra para facturar la visita.");
@@ -393,7 +491,7 @@ public class VentaService {
                 : tipoCambioService.resolverSiSePuede(tipoCambio, fecha);
         Venta venta = prepararVentaDirecta(cliente, fecha, tipoPago, diasCredito, moneda, tc, vendedorId, vendedorNombre);
         venta.agregarDetalle(new DetalleVenta(servicio, 1, montoVisita, BigDecimal.ZERO));
-        return guardarVentaDirecta(venta, null);
+        return venta;
     }
 
     private Venta prepararVentaDirecta(Cliente cliente, LocalDate fecha, Venta.TipoPago tipoPago,
@@ -415,7 +513,15 @@ public class VentaService {
         return guardarVentaDirecta(venta,rutina,null);
     }
     private VentaResponseDTO guardarVentaDirecta(Venta venta, RutinaMantenimiento rutina, List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas) {
-        deduccionTributariaService.aplicar(venta);
+        return guardarVentaDirecta(venta,rutina,cuotas,null);
+    }
+    private VentaResponseDTO guardarVentaDirecta(Venta venta, RutinaMantenimiento rutina,
+            List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas, ClasificacionDetraccion clasificacion) {
+        return guardarVentaDirecta(venta,rutina,cuotas,clasificacion,null);
+    }
+    private VentaResponseDTO guardarVentaDirecta(Venta venta, RutinaMantenimiento rutina,
+            List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas, ClasificacionDetraccion clasificacion, TrabajoContratado trabajo) {
+        deduccionTributariaService.aplicarGuiada(venta,clasificacion,null,trabajo);
         venta.pactarCuotas(cuotas);
         RutinaMantenimiento rutinaValida = validarRutina(venta, rutina);
         Venta ventaGuardada = ventaRepository.save(venta);
@@ -639,6 +745,7 @@ public class VentaService {
         // de la misma venta devolverían el stock dos veces; la segunda espera y encuentra ANULADA (409).
         Venta venta = ventaRepository.bloquear(ventaId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Venta no encontrada: " + ventaId));
+        if (venta.esImportada()) throw new ReglaNegocioException("Una venta importada se anula en su sistema de origen; no se devuelve stock ni se emiten notas aquí.");
         if (venta.getEstado() == Venta.EstadoVenta.ANULADA) {
             throw new ReglaNegocioException("La venta #" + ventaId + " ya está ANULADA.");
         }

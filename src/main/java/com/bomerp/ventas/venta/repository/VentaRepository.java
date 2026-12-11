@@ -63,7 +63,7 @@ public interface VentaRepository extends JpaRepository<Venta, Long>, JpaSpecific
     // Kardex: líneas vendidas de un producto, con su venta (para fecha, cliente y anulación)
     @Query("""
             SELECT d FROM DetalleVenta d JOIN FETCH d.venta v JOIN FETCH v.cliente
-            WHERE d.producto.id = :productoId
+            WHERE d.producto.id = :productoId AND v.origenImportacion IS NULL
             ORDER BY v.fechaVenta, v.id
             """)
     List<com.bomerp.ventas.detalleventa.entity.DetalleVenta> detallesDeProducto(@Param("productoId") Long productoId);

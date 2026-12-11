@@ -81,6 +81,12 @@ public class OrdenTrabajoController {
     }
 
     /** Factura la mano de obra de una orden realizada (crea una venta directa vinculada a la orden). */
+      @PostMapping("/{id}/facturar/resumen")
+      public com.bomerp.ventas.venta.service.VentaService.ResumenVentaPrevia resumenFacturacion(
+              @PathVariable Long id, @Valid @RequestBody OrdenDTO.Facturacion request) {
+          return ordenService.resumenFacturacion(id,request);
+      }
+
     @PostMapping("/{id}/facturar")
     public OrdenDTO.Response facturar(@PathVariable Long id, @Valid @RequestBody OrdenDTO.Facturacion request,
                                       @AuthenticationPrincipal Jwt jwt) {

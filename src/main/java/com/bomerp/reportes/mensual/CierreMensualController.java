@@ -48,6 +48,19 @@ public class CierreMensualController {
                 .presentacion(TablasMensualesExcel::productos);
         for(var f:r.movimientos()) for(var d:f.detalles())
             detalle.fila(f.tipo(),f.numero(),f.tercero(),f.moneda(),d.descripcion(),d.tipoProducto(),d.cantidad(),d.base(),d.igv(),d.total());
+        if(!personalizado && r.cobranza()!=null) {
+            var cobros=excel.hoja("Cobros y pendientes","Cobranza de las ventas del periodo · estado actual",
+                    "Periodo "+r.periodo()+". Incluye cobros posteriores al mes. Constancias y dinero recibido por JD se muestran separados.",
+                    entero("Venta"),fecha("Fecha de venta"),texto("Cliente"),texto("Moneda"),moneda("Venta vigente con IGV"),
+                    moneda("Constancias acreditadas"),moneda("Recibido directamente por JD"),moneda("Pendiente de pago a JD"),
+                    moneda("Constancias por acreditar"),moneda("Saldo total pendiente"),moneda("Pendiente de devolver"),texto("Aclaración"));
+            for(var fila:r.cobranza().ventas()) {
+                var i=fila.importes();
+                cobros.fila(fila.ventaId(),fila.fechaVenta(),fila.cliente(),i.moneda(),i.importeVigente(),i.deduccionesRegistradas(),
+                        i.dineroRecibidoJD()==null?"Sin desglose":i.dineroRecibidoJD(),i.saldoPorCobrarJD(),i.deduccionesPendientes(),i.saldoVenta(),i.reembolsosPendientes(),
+                        i.contadoDeclarado()?"Pago declarado al registrar al contado; no tiene un cobro individual asociado.":"");
+            }
+        }
         panel.agregarPlantilla(excel,r);
         excel.recalcularFormulas();
         return ExcelBuilder.descargar(excel.generar(), "cierre_mensual_" + r.periodo() + (personalizado?"_seleccion":"") + ".xlsx");

@@ -19,12 +19,17 @@ public class CierreMensualService {
     private final CompraService compras;
     private final FacturacionService facturacion;
     private final RevisionMensualService revision;
+    private final com.bomerp.cobranza.resumen.ResumenEconomicoService economia;
     public CierreMensualService(VentaService ventas, CompraService compras, FacturacionService facturacion) {
         this(ventas,compras,facturacion,null);
     }
-    @org.springframework.beans.factory.annotation.Autowired
     public CierreMensualService(VentaService ventas,CompraService compras,FacturacionService facturacion,RevisionMensualService revision) {
-        this.ventas=ventas;this.compras=compras;this.facturacion=facturacion;this.revision=revision;
+        this(ventas,compras,facturacion,revision,null);
+    }
+    @org.springframework.beans.factory.annotation.Autowired
+    public CierreMensualService(VentaService ventas,CompraService compras,FacturacionService facturacion,RevisionMensualService revision,
+            com.bomerp.cobranza.resumen.ResumenEconomicoService economia) {
+        this.ventas=ventas;this.compras=compras;this.facturacion=facturacion;this.revision=revision;this.economia=economia;
     }
     public record Fila(String tipo, Long id, LocalDate fecha, String numero, String tercero, String moneda,
                        String estado, String ambiente, BigDecimal base, BigDecimal igv, BigDecimal total, boolean incluido, List<Linea> detalles) {
@@ -41,7 +46,9 @@ public class CierreMensualService {
                           BigDecimal igvComprasRegistradas, BigDecimal documentosValidos, BigDecimal notasValidas,
                           BigDecimal igvDocumentosNeto, BigDecimal diferenciaIgvReferencial, BigDecimal diferenciaIgvOperativa) {}
     public record Reporte(String periodo, List<Resumen> resumen, List<Fila> movimientos, List<String> observaciones,
-                          BigDecimal tasaRentaPorcentaje, List<CuadrosMensuales.Cuadro> cuadros,CierreFiscal.Resumen fiscal) {
+                          BigDecimal tasaRentaPorcentaje, List<CuadrosMensuales.Cuadro> cuadros,CierreFiscal.Resumen fiscal,CobranzaMensual.Resumen cobranza) {
+        public Reporte(String periodo,List<Resumen> resumen,List<Fila> movimientos,List<String> observaciones,
+                BigDecimal tasa,List<CuadrosMensuales.Cuadro> cuadros,CierreFiscal.Resumen fiscal){this(periodo,resumen,movimientos,observaciones,tasa,cuadros,fiscal,null);}
         public Reporte(String periodo,List<Resumen> resumen,List<Fila> movimientos,List<String> observaciones,
                 BigDecimal tasa,List<CuadrosMensuales.Cuadro> cuadros){this(periodo,resumen,movimientos,observaciones,tasa,cuadros,null);}
     }
@@ -89,7 +96,7 @@ public class CierreMensualService {
                 c.getSubtotal()!=null?c.getSubtotal():com.bomerp.compras.compra.entity.Compra.sinIgv(c.getTotal()),
                 c.getIgv()!=null?c.getIgv():c.getTotal().subtract(com.bomerp.compras.compra.entity.Compra.sinIgv(c.getTotal())),c.getTotal(),true));
         for(var c:documentos) filas.add(new Fila("COMPROBANTE",c.getId(),c.getFechaEmision(),
-                c.getSerie()+"-"+c.getNumero(),c.getReceptorNombre(),c.getVenta().getMoneda().name(),c.getEstadoSunat().name(),
+                c.getSerie()+"-"+c.getNumero(),c.getReceptorNombre(),c.getVenta().getMoneda().name(),c.estadoParaMostrar(),
                 c.getAmbienteEmision()==null?"NO_REGISTRADO":c.getAmbienteEmision().name(),c.getVenta().calcularSubtotal(),c.getVenta().calcularIgv(),c.getTotal(),
                 c.getEstadoSunat().valido() && c.getAmbienteEmision()==Comprobante.AmbienteEmision.PRODUCCION && !c.isReemplazado()));
         for(var n:notas) {
@@ -114,6 +121,8 @@ public class CierreMensualService {
         filas.sort(Comparator.comparing(Fila::fecha).thenComparing(Fila::tipo).thenComparing(Fila::id));
         var saldos=revision==null?new RevisionMensualService.Saldo(p.toString(),BigDecimal.ZERO,BigDecimal.ZERO,"",null,null):revision.saldo(p.toString());
         var fiscal=revision==null?null:CierreFiscal.calcular(filas,CierreFiscal.documentos(filas,revisiones),saldos,tasa);
+        var cobranza=economia==null?null:CobranzaMensual.calcular(operaciones.stream().map(v->
+                new CobranzaMensual.Linea(v.getId(),v.getFechaVenta(),v.getCliente().getNombreORazonSocial(),economia.deVenta(v.getId()))).toList());
         return new Reporte(p.toString(),resumen,filas,List.of(
                 "Control mensual preliminar: no bloquea periodos ni presenta declaraciones a SUNAT.",
                 "Ventas operativas: ventas del periodo por fecha de venta, con importes vigentes tras las devoluciones registradas al consultar; excluye anuladas o cerradas por devolución total.",
@@ -125,7 +134,8 @@ public class CierreMensualService {
                 "La tasa inicial de renta es 1 %. Verifique el régimen y la tasa aplicable con el contador; el límite de 300 UIT del RMT es anual, no mensual.",
                 "Renta estimada: ingresos netos documentales por la tasa consultada, redondeada a soles, menos el saldo anterior de renta. Los saldos de IGV no se compensan contra la renta.",
                 "Los periodos contables revisados no cambian fechas de emisión, stock ni pagos. Las notas se asignan a un único periodo y no se restan nuevamente de las ventas operativas.",
-                "Facturas, notas o ambientes pendientes, rechazados, BETA, SIMULADO o no registrados se muestran, pero no se incluyen como documentos válidos."),tasa,CuadrosMensuales.calcular(resumen,tasa),fiscal);
+                "Facturas, notas o ambientes pendientes, rechazados, BETA, SIMULADO o no registrados se muestran, pero no se incluyen como documentos válidos.",
+                "Cobranza: estado actual de las ventas del periodo, incluidos cobros posteriores al mes consultado. No es un flujo de caja del mes ni una foto histórica. Las constancias no son dinero recibido directamente por JD. Los pendientes continúan en Cobranza."),tasa,CuadrosMensuales.calcular(resumen,tasa),fiscal,cobranza);
     }
     private static String tipoProducto(com.bomerp.catalogo.producto.entity.Producto producto) {
         return producto.getTipoProducto()==null?"SIN_CLASIFICAR":producto.getTipoProducto().name();

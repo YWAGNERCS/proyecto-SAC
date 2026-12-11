@@ -3,7 +3,9 @@ package com.bomerp.ventas.venta.controller;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import com.bomerp.ventas.venta.entity.Venta;
+import com.bomerp.ventas.tributos.TrabajoContratado;
 import com.bomerp.ventas.venta.event.RutinaMantenimiento;
+import com.bomerp.catalogo.producto.entity.ClasificacionDetraccion;
 import com.bomerp.ventas.venta.service.VentaService;
 import com.bomerp.ventas.venta.dto.VentaResponseDTO;
 import com.bomerp.ventas.reporte.service.VentaReporteService;
@@ -100,7 +102,12 @@ public class VentaController {
 
     /** Endpoint estrella: conversión de proforma aceptada en venta */
     @GetMapping("/desde-proforma/{proformaId}/credito")
-    public VentaService.ResumenCredito credito(@PathVariable Long proformaId) { return ventaService.creditoDeProforma(proformaId); }
+    public VentaService.ResumenCredito credito(@PathVariable Long proformaId,
+            @RequestParam(required=false) ClasificacionDetraccion clasificacionDetraccion,
+            @RequestParam(required=false) TrabajoContratado trabajoContratado) {
+        TrabajoContratado.validar(trabajoContratado,clasificacionDetraccion);
+        return ventaService.creditoDeProforma(proformaId,clasificacionDetraccion,trabajoContratado);
+    }
     @PostMapping("/desde-proforma/{proformaId}")
     public VentaResponseDTO convertirDesdeProforma(
             @PathVariable Long proformaId,
@@ -109,17 +116,21 @@ public class VentaController {
             @RequestBody(required = false) ConversionRequest cuerpo,
             @AuthenticationPrincipal Jwt jwt) {
         // El vendedor sale del token ya validado (sub), nunca de un campo del request
+        TrabajoContratado.validar(cuerpo!=null?cuerpo.trabajoContratado():null,cuerpo!=null?cuerpo.clasificacionDetraccion():null);
         return ventaService.convertirProformaEnVenta(proformaId, tipoPago, diasCredito,
                 jwt.getSubject(), jwt.getClaimAsString("preferred_username"),
                 cuerpo != null ? cuerpo.rutinaMantenimiento() : null,
-                cuerpo != null ? cuerpo.fechaVenta() : null, cuerpo != null ? cuerpo.cuotas() : null);
+                cuerpo != null ? cuerpo.fechaVenta() : null, cuerpo != null ? cuerpo.cuotas() : null,
+                cuerpo != null ? cuerpo.clasificacionDetraccion() : null, cuerpo != null ? cuerpo.trabajoContratado() : null);
     }
 
     /**
      * Cuerpo opcional de la conversión: la rutina de mantenimiento elegida (null = sin mantenimientos) y la fecha
      * real de la venta (null = hoy; con otra fecha, hasta 30 días atrás y con permiso: auditoría M3).
      */
-    public record ConversionRequest(RutinaMantenimiento rutinaMantenimiento, LocalDate fechaVenta, List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas) {}
+    public record ConversionRequest(RutinaMantenimiento rutinaMantenimiento, LocalDate fechaVenta,
+            List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas, Boolean conDetraccion,
+            ClasificacionDetraccion clasificacionDetraccion,String ambienteConfirmado,TrabajoContratado trabajoContratado) {}
 
     /**
      * Venta directa. @Valid aplica las restricciones del cuerpo (auditoría B9): antes no se aplicaban y una
@@ -128,11 +139,12 @@ public class VentaController {
     @PostMapping("/directa")
     public VentaResponseDTO registrarVentaDirecta(@Valid @RequestBody VentaDirectaRequest request,
                                                   @AuthenticationPrincipal Jwt jwt) {
+        TrabajoContratado.validar(request.trabajoContratado(),request.clasificacionDetraccion());
         return ventaService.registrarVentaDirecta(
                 request.clienteId(), request.items(), request.tipoPago(), request.diasCredito(),
                 request.moneda(), request.tipoCambio(),
                 jwt.getSubject(), jwt.getClaimAsString("preferred_username"), request.rutinaMantenimiento(),
-                request.fechaVenta(),request.cuotas());
+                request.fechaVenta(),request.cuotas(),request.clasificacionDetraccion(),request.trabajoContratado());
     }
 
     @GetMapping("/pagos-atrasados")
@@ -149,6 +161,9 @@ public class VentaController {
             java.math.BigDecimal tipoCambio,         // opcional: soles por dólar (null = SUNAT del día)
             RutinaMantenimiento rutinaMantenimiento, // opcional: botón "Implementar rutinas de mantenimiento"
             LocalDate fechaVenta,
-            List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas // opcional: fecha real (null = hoy; hasta 30 días atrás, con permiso)
+            List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas,
+            Boolean conDetraccion,
+            ClasificacionDetraccion clasificacionDetraccion,
+            String ambienteConfirmado,TrabajoContratado trabajoContratado
     ) {}
 }

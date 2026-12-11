@@ -34,7 +34,8 @@ public record VentaResponseDTO(
         boolean devueltaTotalmente,
         BigDecimal importeVigente,
         BigDecimal pagosRegistrados,
-        BigDecimal saldoPendiente
+        BigDecimal saldoPendiente,
+        String origenImportacion
 ) {
     public record DetalleResponseDTO(
             String productoNombre,
@@ -100,7 +101,7 @@ public record VentaResponseDTO(
                 v.getFechaAnulacion(),
                 v.getAnuladoPor(),
                 v.getMotivoAnulacion(), v.getCreditoDevoluciones(), v.isDevueltaTotalmente(), v.calcularImporteVigente(),pagado,
-                pagado==null ? null : v.calcularImporteVigente().subtract(pagado).max(BigDecimal.ZERO)
+                pagado==null ? null : v.calcularImporteVigente().subtract(pagado).max(BigDecimal.ZERO), v.getOrigenImportacion()
         );
     }
 }

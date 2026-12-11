@@ -119,9 +119,11 @@ class VentaPorEmitirIntegracionTest {
         facturacion.emitirVentasPorEmitir();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM comprobantes WHERE venta_id = ?", Integer.class, ventaId)).isZero();
 
-        // Se configura la cuenta: la emisión automática le da su comprobante, con fecha de hoy
+        // Configurar la cuenta no autoriza una emisión: debe confirmarla el usuario.
         cuentaConfigurada = true;
         facturacion.emitirVentasPorEmitir();
+        assertThat(comprobantes.findByVentaIdAndReemplazadoFalse(ventaId)).isEmpty();
+        facturacion.emitirComprobanteParaVenta(ventaId);
         em.flush();
         em.clear();
         Comprobante c = comprobantes.findByVentaIdAndReemplazadoFalse(ventaId).orElseThrow();

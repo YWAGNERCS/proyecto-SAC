@@ -19,6 +19,46 @@ import static org.mockito.Mockito.*;
 import static org.assertj.core.api.Assertions.*;
 
 class CierreMensualTest {
+    @Test void separaConstanciaDeDineroRecibidoYPendienteSinMarcarPagadaLaVenta() throws Exception {
+        var ventas=mock(VentaService.class);var compras=mock(CompraService.class);var facturacion=mock(FacturacionService.class);
+        var cobros=mock(com.bomerp.cobranza.cobro.repository.CobroRepository.class);
+        var cobranza=mock(com.bomerp.cobranza.cobro.service.CobranzaService.class);
+        var devoluciones=mock(com.bomerp.cobranza.devolucion.repository.DevolucionRepository.class);
+        var economia=new com.bomerp.cobranza.resumen.ResumenEconomicoService(ventas,cobranza,cobros,devoluciones);
+        var cierre=new CierreMensualService(ventas,compras,facturacion,null,economia);
+        var cliente=new Cliente();cliente.setId(9L);cliente.setNombreORazonSocial("Cliente de prueba");
+        var producto=new Producto();producto.setNombre("Equipo e instalación");producto.setTipoProducto(Producto.TipoProducto.SERVICIO);
+        var venta=new Venta();venta.setId(22L);venta.setCliente(cliente);venta.setFechaVenta(LocalDate.of(2026,12,9));
+        venta.setMoneda(Venta.Moneda.SOLES);venta.setTipoPago(Venta.TipoPago.CREDITO);
+        venta.setTipoDeduccion(Venta.TipoDeduccion.DETRACCION);venta.setMontoDeduccion(new BigDecimal("106"));
+        var linea=new DetalleVenta(producto,1,new BigDecimal("2244.50"));linea.setId(1L);venta.agregarDetalle(linea);
+        when(ventas.buscar(any(),any(),any(),any())).thenReturn(List.of(venta));when(ventas.obtenerPorIdPublico(22L)).thenReturn(venta);
+        when(cobros.totalCobradoDeVenta(22L)).thenReturn(new BigDecimal("106"));
+        when(cobros.deduccionesRegistradasPorVenta(any())).thenReturn(java.util.Collections.singletonList(new Object[]{22L,new BigDecimal("106")}));
+        when(cobranza.pagosDeVentas(any())).thenReturn(java.util.Map.of(22L,new BigDecimal("106")));
+        var reporte=cierre.obtener(2026,12);var total=reporte.cobranza().totales().getFirst();
+        assertThat(total.ventas()).isEqualByComparingTo("2648.51");assertThat(total.constancias()).isEqualByComparingTo("106");
+        assertThat(total.recibidoJD()).isZero();assertThat(total.pendienteJD()).isEqualByComparingTo("2542.51");
+        assertThat(total.saldoPendiente()).isEqualByComparingTo("2542.51");assertThat(total.constanciasPendientes()).isZero();
+        assertThat(reporte.resumen().getFirst().ventasVigentes()).isEqualByComparingTo("2648.51");
+        var bytes=new CierreMensualController(cierre).exportar(2026,12).getBody();
+        try(var wb=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(bytes))) {
+            var hoja=wb.getSheet("Cobros y pendientes");assertThat(hoja).isNotNull();
+            var fila=hoja.getRow(com.bomerp.config.exportacion.ExcelBuilder.FILA_ENCABEZADO+1);
+            assertThat(fila.getCell(5).getNumericCellValue()).isEqualTo(106);
+            assertThat(fila.getCell(6).getNumericCellValue()).isZero();
+            assertThat(fila.getCell(7).getNumericCellValue()).isEqualTo(2542.51);
+            assertThat(wb.getSheet("Plantilla manual")).isNotNull();
+        }
+        java.nio.file.Files.write(java.nio.file.Path.of("target/cierre_con_cobranza_demo.xlsx"),bytes);
+        assertThat(cierre.seleccionar(reporte,List.of("VENTA:22:1")).cobranza()).isNull();
+        // Es estado actual: al recibir posteriormente el dinero, cambia la cobranza, no la venta original.
+        when(cobros.totalCobradoDeVenta(22L)).thenReturn(new BigDecimal("2648.51"));
+        when(cobranza.pagosDeVentas(any())).thenReturn(java.util.Map.of(22L,new BigDecimal("2648.51")));
+        var pagado=cierre.obtener(2026,12).cobranza().totales().getFirst();
+        assertThat(pagado.recibidoJD()).isEqualByComparingTo("2542.51");assertThat(pagado.pendienteJD()).isZero();
+        assertThat(venta.calcularTotal()).isEqualByComparingTo("2648.51");
+    }
     @Test void noDuplicaAnulacionYSeparaMonedasYAmbientes() throws Exception {
         var vs=mock(VentaService.class);var cs=mock(CompraService.class);var fs=mock(FacturacionService.class);
         var servicio=new CierreMensualService(vs,cs,fs);

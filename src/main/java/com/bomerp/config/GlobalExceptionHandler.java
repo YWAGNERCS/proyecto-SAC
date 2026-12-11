@@ -101,10 +101,21 @@ public class GlobalExceptionHandler {
                 "Otro usuario está registrando una operación con los mismos productos o documentos. Intente de nuevo en unos segundos.");
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> archivoDemasiadoGrande(Exception ex) {
+        return respuesta(HttpStatus.PAYLOAD_TOO_LARGE, "El archivo supera el tamaño permitido (máximo 5 MB).");
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleIntegridad(DataIntegrityViolationException ex) {
         String causa = String.valueOf(ex.getMostSpecificCause().getMessage());
         log.warn("Violacion de integridad: {}", causa);
+        if (causa.toUpperCase().contains("UK_COMPROBANTE_SERIE_NUMERO")) {
+            return respuesta(HttpStatus.CONFLICT, "Ese comprobante ya está registrado. Vuelva a revisar los archivos; no se importó ninguna venta.");
+        }
+        if (causa.toUpperCase().contains("IMPORT")) {
+            return respuesta(HttpStatus.CONFLICT, "Otra importación guardó estos datos. Vuelva a revisar el archivo; esta carga no se guardó.");
+        }
         // Índices únicos que protegen operaciones simultáneas: mensaje en palabras del negocio
         if (causa.toUpperCase().contains("UX_COMPRAS_PROVEEDOR_FACTURA")) {
             return respuesta(HttpStatus.CONFLICT, "Esa factura del proveedor ya está registrada en otra compra.");

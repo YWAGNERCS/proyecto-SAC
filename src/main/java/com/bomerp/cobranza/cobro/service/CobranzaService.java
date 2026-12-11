@@ -66,6 +66,14 @@ public class CobranzaService implements com.bomerp.ventas.venta.service.Vencimie
         this.comprobantesDeVenta = comprobantesDeVenta;
     }
 
+    /** Movimiento histórico validado por la revisión de importación. Nunca acredita constancias. */
+    public Cobro guardarImportado(Cobro cobro) {
+        if (cobro.getMetodoPago().esDeduccion() || cobro.getAbonos().isEmpty()
+                || cobro.getAbonos().stream().anyMatch(a -> !a.getVenta().esImportada()))
+            throw new ReglaNegocioException("El pago importado debe corresponder a ventas históricas y ser dinero recibido por JD.");
+        return cobroRepository.saveAndFlush(cobro);
+    }
+
     /** Ventas con saldo pendiente (de un cliente o de todos), primero las que vencen antes. */
     @Transactional(readOnly = true)
     public List<CuentaPorCobrarDTO> porCobrar(Long clienteId) {

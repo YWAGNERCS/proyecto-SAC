@@ -37,14 +37,20 @@ public class SunatDirectoClient implements OseClient {
     }
 
     SunatDirectoClient(SunatProperties props, EmpresaProperties empresa, CircuitoSunat circuito) {
+        this(props, empresa, circuito, new XmlComprobante(empresa),
+                new SunatSoapClient(props.url(), empresa.ruc() + props.usuario(), props.clave()));
+    }
+
+    SunatDirectoClient(SunatProperties props, EmpresaProperties empresa, CircuitoSunat circuito,
+                      XmlComprobante xml, SunatSoapClient sunat) {
         this.circuito = circuito;
         this.props = props;
         this.empresa = empresa;
         // Antes de nada: ambiente declarado + dirección oficial de ese ambiente (si no, no arranca)
         this.ambiente = AmbienteSunat.validar(props.ambiente(), props.url());
-        this.xml = new XmlComprobante(empresa);
+        this.xml = xml;
         // SUNAT pide el usuario como RUC + usuario SOL (en beta: RUC + MODDATOS)
-        this.sunat = new SunatSoapClient(props.url(), empresa.ruc() + props.usuario(), props.clave());
+        this.sunat = sunat;
         log.info("Facturación: envío directo a SUNAT, ambiente {} ({})", ambiente, props.url());
     }
 
@@ -73,20 +79,21 @@ public class SunatDirectoClient implements OseClient {
                     + "Banco de la Nación (CUENTA_DETRACCIONES). Se enviará sola cuando esté configurada.", null);
         }
         String nombre = xml.nombreArchivo(XmlComprobante.tipoDocumento(comprobante), comprobante.getSerie(), comprobante.getNumero());
-        return enviar(nombre, () -> xml.factura(comprobante, certificado()));
+        return enviar(nombre, () -> xml.factura(comprobante, certificado()), comprobante.getTotal());
     }
 
     @Override
     public RespuestaOse emitirNotaCredito(NotaCredito nota) {
         String nombre = xml.nombreArchivo("07", nota.getSerie(), nota.getNumero());
-        return enviar(nombre, () -> xml.notaCredito(nota, certificado()));
+        return enviar(nombre, () -> xml.notaCredito(nota, certificado()), nota.getTotal());
     }
 
-    private RespuestaOse enviar(String nombre, java.util.function.Supplier<byte[]> armarXml) {
+    private RespuestaOse enviar(String nombre, java.util.function.Supplier<byte[]> armarXml, java.math.BigDecimal totalEsperado) {
         byte[] xmlFirmado = null;
         boolean registrado = false;
         try {
             xmlFirmado = armarXml.get();
+            ValidadorXmlSunat.validar(nombre, xmlFirmado, totalEsperado);
             SunatSoapClient.Cdr cdr = sunat.sendBill(nombre, xmlFirmado);
             // SUNAT respondió. Solo cuenta como fallo si dijo "no puedo procesar ahora" (0100-0199): un rechazo
             // con CDR, una observación o un 1033 son respuestas sobre el comprobante, no una caída
@@ -113,6 +120,11 @@ public class SunatDirectoClient implements OseClient {
                         + "cliente. Respuesta de SUNAT: " + detalle;
             }
             return new RespuestaOse(resultado, cdr.codigo(), detalle, null, null, xmlFirmado, cdr.zipCdr());
+        } catch (ValidadorXmlSunat.XmlInvalido e) {
+            // Fallo local, no rechazo de SUNAT ni caída de red. Sin código/CDR y sin reintento
+            // automático; permite corregir y reenviar con el mismo número por el flujo existente.
+            log.warn("Validación local de {}: {}", nombre, e.getMessage());
+            return new RespuestaOse(Resultado.RECHAZADO, null, e.getMessage(), null, null, xmlFirmado, null);
         } catch (SunatSoapClient.SunatNoDisponibleException e) {
             circuito.registrar(true);   // sin respuesta: red, tiempo agotado o HTTP 5xx
             registrado = true;

@@ -30,7 +30,7 @@ public record ComprobanteResponseDTO(
                 c.getNumero(),
                 c.getFechaEmision(),
                 c.getTotal(),
-                c.getEstadoSunat() != null ? c.getEstadoSunat().name() : null,
+                c.getEstadoSunat() != null ? c.estadoParaMostrar() : null,
                 c.getEnvio().getCodigo(),
                 c.getEnvio().getMensaje(),
                 c.getEnvio().getIntentos(),

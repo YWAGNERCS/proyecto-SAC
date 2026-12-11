@@ -68,6 +68,16 @@ public class Producto {
     @Column(name = "clasificacion_detraccion", length = 30)
     private com.bomerp.catalogo.producto.entity.ClasificacionDetraccion clasificacionDetraccion;
 
+    @Column(name = "precio_venta_fijo", precision = 12, scale = 2)
+    private BigDecimal precioVentaFijo;
+
+    @Column(name = "costo_pendiente")
+    private Boolean costoPendiente;
+
+    /** Clave exclusiva de las altas importadas: impide duplicar al confirmar simultáneamente. */
+    @Column(name = "clave_importacion", length = 64, unique = true)
+    private String claveImportacion;
+
     /** Costo base, antes de aplicar el margen de ganancia */
     @NotNull
     @Column(name = "costo_base", nullable = false, precision = 12, scale = 2)
@@ -129,6 +139,7 @@ public class Producto {
      * costo 1000, margen 20% -> precio final 1200.
      */
     public BigDecimal calcularPrecioVenta() {
+        if (precioVentaFijo != null) return precioVentaFijo;
         BigDecimal margenDecimal = margenPorcentaje.divide(BigDecimal.valueOf(100));
         BigDecimal incremento = costoBase.multiply(margenDecimal);
         return costoBase.add(incremento);
@@ -136,7 +147,7 @@ public class Producto {
 
     /** El costo real de hoy: el de la última compra (sin IGV) si la hay; si no, el costo base del catálogo. */
     public BigDecimal costoVigente() {
-        return ultimoCostoCompra != null ? ultimoCostoCompra : costoBase;
+        return ultimoCostoCompra != null ? ultimoCostoCompra : Boolean.TRUE.equals(costoPendiente) ? null : costoBase;
     }
 
     /**
@@ -182,5 +193,9 @@ public class Producto {
     /** Identifica mano de obra; la clasificación tributaria se valida por separado. */
     public boolean esServicio() {
         return getTipoProducto() == TipoProducto.SERVICIO;
+    }
+    @PreUpdate
+    private void actualizarClaveImportacion() {
+        if (claveImportacion != null) claveImportacion = com.bomerp.catalogo.ClaveCatalogo.hash(nombre);
     }
 }

@@ -23,6 +23,11 @@ public class Comprobante {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name="importado")
+    private Boolean importado;
+    public boolean esImportado() { return Boolean.TRUE.equals(importado); }
+    public String estadoParaMostrar() { return esImportado() ? (venta!=null&&!venta.esImportada()?"PORTAL":"IMPORTADO") : estadoSunat.name(); }
+
     @Column(nullable = false, length = 4)
     private String serie;
 
@@ -135,13 +140,11 @@ public class Comprobante {
 
     /**
      * El tipo emitido ya no corresponde a los datos actuales del cliente (informe D-11): una factura necesita el
-     * RUC del receptor, y un cliente que pasó a persona natural ya no tiene RUC (ClienteService lo borra); al revés,
-     * a una empresa se le emite factura, no boleta.
+     * RUC del receptor; empresas y personas con negocio usan factura y consumidores con DNI usan boleta.
      */
     public boolean tipoNoCorrespondeA(com.bomerp.clientes.general.integration.Cliente cliente) {
         boolean conRuc = cliente.getRuc() != null && !cliente.getRuc().isBlank();
-        boolean empresa = cliente.getTipo() == com.bomerp.clientes.general.integration.Cliente.TipoCliente.EMPRESA;
-        return (tipo == TipoComprobante.FACTURA && !conRuc) || (tipo == TipoComprobante.BOLETA && empresa);
+        return (tipo == TipoComprobante.FACTURA && !conRuc) || (tipo == TipoComprobante.BOLETA && cliente.usaRuc());
     }
 
     /**
@@ -149,6 +152,7 @@ public class Comprobante {
      * número (saldría una factura con DNI, que SUNAT rechaza); la venta necesita un comprobante de reemplazo del tipo correcto.
      */
     public boolean necesitaOtroTipo() {
+        if (esImportado()) return false;
         return !reemplazado && estadoSunat == EstadoSunat.RECHAZADO && !rechazoDefinitivo()
                 && venta != null && venta.getCliente() != null && tipoNoCorrespondeA(venta.getCliente());
     }
@@ -188,6 +192,7 @@ public class Comprobante {
      * el 1033, que SUNAT ya tiene) o una excepción que se corrige y se reenvía con el mismo número.
      */
     public boolean faltaQueSunatLoRegistre() {
+        if (esImportado()) return false;
         if (reemplazado) return false;
         if (estadoSunat == EstadoSunat.PENDIENTE) {
             return getEnvio().getCodigo() == null || getEnvio().getCodigo() != CODIGO_YA_REGISTRADO;

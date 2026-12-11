@@ -1,6 +1,8 @@
 package com.bomerp.postventa;
 
 import com.bomerp.catalogo.producto.entity.Producto;
+import com.bomerp.catalogo.producto.entity.ClasificacionDetraccion;
+import com.bomerp.ventas.tributos.TrabajoContratado;
 import com.bomerp.catalogo.producto.service.ProductoService;
 import com.bomerp.clientes.cliente.service.ClienteService;
 import com.bomerp.clientes.general.integration.Cliente;
@@ -106,7 +108,7 @@ class ContratoAgendaIntegracionTest {
         assertThat(cerrada.estado()).isEqualTo("REALIZADA");assertThat(cerrada.ventaFacturadaId()).isNull();
         assertThat(productos.obtenerPorId(material.getId()).getStockActual()).isEqualTo(8);
         assertThat(cerrada.materiales()).hasSize(1);assertThat(cerrada.materiales().getFirst().costoUnitario()).isEqualByComparingTo("10");
-        assertThatThrownBy(()->ordenes.facturar(o.id(),new OrdenDTO.Facturacion(List.of(new OrdenDTO.ItemFactura(material.getId(),1,null)),Venta.TipoPago.CREDITO,30,Venta.Moneda.SOLES,null),"lucy","Lucy"))
+        assertThatThrownBy(()->ordenes.facturar(o.id(),new OrdenDTO.Facturacion(List.of(new OrdenDTO.ItemFactura(material.getId(),1,null)),Venta.TipoPago.CREDITO,30,Venta.Moneda.SOLES,null,ClasificacionDetraccion.CONSTRUCCION,TrabajoContratado.MANTENIMIENTO_AIRE_ACONDICIONADO,"SIMULADO"),"lucy","Lucy"))
             .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("no corresponde generar");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM VENTAS",Integer.class)).isEqualTo(ventasAntes);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM COMPROBANTES",Integer.class)).isEqualTo(documentosAntes);
@@ -126,7 +128,7 @@ class ContratoAgendaIntegracionTest {
         assertThat(cortesia.condicionCobro()).isEqualTo(OrdenTrabajo.CondicionCobro.CORTESIA);
         ordenes.cobertura(o.id(),new OrdenDTO.Cobertura(OrdenTrabajo.CondicionCobro.FACTURABLE,null),"lucy");
         Producto p=new Producto();p.setNombre("Mano de obra de prueba");p.setSector(Producto.Sector.SERVICIO);p.setCostoBase(BigDecimal.TEN);p.setMargenPorcentaje(BigDecimal.ZERO);p.setMoneda(Producto.Moneda.SOLES);productos.guardar(p);
-        var cobrada=ordenes.facturar(o.id(),new OrdenDTO.Facturacion(List.of(new OrdenDTO.ItemFactura(p.getId(),1,null)),Venta.TipoPago.CREDITO,30,Venta.Moneda.SOLES,null),"lucy","Lucy");
+        var cobrada=ordenes.facturar(o.id(),new OrdenDTO.Facturacion(List.of(new OrdenDTO.ItemFactura(p.getId(),1,null)),Venta.TipoPago.CREDITO,30,Venta.Moneda.SOLES,null,ClasificacionDetraccion.CONSTRUCCION,TrabajoContratado.MANTENIMIENTO_AIRE_ACONDICIONADO,"SIMULADO"),"lucy","Lucy");
         assertThat(cobrada.ventaFacturadaId()).isNotNull();
         assertThatThrownBy(()->ordenes.cobertura(o.id(),new OrdenDTO.Cobertura(OrdenTrabajo.CondicionCobro.CORTESIA,"Cambio posterior a la venta"),"lucy")).hasMessageContaining("venta emitida");
     }
@@ -205,7 +207,7 @@ class ContratoAgendaIntegracionTest {
         servicio.setMargenPorcentaje(BigDecimal.ZERO);
         Long servicioId = productos.guardar(servicio).getId();
         var factura = new OrdenDTO.Facturacion(List.of(new OrdenDTO.ItemFactura(servicioId, 1, BigDecimal.ZERO)),
-                Venta.TipoPago.CONTADO, null, Venta.Moneda.SOLES, new BigDecimal("3.70"));
+                Venta.TipoPago.CONTADO, null, Venta.Moneda.SOLES, new BigDecimal("3.70"),ClasificacionDetraccion.CONSTRUCCION,TrabajoContratado.MANTENIMIENTO_AIRE_ACONDICIONADO,"SIMULADO");
         assertThat(ordenes.facturar(hecha.id(), factura, "prueba", "Prueba").ventaFacturadaId()).isNotNull();
         contratos.cancelar(contrato.id(), "El cliente canceló el plan");
         var finales = mantenimientos.agenda("TODOS", 365, cliente);
@@ -245,7 +247,7 @@ class ContratoAgendaIntegracionTest {
         servicio.setMargenPorcentaje(BigDecimal.ZERO);
         Long servicioId = productos.guardar(servicio).getId();
         var factura = new OrdenDTO.Facturacion(List.of(new OrdenDTO.ItemFactura(servicioId, 1, BigDecimal.ZERO)),
-                Venta.TipoPago.CREDITO, 30, Venta.Moneda.SOLES, new BigDecimal("3.70"));
+                Venta.TipoPago.CREDITO, 30, Venta.Moneda.SOLES, new BigDecimal("3.70"),ClasificacionDetraccion.CONSTRUCCION,TrabajoContratado.MANTENIMIENTO_AIRE_ACONDICIONADO,"SIMULADO");
         var facturada = ordenes.facturar(orden.id(), factura, "prueba", "Prueba");
         var venta = ventas.obtenerPorIdPublico(facturada.ventaFacturadaId());
 
@@ -277,7 +279,7 @@ class ContratoAgendaIntegracionTest {
         servicio.setMargenPorcentaje(BigDecimal.ZERO);
         Long servicioId = productos.guardar(servicio).getId();
         var factura = new OrdenDTO.Facturacion(List.of(new OrdenDTO.ItemFactura(servicioId, 1, BigDecimal.ZERO)),
-                Venta.TipoPago.CREDITO, 30, Venta.Moneda.SOLES, new BigDecimal("3.70"));
+                Venta.TipoPago.CREDITO, 30, Venta.Moneda.SOLES, new BigDecimal("3.70"),ClasificacionDetraccion.CONSTRUCCION,TrabajoContratado.MANTENIMIENTO_AIRE_ACONDICIONADO,"SIMULADO");
         var facturada = ordenes.facturar(orden.id(), factura, "prueba", "Prueba");
         Long ventaOriginal = facturada.ventaFacturadaId();
         assertThat(ventas.obtenerPorIdPublico(ventaOriginal).calcularTotal()).isEqualByComparingTo("212.40");
@@ -338,5 +340,36 @@ class ContratoAgendaIntegracionTest {
         ordenes.crear(orden(cliente, visita, inicio), "prueba");
         assertThatThrownBy(() -> ordenes.crear(orden(cliente, visita, inicio.plusDays(1)), "prueba"))
                 .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("ya tiene una orden programada");
+    }
+
+    @ParameterizedTest @org.junit.jupiter.params.provider.ValueSource(booleans={false,true})
+    void ordenYVisitaDeContratoUsanClasificacionRevisadaYNoLaAntiguaDelCatalogo(boolean conContrato) {
+        Long cliente=cliente();var c=clientes.obtenerPorId(cliente);c.setTipo(Cliente.TipoCliente.EMPRESA);c.setDni(null);c.setRuc("20100066603");
+        LocalDate hoy=LocalDate.now();Long visita=null;
+        if(conContrato){
+            Long sede=sedes.crear(cliente,new SedeDTO.Request("Sede","Av. Prueba 123",null,null)).id();
+            contratos.crear(new ContratoDTO.Request(cliente,sede,hoy,hoy.plusYears(1),3,new BigDecimal("1560"),Venta.Moneda.SOLES,"Mantenimiento aire acondicionado"),"prueba");
+            visita=mantenimientos.agenda("TODOS",365,cliente).getFirst().id();
+        }
+        var o=ordenes.crear(orden(cliente,visita,hoy),"prueba");
+        ordenes.cerrar(o.id(),new OrdenDTO.Cierre(hoy,"Limpieza del aire acondicionado","Cliente",null,List.of(),List.of()),"tecnico");
+        var p=new Producto();p.setNombre("Servicio con clasificación antigua");p.setSector(Producto.Sector.SERVICIO);p.setTipoProducto(Producto.TipoProducto.SERVICIO);p.setMoneda(Producto.Moneda.SOLES);
+        p.setCostoBase(new BigDecimal(conContrato?"9999":"1560"));p.setMargenPorcentaje(BigDecimal.ZERO);p.setClasificacionDetraccion(ClasificacionDetraccion.MANTENIMIENTO_REPARACION);productos.guardar(p);
+        var dto=new OrdenDTO.Facturacion(List.of(new OrdenDTO.ItemFactura(p.getId(),1,null)),Venta.TipoPago.CREDITO,30,Venta.Moneda.SOLES,null,
+                ClasificacionDetraccion.CONSTRUCCION,TrabajoContratado.MANTENIMIENTO_AIRE_ACONDICIONADO,"SIMULADO");
+        var anterior=jdbc.queryForObject("select count(*) from ventas",Long.class);
+        var r=ordenes.resumenFacturacion(o.id(),dto);
+        assertThat(r.total()).isEqualByComparingTo("1840.80");assertThat(r.detraccion()).isEqualByComparingTo("74");
+        assertThat(r.pagoJD()).isEqualByComparingTo("1766.80");assertThat(r.productos().getFirst().precio()).isEqualByComparingTo("1560");
+        assertThat(jdbc.queryForObject("select count(*) from ventas",Long.class)).isEqualTo(anterior);
+        assertThat(ordenes.obtener(o.id()).ventaFacturadaId()).isNull();
+        var sinClasificar=new OrdenDTO.Facturacion(dto.items(),dto.tipoPago(),dto.diasCredito(),dto.moneda(),dto.tipoCambio());
+        assertThatThrownBy(()->ordenes.resumenFacturacion(o.id(),sinClasificar)).hasMessageContaining("qué incluye");
+        assertThatThrownBy(()->ordenes.facturar(o.id(),sinClasificar,"prueba","Prueba")).hasMessageContaining("qué incluye");
+        var facturada=ordenes.facturar(o.id(),dto,"prueba","Prueba");
+        var v=ventas.obtenerPorIdPublico(facturada.ventaFacturadaId());
+        assertThat(v.getCodigoDetraccion()).isEqualTo("030");assertThat(v.getPorcentajeDeduccion()).isEqualByComparingTo("4");
+        assertThat(v.getMontoDeduccion()).isEqualByComparingTo(r.detraccion());
+        assertThat(productos.obtenerPorId(p.getId()).getClasificacionDetraccion()).isEqualTo(ClasificacionDetraccion.MANTENIMIENTO_REPARACION);
     }
 }

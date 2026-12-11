@@ -204,12 +204,28 @@ final class PanelMensualExcel {
         bloque(s,++ultima,0,16,"Este bloque es independiente del resumen operativo. Los documentos BETA y SIMULADO no se incluyen aquí. No sume ventas y comprobantes de una misma operación.",nota);
         s.getRow(ultima++).setHeightInPoints(32);
         if(r.fiscal()!=null) ultima=fiscal(s,ultima+1,r,seleccion);
+        if(!seleccion && r.cobranza()!=null) {
+            bloque(s,++ultima,0,16,"Cobranza de las ventas del periodo · estado actual",seccion);
+            bloque(s,++ultima,0,16,"Incluye cobros posteriores al mes consultado. Las constancias no son dinero recibido directamente por JD. Los pendientes continúan en Cobranza.",nota);
+            s.getRow(ultima).setHeightInPoints(34);
+            for(var cobro:r.cobranza().totales()) {
+                bloque(s,++ultima,0,16,cobro.moneda(),encabezado);
+                indicador(s,++ultima,0,"Ventas vigentes con IGV",cobro.ventas(),false);
+                indicador(s,ultima,9,"Constancias acreditadas",cobro.constancias(),false);
+                indicador(s,++ultima,0,"Recibido directamente por JD",cobro.recibidoJD()==null?"Sin desglose":cobro.recibidoJD(),false);
+                indicador(s,ultima,9,"Pendiente de pago a JD",cobro.pendienteJD(),true);
+                indicador(s,++ultima,0,"Constancias pendientes de acreditar",cobro.constanciasPendientes(),false);
+                indicador(s,ultima,9,"Saldo total pendiente",cobro.saldoPendiente(),true);
+                if(cobro.reembolsosPendientes().signum()>0)indicador(s,++ultima,0,"Pendiente de devolver al cliente",cobro.reembolsosPendientes(),true);
+                if(cobro.reembolsosRealizados().signum()>0)indicador(s,++ultima,0,"Dinero ya reembolsado",cobro.reembolsosRealizados(),false);
+            }
+        }
         bloque(s,++ultima,0,16,"Criterios del cierre",seccion);
         for(String observacion:r.observaciones()) {
             bloque(s,++ultima,0,16,observacion,nota);
             s.getRow(ultima).setHeightInPoints(32);
         }
-        bloque(s,++ultima,0,16,"Pendiente de validar con Lucy: compras con derecho a crédito fiscal, periodo de las notas de crédito y saldos anteriores. El total es una estimación.",consulta);
+        bloque(s,++ultima,0,16,"Pendiente de revisión contable: compras con derecho a crédito fiscal, periodo de las notas de crédito y saldos anteriores. El total es una estimación.",consulta);
         s.getRow(ultima).setHeightInPoints(32);
         ultima=leyenda(s,ultima+2);
         s.setTabColor(new XSSFColor(java.util.HexFormat.of().parseHex("285F86"),new DefaultIndexedColorMap()));

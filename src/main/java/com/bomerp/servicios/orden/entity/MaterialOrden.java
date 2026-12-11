@@ -42,6 +42,8 @@ public class MaterialOrden {
     private String moneda;
 
     public MaterialOrden(Producto producto, Integer cantidad) {
+        if (producto.costoVigente() == null)
+            throw new com.bomerp.config.ReglaNegocioException("Complete el costo de '" + producto.getNombre() + "' en Catálogo o registre su compra antes de usarlo en una orden.");
         this.producto = producto;
         this.cantidad = cantidad;
         this.costoUnitario = producto.costoVigente();

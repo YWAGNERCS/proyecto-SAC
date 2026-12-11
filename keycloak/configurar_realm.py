@@ -36,6 +36,7 @@ ROLES = {
 # Permisos delegables (Permiso.java): el dueño se los da a un asistente desde
 # Configuración › Usuarios y permisos sin hacerlo ADMIN. ADMIN ya los tiene todos.
 PERMISOS = {
+    "PERM_IMPORTAR_VENTAS": "Puede importar ventas anteriores sin emitir comprobantes ni mover stock",
     "PERM_ANULAR_VENTAS": "Puede anular ventas",
     "PERM_ANULAR_COBROS": "Puede anular cobros mal registrados",
     "PERM_DEVOLUCIONES": "Puede registrar devoluciones de dinero",

@@ -23,6 +23,11 @@ public class ClienteService {
         this.consultaRucClient = consultaRucClient;
     }
 
+    @Transactional(readOnly=true)
+    public Optional<Cliente> buscarExistentePorDocumento(String documento) {
+        return documento.length()==11 ? clienteRepository.findFirstByRuc(documento) : clienteRepository.findFirstByDni(documento);
+    }
+
     public List<Cliente> listarTodos() {
         return clienteRepository.findAll();
     }
@@ -75,9 +80,9 @@ public class ClienteService {
         c.setDni(vacioANull(c.getDni()));
         c.setCorreo(vacioANull(c.getCorreo()));
 
-        if (c.getTipo() == Cliente.TipoCliente.EMPRESA) {
+        if (c.usaRuc()) {
             if (c.getRuc() == null || !c.getRuc().matches("\\d{11}")) {
-                throw new IllegalArgumentException("Una empresa debe tener un RUC de 11 dígitos.");
+                throw new IllegalArgumentException("Una empresa o persona con negocio debe tener un RUC de 11 dígitos.");
             }
             c.setDni(null);
             boolean duplicado = c.getId() == null
@@ -127,7 +132,7 @@ public class ClienteService {
         }
 
         Cliente nuevo = new Cliente();
-        nuevo.setTipo(Cliente.TipoCliente.EMPRESA);
+        nuevo.setTipo(ruc.startsWith("10") ? Cliente.TipoCliente.PERSONA_CON_NEGOCIO : Cliente.TipoCliente.EMPRESA);
         nuevo.setRuc(datos.ruc());
         nuevo.setNombreORazonSocial(datos.razonSocial());
         nuevo.setDireccion(datos.direccion());

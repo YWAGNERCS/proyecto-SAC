@@ -11,6 +11,7 @@ import java.util.Optional;
  */
 public enum Permiso {
 
+    IMPORTAR_VENTAS("Importar ventas anteriores", "Carga ventas ya emitidas desde Excel o XML, sin enviarlas a SUNAT ni mover stock"),
     ANULAR_VENTAS("Anular ventas", "Anula una venta: devuelve el stock, emite la nota de crédito y deja la devolución pendiente"),
     ANULAR_COBROS("Anular cobros", "Anula un cobro mal registrado (o un pago a proveedor): su monto vuelve al saldo"),
     DEVOLUCIONES("Registrar devoluciones", "Registra que se devolvió el dinero de una venta anulada"),

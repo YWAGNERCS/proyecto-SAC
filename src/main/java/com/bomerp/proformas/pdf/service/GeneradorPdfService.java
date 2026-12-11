@@ -157,6 +157,10 @@ public class GeneradorPdfService {
             PdfPTable condicionesTabla=new PdfPTable(2);condicionesTabla.setWidthPercentage(100);
             condicionesTabla.setSpacingBefore(7);condicionesTabla.setSplitLate(false);
             if(cotizacion!=null) {
+                var clase = cotizacion.getClasificacionDetraccion();
+                if (clase != null) agregarCondicion(condicionesTabla,"Detracción prevista",
+                        clase == com.bomerp.catalogo.producto.entity.ClasificacionDetraccion.NO_SUJETO ? "Sin detracción"
+                            : (cotizacion.getPorcentajeDetraccion()!=null?cotizacion.getPorcentajeDetraccion():clase.porcentaje()).stripTrailingZeros().toPlainString()+" % · Código "+clase.codigo()+" (sujeto a validación al facturar)",headerFont,normalFont);
                 agregarCondicion(condicionesTabla,"Alcance del trabajo",cotizacion.getAlcance(),headerFont,normalFont);
                 agregarCondicion(condicionesTabla,"No incluye / exclusiones",cotizacion.getExclusiones(),headerFont,normalFont);
                 agregarCondicion(condicionesTabla,"Plazo de entrega",cotizacion.getPlazoEntrega(),headerFont,normalFont);

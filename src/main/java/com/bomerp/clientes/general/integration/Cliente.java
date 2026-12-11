@@ -13,6 +13,9 @@ import lombok.Setter;
 @NoArgsConstructor
 public class Cliente {
 
+    @Column(name="clave_importacion", length=11, unique=true)
+    private String claveImportacion;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -25,7 +28,7 @@ public class Cliente {
     @Column(nullable = false, length = 150)
     private String nombreORazonSocial;
 
-    /** Solo aplica si tipo = EMPRESA */
+    /** Empresas y personas naturales con negocio se identifican con RUC. */
     @Column(length = 11)
     private String ruc;
 
@@ -50,6 +53,14 @@ public class Cliente {
     private boolean agenteRetencion = false;
 
     public enum TipoCliente {
-        PERSONA_NATURAL, EMPRESA
+        PERSONA_NATURAL, EMPRESA, PERSONA_CON_NEGOCIO
+    }
+
+    public boolean usaRuc() {
+        return tipo == TipoCliente.EMPRESA || tipo == TipoCliente.PERSONA_CON_NEGOCIO;
+    }
+    @PreUpdate
+    private void actualizarClaveImportacion() {
+        if (claveImportacion != null) claveImportacion = usaRuc() ? ruc : dni;
     }
 }

@@ -37,6 +37,16 @@ public class Venta {
     @NotNull
     private Cliente cliente;
 
+    @Column(name="origen_importacion", length=5)
+    private String origenImportacion;
+    @Column(name="base_importada", precision=12, scale=2)
+    private BigDecimal baseImportada;
+    @Column(name="igv_importado", precision=12, scale=2)
+    private BigDecimal igvImportado;
+    @Column(name="total_importado", precision=12, scale=2)
+    private BigDecimal totalImportado;
+    public boolean esImportada() { return origenImportacion != null; }
+
     /** Nula si la venta se registró directamente, sin proforma previa */
     @ManyToOne
     @JoinColumn(name = "proforma_id")
@@ -147,6 +157,10 @@ public class Venta {
     @Column(name = "comprobante_id")
     private Long comprobanteId;
 
+    /** Canal elegido para la emisión. PORTAL reserva la venta y bloquea la emisión desde SGE-JD. */
+    @Column(name="canal_emision", length=10)
+    private String canalEmision;
+
     @ElementCollection
     @CollectionTable(name="CUOTAS_VENTA", joinColumns=@JoinColumn(name="venta_id"))
     @OrderColumn(name="numero")
@@ -253,6 +267,7 @@ public class Venta {
     }
 
     public BigDecimal calcularSubtotal() {
+        if (esImportada() && baseImportada != null) return baseImportada;
         return detalles.stream()
                 .map(DetalleVenta::calcularSubtotalDetalle)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
@@ -262,6 +277,7 @@ public class Venta {
     private static final BigDecimal IGV = new BigDecimal("0.18");
 
     public BigDecimal calcularIgv() {
+        if (esImportada() && igvImportado != null) return igvImportado;
         return calcularIgv(calcularSubtotal());
     }
 
@@ -270,6 +286,7 @@ public class Venta {
     }
 
     public BigDecimal calcularTotal() {
+        if (esImportada() && totalImportado != null) return totalImportado;
         return calcularSubtotal().add(calcularIgv()).setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
@@ -280,7 +297,7 @@ public class Venta {
     public void agregarDetalle(DetalleVenta detalle) {
         detalles.add(detalle);
         detalle.setVenta(this);
-        if (detalle.getCostoUnitario() == null && detalle.getProducto() != null && detalle.getProducto().getCostoBase() != null
+        if (detalle.getCostoUnitario() == null && detalle.getProducto() != null && detalle.getProducto().costoVigente() != null
                 && moneda != null) {
             String monedaProducto = detalle.getProducto().getMoneda().name();
             if (monedaProducto.equals(moneda.name()) || tipoCambio != null) {

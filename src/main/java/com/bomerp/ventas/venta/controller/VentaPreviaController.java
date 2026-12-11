@@ -12,7 +12,8 @@ public class VentaPreviaController {
 
     @PostMapping
     public VentaService.ResumenVentaPrevia resumen(@Valid @RequestBody VentaController.VentaDirectaRequest solicitud) {
+        com.bomerp.ventas.tributos.TrabajoContratado.validar(solicitud.trabajoContratado(),solicitud.clasificacionDetraccion());
         return servicio.resumenDirecta(solicitud.clienteId(), solicitud.items(), solicitud.moneda(),
-                solicitud.tipoCambio(), solicitud.fechaVenta());
+                solicitud.tipoCambio(), solicitud.fechaVenta(), solicitud.clasificacionDetraccion(),solicitud.trabajoContratado());
     }
 }

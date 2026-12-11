@@ -62,6 +62,9 @@ public record EstadoSunatVentaDTO(Long ventaId, Documento comprobante, Documento
         }
 
         static Documento de(Comprobante c) {
+            if (c.esImportado()) return new Documento(c.getId(),c.getSerie()+"-"+Integer.parseInt(c.getNumero()),c.estadoParaMostrar(),null,
+                c.getVenta()!=null&&!c.getVenta().esImportada()?"XML del portal vinculado. Aceptación SUNAT sin verificar. No se reenvía desde SGE-JD.":"Comprobante anterior importado. No se reenvía. La aceptación de SUNAT no se verifica al importar el XML.",0,
+                c.getEnvio().getXmlFirmado()!=null,false,false,false,false,null,false);
             boolean ventaActiva = c.getVenta() == null || c.getVenta().getEstado() != Venta.EstadoVenta.ANULADA;
             boolean fueraDePlazo = c.fueraDePlazo(java.time.LocalDate.now());
             return de(c.getId(), c.getSerie(), c.getNumero(), c.getEstadoSunat(), c.getEnvio(), c.rechazoDefinitivo(),

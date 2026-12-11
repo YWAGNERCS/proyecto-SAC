@@ -17,6 +17,9 @@ import lombok.Setter;
 @NoArgsConstructor
 public class Categoria {
 
+    @Column(name = "clave_importacion", length = 64, unique = true)
+    private String claveImportacion;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -33,5 +36,9 @@ public class Categoria {
     public Categoria(String nombre, String descripcion) {
         this.nombre = nombre;
         this.descripcion = descripcion;
+    }
+    @PreUpdate
+    private void actualizarClaveImportacion() {
+        if (claveImportacion != null) claveImportacion = com.bomerp.catalogo.ClaveCatalogo.hash(nombre);
     }
 }

@@ -138,7 +138,13 @@ public class ProductoService {
         producto.setDescripcion(dto.descripcion());
         producto.setCategoria(categoria);
         producto.setClasificacionDetraccion(producto.esServicio() ? dto.clasificacionDetraccion() : null);
-        producto.setCostoBase(dto.costoBase());
+        if (dto.costoBase() == null && dto.precioVentaFijo() == null)
+            throw new ReglaNegocioException("Indique el costo base o un precio de venta fijo.");
+        if (dto.precioVentaFijo() != null && (dto.precioVentaFijo().scale() > 2 || dto.precioVentaFijo().precision() - dto.precioVentaFijo().scale() > 10))
+            throw new ReglaNegocioException("El precio fijo admite hasta 10 enteros y 2 decimales.");
+        producto.setPrecioVentaFijo(dto.precioVentaFijo());
+        producto.setCostoPendiente(dto.costoBase() == null);
+        producto.setCostoBase(dto.costoBase() == null ? java.math.BigDecimal.ZERO : dto.costoBase());
         producto.setMargenPorcentaje(dto.margenPorcentaje());
         producto.setMoneda(dto.moneda());
         producto.setStockActual(dto.stockActual() != null ? dto.stockActual() : 0);

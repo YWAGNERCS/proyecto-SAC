@@ -18,6 +18,17 @@ class ClienteRetencionFueraDeAlcanceTest {
         c.setRuc("20000000001"); c.setNombreORazonSocial("Cliente demo"); return c;
     }
     @Test
+    void guardaPersonaConNegocioConRucYDetectaDuplicados() {
+        Cliente nuevo=cliente(); nuevo.setTipo(Cliente.TipoCliente.PERSONA_CON_NEGOCIO);
+        nuevo.setRuc("10737095821");
+        when(repositorio.save(any())).thenAnswer(i->i.getArgument(0));
+        assertThat(servicio.guardar(nuevo).getRuc()).isEqualTo("10737095821");
+        when(repositorio.existsByRuc("10737095821")).thenReturn(true);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> servicio.guardar(nuevo))
+                .hasMessageContaining("Ya existe un cliente con el RUC");
+    }
+
+    @Test
     void noPermiteActivarRetencionEnUnaFichaNuevaNiDesdeLaApi() {
         Cliente nuevo=cliente(); nuevo.setAgenteRetencion(true);
         when(repositorio.save(any())).thenAnswer(i->i.getArgument(0));

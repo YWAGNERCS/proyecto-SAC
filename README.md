@@ -237,3 +237,13 @@ La identidad no es un paquete: vive en **Keycloak** (`keycloak/`), y el backend 
 ## Validación local del 02/12/2026
 
 Se corrigieron los hallazgos H01–H17 de la auditoría local. La matriz de antes/después, comandos y límites está en [Correcciones de auditoría](docs/CORRECCIONES_AUDITORIA_2026-12-02.md). Los resultados son de la copia de trabajo; no implican publicación ni despliegue remoto.
+
+## Emisión de comprobantes desde Ventas
+
+Registrar o convertir una venta guarda la operación y sus movimientos comerciales. No crea comprobante ni consume correlativo. Tampoco se emiten automáticamente las ventas que esperan datos del emisor. Los reintentos de comprobantes ya autorizados se mantienen.
+
+- Desde el detalle de la venta, **Enviar a SUNAT desde SGE-JD** obtiene una revisión actual del servidor y requiere confirmación explícita del ambiente. Se pueden corregir nombre del receptor, dirección y descripciones. Los datos económicos y el RUC/DNI conservan los de la venta. La revisión utiliza una huella y bloqueo de la venta para impedir envíos con datos desactualizados o duplicados.
+- **Emitir en el portal SUNAT** reserva el canal `PORTAL` en la venta. Bloquea la emisión desde SGE-JD mientras se completa o vincula el documento externo. Cambiar de canal requiere declarar expresamente que no se emitió en el portal.
+- **Vincular comprobante emitido** valida el XML UBL 2.1 original y lo asocia a la venta existente. Comprueba emisor, receptor, moneda, productos e importes por línea, detracción y cuotas. No crea otra venta, no mueve stock ni registra pagos. El estado `PORTAL` significa XML vinculado con aceptación SUNAT sin verificar. Nunca se reenvía ni genera notas o un PDF sustituto desde SGE-JD.
+
+En desarrollo, Hibernate actualiza la columna nullable `VENTAS.CANAL_EMISION`. En producción, ejecutar [migracion_canal_emision.sql](scripts/prod/migracion_canal_emision.sql) antes de iniciar con `ddl-auto=validate`. El esquema de instalación nueva incluye la columna.

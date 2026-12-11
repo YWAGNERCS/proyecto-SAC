@@ -97,8 +97,16 @@ public final class OrdenDTO {
             @NotNull(message = "Indique si es al contado o a crédito") Venta.TipoPago tipoPago,
             Integer diasCredito,
             Venta.Moneda moneda,
-            BigDecimal tipoCambio
-    ) {}
+            BigDecimal tipoCambio,
+            com.bomerp.catalogo.producto.entity.ClasificacionDetraccion clasificacionDetraccion,
+            com.bomerp.ventas.tributos.TrabajoContratado trabajoContratado,
+            String ambienteConfirmado
+    ) {
+        public Facturacion(List<ItemFactura> items, Venta.TipoPago tipoPago, Integer diasCredito,
+                           Venta.Moneda moneda, BigDecimal tipoCambio) {
+            this(items,tipoPago,diasCredito,moneda,tipoCambio,null,null,null);
+        }
+    }
 
     public record MaterialResponse(Long productoId, String productoNombre, int cantidad, BigDecimal costoUnitario, String moneda) {}
 

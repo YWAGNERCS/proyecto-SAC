@@ -84,4 +84,24 @@ class VentaResumenPrevioTest {
         assertThatThrownBy(this::consultar).isInstanceOf(ReglaNegocioException.class).hasMessageContaining("Clasifique");
         verifyNoInteractions(repositorio,eventos);
     }
+    @Test void elResumenGuiadoDeAireAcondicionadoReemplazaLaClasificacionGenericaDelCatalogo() {
+        var r=servicio.resumenDirecta(1L,List.of(new VentaService.ItemVentaDTO(2L,1,BigDecimal.ZERO)),
+                Venta.Moneda.SOLES,null,null,ClasificacionDetraccion.CONSTRUCCION,TrabajoContratado.MANTENIMIENTO_AIRE_ACONDICIONADO);
+        assertThat(r.porcentaje()).isEqualByComparingTo("4");
+        assertThat(r.detraccion()).isEqualByComparingTo("118");
+        assertThat(r.pagoJD()).isEqualByComparingTo("2832");
+        verifyNoInteractions(repositorio,eventos);
+    }
+    @Test void elResumenDistingueLaVentaConInstalacionAccesoriaDelTrabajoIntegral() {
+        var equipo=new Producto();equipo.setTipoProducto(Producto.TipoProducto.EQUIPO);equipo.setMoneda(Producto.Moneda.SOLES);
+        equipo.setNombre("Equipo nuevo");equipo.setCostoBase(new BigDecimal("1875"));equipo.setMargenPorcentaje(BigDecimal.ZERO);
+        producto.setCostoBase(new BigDecimal("350"));when(productos.obtenerPorId(3L)).thenReturn(equipo);
+        var items=List.of(new VentaService.ItemVentaDTO(3L,1,BigDecimal.ZERO),new VentaService.ItemVentaDTO(2L,1,BigDecimal.ZERO));
+        var venta=servicio.resumenDirecta(1L,items,Venta.Moneda.SOLES,null,null,ClasificacionDetraccion.NO_SUJETO,TrabajoContratado.VENTA_CON_INSTALACION_ACCESORIA);
+        assertThat(venta.total()).isEqualByComparingTo("2625.50");assertThat(venta.detraccion()).isNull();
+        assertThat(venta.pagoJD()).isEqualByComparingTo("2625.50");
+        var obra=servicio.resumenDirecta(1L,items,Venta.Moneda.SOLES,null,null,ClasificacionDetraccion.CONSTRUCCION,TrabajoContratado.INSTALACION);
+        assertThat(obra.detraccion()).isEqualByComparingTo("105.00");assertThat(obra.pagoJD()).isEqualByComparingTo("2520.50");
+        verifyNoInteractions(repositorio,eventos);
+    }
 }

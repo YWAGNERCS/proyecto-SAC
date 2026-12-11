@@ -38,7 +38,7 @@ public record ProformaResponseDTO(
             BigDecimal precioCatalogo,
             String precioEditadoPor,
             String motivoPrecio,
-            String ambiente, String unidadMedida, String descripcionAmpliada
+            String ambiente, String unidadMedida, String descripcionAmpliada, String tipoProducto
     ) {}
 
     public static ProformaResponseDTO desdeEntidad(Proforma c) {
@@ -52,7 +52,7 @@ public record ProformaResponseDTO(
                         i.getProducto().requiereMantenimiento(),
                         i.getPrecioCatalogo(),
                         i.getPrecioEditadoPor(),
-                        i.getMotivoPrecio(),i.getAmbiente(),i.getUnidadMedida(),i.descripcionParaCotizacion()))
+                        i.getMotivoPrecio(),i.getAmbiente(),i.getUnidadMedida(),i.descripcionParaCotizacion(),i.getProducto().getTipoProducto().name()))
                 .toList();
 
         return new ProformaResponseDTO(
