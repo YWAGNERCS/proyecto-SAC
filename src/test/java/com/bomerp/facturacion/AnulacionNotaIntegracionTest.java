@@ -31,6 +31,7 @@ class AnulacionNotaIntegracionTest {
     @Autowired ClienteRepository clientes;@Autowired ProductoRepository productos;@Autowired VentaService ventas;
     @Autowired ComprobanteRepository comprobantes;@Autowired NotaCreditoRepository notas;@Autowired NotaCreditoPdfService pdf;
     @Autowired DevolucionService devoluciones;@Autowired CobranzaService cobranza;
+    @Autowired com.bomerp.facturacion.facturacion.service.FacturacionService facturacion;
     @MockitoBean OseClient ose;@MockitoBean KeycloakAdminClient keycloak;
     @Test void emitirElModelo022ConservaCuentaMedioImporteYCredito() {
         var c=new Cliente();c.setTipo(Cliente.TipoCliente.EMPRESA);c.setNombreORazonSocial("Cliente prueba modelo 022");c.setRuc("20100066603");clientes.save(c);
@@ -38,7 +39,7 @@ class AnulacionNotaIntegracionTest {
         p.setClasificacionDetraccion(com.bomerp.catalogo.producto.entity.ClasificacionDetraccion.OTROS_SERVICIOS_EMPRESARIALES);
         p.setCostoBase(new BigDecimal("720"));p.setMargenPorcentaje(BigDecimal.ZERO);p.setMoneda(Producto.Moneda.SOLES);productos.save(p);
         var v=ventas.registrarVentaDirecta(c.getId(),List.of(new VentaService.ItemVentaDTO(p.getId(),1,BigDecimal.ZERO)),Venta.TipoPago.CREDITO,61,Venta.Moneda.SOLES,new BigDecimal("3.75"),"prueba","prueba",null);
-        var emitido=comprobantes.findByVentaIdAndReemplazadoFalse(v.id()).orElseThrow();
+        var emitido=facturacion.emitirComprobanteParaVenta(v.id());
         assertThat(emitido.getMedioPagoDetraccion()).isEqualTo("003");assertThat(emitido.getCuentaDetraccionesEmision()).isEqualTo("BN-PRUEBA-022");
         assertThat(emitido.getVenta().getCodigoDetraccion()).isEqualTo("022");assertThat(emitido.getTotal()).isEqualByComparingTo("849.60");
         assertThat(emitido.getVenta().getMontoDeduccion()).isEqualByComparingTo("102.00");
@@ -49,7 +50,7 @@ class AnulacionNotaIntegracionTest {
         var c=new Cliente();c.setTipo(Cliente.TipoCliente.EMPRESA);c.setNombreORazonSocial("Cliente prueba nota");c.setRuc("20100066603");clientes.save(c);
         var p=new Producto();p.setNombre("Material prueba nota");p.setSector(Producto.Sector.MATERIAL_SERVICIO);p.setCostoBase(new BigDecimal("100"));p.setMargenPorcentaje(BigDecimal.ZERO);p.setMoneda(Producto.Moneda.SOLES);p.setStockActual(10);productos.save(p);
         var v=ventas.registrarVentaDirecta(c.getId(),List.of(new VentaService.ItemVentaDTO(p.getId(),2,BigDecimal.ZERO)),Venta.TipoPago.CONTADO,null,Venta.Moneda.SOLES,new BigDecimal("3.75"),"prueba","prueba",null);
-        var original=comprobantes.findByVentaIdAndReemplazadoFalse(v.id()).orElseThrow();original.setEstadoSunat(Comprobante.EstadoSunat.ACEPTADO);original.registrarAmbiente(Comprobante.AmbienteEmision.PRODUCCION);comprobantes.saveAndFlush(original);
+        var original=facturacion.emitirComprobanteParaVenta(v.id());original.setEstadoSunat(Comprobante.EstadoSunat.ACEPTADO);original.registrarAmbiente(Comprobante.AmbienteEmision.PRODUCCION);comprobantes.saveAndFlush(original);
         assertThat(productos.findById(p.getId()).orElseThrow().getStockActual()).isEqualTo(8);
         ventas.anular(v.id(),"Anulación pedida por el cliente","prueba");
         assertThat(productos.findById(p.getId()).orElseThrow().getStockActual()).isEqualTo(10);

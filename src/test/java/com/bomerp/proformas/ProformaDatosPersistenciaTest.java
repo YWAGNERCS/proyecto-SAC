@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.*;
 @Transactional
 @org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 class ProformaDatosPersistenciaTest {
-    @Autowired com.bomerp.ventas.tributos.TasasDetraccionService tasas;
+    @Autowired com.bomerp.tributacion.TasasDetraccionService tasas;
     @Autowired org.springframework.test.web.servlet.MockMvc mvc;
     @Autowired ProformaService servicio;
     @Autowired ProformaRepository proformas;
@@ -79,7 +79,7 @@ class ProformaDatosPersistenciaTest {
         var creada=servicio.crear(solicitud);em.flush();em.clear();
         assertThat(servicio.listar(null,cliente.getId()).getFirst().cotizacion().clasificacionDetraccion()).isEqualTo(clase);
         assertThat(servicio.listar(null,cliente.getId()).getFirst().cotizacion().porcentajeDetraccion()).isEqualByComparingTo("4");
-        var nuevas=tasas.listar().stream().map(t->new com.bomerp.ventas.tributos.TasasDetraccionService.Cambio(t.clasificacion(),
+        var nuevas=tasas.listar().stream().map(t->new com.bomerp.tributacion.TasasDetraccionService.Cambio(t.clasificacion(),
                 t.clasificacion()==clase?new BigDecimal("6"):t.porcentaje(),t.version())).toList();
         tasas.guardar(nuevas,"admin-prueba");
         assertThat(tasas.porcentaje(clase)).isEqualByComparingTo("6");

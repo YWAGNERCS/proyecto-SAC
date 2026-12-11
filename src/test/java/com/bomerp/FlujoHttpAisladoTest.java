@@ -70,6 +70,7 @@ class FlujoHttpAisladoTest {
 
     @BeforeEach
     void preparar() throws Exception {
+        org.mockito.Mockito.when(sunat.ambiente()).thenReturn(com.bomerp.facturacion.comprobante.entity.Comprobante.AmbienteEmision.SIMULADO);
         clienteId = ((Number) JsonPath.read(ok("POST", API + "/clientes", """
                 {"tipo":"PERSONA_NATURAL","dni":"87654321","nombreORazonSocial":"Cliente HTTP aislado"}
                 """), "$.id")).longValue();
@@ -121,6 +122,21 @@ class FlujoHttpAisladoTest {
                 .andReturn().getResponse().getContentAsString();
     }
 
+    @Autowired private tools.jackson.databind.ObjectMapper mapper;
+
+    private long emitirTrasRevision(long ventaId) throws Exception {
+        assertThat(comprobantes.findByVentaIdAndReemplazadoFalse(ventaId)).isEmpty();
+        String revision = ok("GET", API + "/facturacion/ventas/" + ventaId + "/revision", null);
+        List<Map<String,Object>> lineas = JsonPath.read(revision, "$.lineas");
+        String direccion = JsonPath.read(revision, "$.direccion");
+        var confirmacion = Map.of("huella", JsonPath.read(revision, "$.huella"),
+                "ambiente", JsonPath.read(revision, "$.ambiente"),
+                "cliente", JsonPath.read(revision, "$.cliente"), "direccion", direccion == null ? "" : direccion,
+                "lineas", lineas.stream().map(l -> Map.of("id",l.get("id"),"descripcion",l.get("descripcion"))).toList());
+        String emitido = ok("POST", API + "/facturacion/emitir/" + ventaId, mapper.writeValueAsString(confirmacion));
+        return ((Number) JsonPath.read(emitido, "$.id")).longValue();
+    }
+
     private Long crearProducto(String nombre, String tipo, Integer stock) throws Exception {
         String json = ok("POST", API + "/productos", """
                 {"nombre": "%s", "categoriaId": %d, "tipoProducto": "%s", "areaId": %d, "mantenimientoPreventivo": %s, "costoBase": 1000.00,
@@ -156,7 +172,7 @@ class FlujoHttpAisladoTest {
         // 3. Venta a crédito desde la proforma, con la rutina del botón "Implementar rutinas de mantenimiento"
         String venta = ok("POST", API + "/ventas/desde-proforma/" + proformaId + "?tipoPago=CREDITO&diasCredito=30",
                 """
-                {"rutinaMantenimiento": {"frecuenciaMeses": 3, "visitas": 4, "primeraVisita": null},
+                {"trabajoContratado":"SOLO_BIENES","clasificacionDetraccion":"NO_SUJETO","rutinaMantenimiento": {"frecuenciaMeses": 3, "visitas": 4, "primeraVisita": null},
                  "cuotas":[{"vencimiento":"%s","monto":2832.00},{"vencimiento":"%s","monto":2832.00}]}
                 """.formatted(LocalDate.now().plusDays(30), LocalDate.now().plusDays(60)));
         long ventaId = ((Number) JsonPath.read(venta, "$.id")).longValue();
@@ -174,7 +190,8 @@ class FlujoHttpAisladoTest {
         assertThat((List<?>) JsonPath.read(cuentas, "$[0].cuotas")).hasSize(2);
         assertThat(new BigDecimal(JsonPath.read(detalle, "$.importeVigente").toString())).isEqualByComparingTo(total);
 
-        // 4. Facturación escuchó el evento: comprobante emitido, pendiente de envío a SUNAT
+        // 4. Registrar no emite: se revisa y confirma explícitamente por HTTP.
+        emitirTrasRevision(ventaId);
         String estados = ok("GET", API + "/facturacion/estados?ventaIds=" + ventaId, null);
         assertThat((String) JsonPath.read(estados, "$[0].comprobante.estado")).isEqualTo("PENDIENTE");
 
@@ -257,12 +274,12 @@ class FlujoHttpAisladoTest {
     void contadoDevolucionParcialYReembolsoSinDuplicados() throws Exception {
         long material = crearProducto("Material devolución HTTP", "MATERIAL", 10);
         String venta = ok("POST", API + "/ventas/directa", """
-                {"clienteId":%d,"moneda":"SOLES","tipoPago":"CONTADO",
+                {"clienteId":%d,"moneda":"SOLES","tipoPago":"CONTADO","trabajoContratado":"SOLO_BIENES","clasificacionDetraccion":"NO_SUJETO",
                  "items":[{"productoId":%d,"cantidad":2}]}
                 """.formatted(clienteId, material));
         long ventaId = ((Number) JsonPath.read(venta, "$.id")).longValue();
         ventaDeLaPrueba = ventaId;
-        long comprobanteId = ((Number) JsonPath.read(venta, "$.comprobanteId")).longValue();
+        long comprobanteId = emitirTrasRevision(ventaId);
         long lineaId = ((Number) JsonPath.read(venta, "$.detalles[0].detalleId")).longValue();
         // Simula únicamente la aceptación externa; todo el recorrido de negocio usa las API.
         comprobantes.findById(comprobanteId).orElseThrow().setEstadoSunat(

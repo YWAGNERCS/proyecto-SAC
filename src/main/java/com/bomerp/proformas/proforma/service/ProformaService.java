@@ -36,8 +36,7 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @Transactional
 public class ProformaService {
-    @Autowired(required=false)
-    private com.bomerp.ventas.tributos.TasasDetraccionService tasasDetraccion;
+    private final com.bomerp.tributacion.TasasDetraccionService tasasDetraccion;
 
     private final ProformaRepository proformaRepository;
     private final ClienteService clienteService;
@@ -66,7 +65,8 @@ public class ProformaService {
                               com.bomerp.seguridad.acceso.AccesoUsuario acceso,
                               org.springframework.transaction.PlatformTransactionManager txManager,
                               EmpresaProperties empresa,
-                              ConfiguracionEmpresaService configuracionEmpresaService) {
+                              ConfiguracionEmpresaService configuracionEmpresaService,
+                              com.bomerp.tributacion.TasasDetraccionService tasasDetraccion) {
         this.soloLectura = new org.springframework.transaction.support.TransactionTemplate(txManager);
         this.soloLectura.setReadOnly(true);
         this.escritura = new org.springframework.transaction.support.TransactionTemplate(txManager);
@@ -81,6 +81,7 @@ public class ProformaService {
         this.acceso = acceso;
         this.empresa = empresa;
         this.configuracionEmpresaService = configuracionEmpresaService;
+        this.tasasDetraccion = tasasDetraccion;
     }
 
     public ProformaService(ProformaRepository proformaRepository,
@@ -95,7 +96,7 @@ public class ProformaService {
                               org.springframework.transaction.PlatformTransactionManager txManager,
                               EmpresaProperties empresa) {
         this(proformaRepository, clienteService, productoService, notificadorWhatsApp, notificadorCorreo,
-                generadorPdfService, tipoCambioService, topeDescuentoService, acceso, txManager, empresa, null);
+                generadorPdfService, tipoCambioService, topeDescuentoService, acceso, txManager, empresa, null, null);
     }
 
     /** Lista para el controller: el DTO lee los ítems (LAZY), así que se arma dentro de la transacción. */

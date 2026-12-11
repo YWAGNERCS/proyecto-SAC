@@ -1,4 +1,4 @@
-package com.bomerp.ventas.tributos;
+package com.bomerp.tributacion;
 
 import com.bomerp.catalogo.producto.entity.ClasificacionDetraccion;
 import com.bomerp.config.ReglaNegocioException;

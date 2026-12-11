@@ -48,6 +48,7 @@ class ProformaCondicionesPdfTest {
         proforma.getCliente().setRuc(null);
         proforma.getCliente().setDni("12345678");
         Producto servicio = new Producto();
+        servicio.setSector(Producto.Sector.SERVICIO);
         servicio.setNombre("Refrigeración");
         proforma.agregarItem(new ItemProforma(servicio, 1, new BigDecimal("920.00"), BigDecimal.ZERO));
         proforma.setCondicionesPago("60 % de adelanto y 40 % a la entrega.\nSaldo a 60 días desde la factura.");

@@ -27,7 +27,7 @@ class ProformaDatosCotizacionTest {
         var cliente=new Cliente();cliente.setNombreORazonSocial("CLIENTE DE DEMOSTRACIÓN");cliente.setRuc("20000000001");
         var p=new Proforma();p.setId(1L);p.setCliente(cliente);p.setMoneda(Proforma.Moneda.SOLES);p.setFechaVencimiento(p.getFechaEmision().plusDays(5));
         p.setCotizacion(datos(imagen).aEntidad());p.setCondicionesPago("60 % de adelanto y 40 % al terminar el servicio.");
-        var producto=new Producto();producto.setNombre("Mantenimiento preventivo de aire acondicionado");producto.setDescripcion("Descripción del catálogo");
+        var producto=new Producto();producto.setSector(Producto.Sector.SERVICIO);producto.setNombre("Mantenimiento preventivo de aire acondicionado");producto.setDescripcion("Descripción del catálogo");
         for(String ambiente:java.util.List.of("Oficina 1","Oficina 2")) {
             var item=new ItemProforma(producto,3,new BigDecimal("260"));item.setNombreCotizado(producto.getNombre());
             item.setAmbiente(ambiente);item.setUnidadMedida("Unid.");item.setDescripcionAmpliada("Equipo tipo split pared.");p.agregarItem(item);

@@ -1,4 +1,5 @@
 package com.bomerp.ventas.tributos;
+import com.bomerp.tributacion.TasasDetraccionService;
 
 import com.bomerp.clientes.general.integration.Cliente;
 import com.bomerp.catalogo.producto.entity.ClasificacionDetraccion;

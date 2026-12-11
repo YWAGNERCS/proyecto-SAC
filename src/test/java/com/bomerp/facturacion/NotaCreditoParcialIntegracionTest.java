@@ -44,7 +44,7 @@ class NotaCreditoParcialIntegracionTest {
   var p=new Producto();p.setNombre("Material devolución prueba");p.setSector(Producto.Sector.MATERIAL_SERVICIO);p.setStockActual(10);p.setStockMinimo(0);
   p.setCostoBase(new BigDecimal("100"));p.setMargenPorcentaje(BigDecimal.ZERO);p.setMoneda(Producto.Moneda.SOLES);productos.save(p);
   var v=ventas.registrarVentaDirecta(c.getId(),List.of(new VentaService.ItemVentaDTO(p.getId(),4,new BigDecimal("10"))),pago,30,Venta.Moneda.SOLES,null,"prueba","prueba",null);
-  var original=comprobantes.findByVentaIdAndReemplazadoFalse(v.id()).orElseThrow();original.setEstadoSunat(Comprobante.EstadoSunat.ACEPTADO);
+  var original=facturacion.emitirComprobanteParaVenta(v.id());original.setEstadoSunat(Comprobante.EstadoSunat.ACEPTADO);
   return original;
  }
  NotaCreditoParcialRequest request(Long linea,int cantidad,boolean stock) {
@@ -202,7 +202,7 @@ class NotaCreditoParcialIntegracionTest {
   var plan=java.util.List.of(new com.bomerp.ventas.venta.entity.CuotaCredito(fecha.plusDays(30),new BigDecimal("212.40")),new com.bomerp.ventas.venta.entity.CuotaCredito(fecha.plusDays(60),new BigDecimal("212.40")));
   var p=c.getVenta().getDetalles().get(0).getProducto();
   var respuesta=ventas.registrarVentaDirecta(c.getVenta().getCliente().getId(),List.of(new VentaService.ItemVentaDTO(p.getId(),4,new BigDecimal("10"))),Venta.TipoPago.CREDITO,30,Venta.Moneda.SOLES,new BigDecimal("3.75"),"prueba","prueba",null,null,plan);
-  var emitida=comprobantes.findByVentaIdAndReemplazadoFalse(respuesta.id()).orElseThrow();
+  var emitida=facturacion.emitirComprobanteParaVenta(respuesta.id());
   assertThat(emitida.getVenta().getCuotas()).hasSize(2);
   var cuenta=cobranza.porCobrar(c.getVenta().getCliente().getId()).stream().filter(x->x.ventaId().equals(respuesta.id())).findFirst().orElseThrow();
   assertThat(cuenta.cuotas()).hasSize(2);assertThat(cuenta.fechaLimitePago()).isEqualTo(fecha.plusDays(30));
@@ -212,7 +212,7 @@ class NotaCreditoParcialIntegracionTest {
   var aire=new Producto();aire.setNombre("Aire acondicionado de prueba");aire.setSector(Producto.Sector.MATERIAL_SERVICIO);aire.setStockActual(10);aire.setCostoBase(new BigDecimal("1800"));aire.setMargenPorcentaje(BigDecimal.ZERO);aire.setMoneda(Producto.Moneda.SOLES);productos.save(aire);
   var aislante=new Producto();aislante.setNombre("Aislamiento de prueba");aislante.setSector(Producto.Sector.MATERIAL_SERVICIO);aislante.setStockActual(10);aislante.setCostoBase(new BigDecimal("13"));aislante.setMargenPorcentaje(BigDecimal.ZERO);aislante.setMoneda(Producto.Moneda.SOLES);productos.save(aislante);
   var venta=ventas.registrarVentaDirecta(cliente.getId(),List.of(new VentaService.ItemVentaDTO(aire.getId(),1,BigDecimal.ZERO),new VentaService.ItemVentaDTO(aislante.getId(),1,BigDecimal.ZERO)),Venta.TipoPago.CREDITO,30,Venta.Moneda.SOLES,new BigDecimal("3.75"),"prueba","prueba",null);
-  var c=comprobantes.findByVentaIdAndReemplazadoFalse(venta.id()).orElseThrow();c.setEstadoSunat(Comprobante.EstadoSunat.ACEPTADO);
+  var c=facturacion.emitirComprobanteParaVenta(venta.id());c.setEstadoSunat(Comprobante.EstadoSunat.ACEPTADO);
   var linea=c.getVenta().getDetalles().stream().filter(d->d.getProducto().getId().equals(aislante.getId())).findFirst().orElseThrow();
   facturacion.emitirNotaParcial(c.getId(),request(linea.getId(),1,true),"lucy");
   var antes=ventas.listar(null,null,null,cliente.getId()).get(0);

@@ -1,4 +1,5 @@
 package com.bomerp.ventas.tributos;
+import com.bomerp.tributacion.*;
 import com.bomerp.catalogo.producto.entity.ClasificacionDetraccion;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
