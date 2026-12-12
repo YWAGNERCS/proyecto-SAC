@@ -10,6 +10,15 @@ import java.util.Collection;
 import java.util.List;
 
 public interface CobroRepository extends JpaRepository<Cobro, Long> {
+    @Query("""
+            SELECT COALESCE(SUM(d.monto), 0) FROM Abono d
+            WHERE d.venta.id = :ventaId AND d.cobro.fecha <= :fecha
+              AND d.cobro.estado = com.bomerp.cobranza.cobro.entity.Cobro.Estado.VIGENTE
+              AND d.cobro.metodoPago NOT IN (com.bomerp.cobranza.cobro.entity.Cobro.MetodoPago.DETRACCION,
+                                           com.bomerp.cobranza.cobro.entity.Cobro.MetodoPago.RETENCION)
+            """)
+    BigDecimal totalDirectoHasta(@Param("ventaId") Long ventaId, @Param("fecha") java.time.LocalDate fecha);
+
     /** Incluye anulados: un cobro corregido no reactiva un contado implícito. */
     @Query("""
             SELECT DISTINCT d.venta.id FROM Abono d WHERE d.venta.id IN :ventaIds

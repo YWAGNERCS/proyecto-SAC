@@ -354,6 +354,39 @@ class FacturaDetraccionCreditoTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"302.00,604.00,2","350.25,555.75,2","906.00,0.00,0"})
+    void pagosPreviosReducenSoloElCreditoYElPdfConservaLoEmitido(String pagado,String pendiente,int cantidad) throws Exception {
+        var c=factura("SOLES","CONSTRUCCION","CREDITO");var v=c.getVenta();
+        v.setFechaVenta(LocalDate.now());c.setFechaEmision(LocalDate.now());
+        var producto=v.getDetalles().getFirst().getProducto();v.getDetalles().clear();
+        v.agregarDetalle(new DetalleVenta(producto,4,new BigDecimal("200")));
+        v.setMontoDeduccion(new BigDecimal("38"));v.setMontoDetraccionSoles(new BigDecimal("38"));
+        v.pactarCuotas(java.util.List.of(
+                new com.bomerp.ventas.venta.entity.CuotaCredito(LocalDate.now().plusDays(1),new BigDecimal("302")),
+                new com.bomerp.ventas.venta.entity.CuotaCredito(LocalDate.now().plusMonths(1),new BigDecimal("302")),
+                new com.bomerp.ventas.venta.entity.CuotaCredito(LocalDate.now().plusMonths(2),new BigDecimal("302"))));
+        c.setTotal(v.calcularTotal());
+        c.fijarCondicionesPago(com.bomerp.facturacion.comprobante.entity.CondicionesPagoEmision.calcular(v,new BigDecimal(pagado),LocalDate.now()));
+        // Un cambio posterior de cobros o del plan comercial no reescribe la factura.
+        v.getCuotas().clear();v.setTipoPago(Venta.TipoPago.CONTADO);
+        byte[] xml=new XmlComprobante(EMPRESA).factura(c,certificado);
+        ValidadorXmlSunat.validar("20000000001-01-F001-1",xml,new BigDecimal("944"));
+        var f=DocumentBuilderFactory.newInstance();f.setNamespaceAware(true);
+        var doc=f.newDocumentBuilder().parse(new ByteArrayInputStream(xml));var xp=XPathFactory.newInstance().newXPath();
+        String credito="//*[local-name()='PaymentTerms'][*[local-name()='PaymentMeansID']='Credito']";
+        assertThat(xp.evaluate("count(//*[local-name()='PaymentMeansID'][starts-with(text(),'Cuota')])",doc)).isEqualTo(""+cantidad);
+        assertThat(new BigDecimal(xp.evaluate("//*[local-name()='LegalMonetaryTotal']/*[local-name()='PayableAmount']",doc))).isEqualByComparingTo("944");
+        assertThat(xp.evaluate("//*[local-name()='PaymentTerms'][*[local-name()='ID']='Detraccion']/*[local-name()='Amount']",doc)).isEqualTo("38.00");
+        if(cantidad>0)assertThat(new BigDecimal(xp.evaluate(credito+"/*[local-name()='Amount']",doc))).isEqualByComparingTo(pendiente);
+        else assertThat(xp.evaluate("count("+credito+")",doc)).isEqualTo("0");
+        verificarFirma(doc);
+        String pdf=texto(new GeneradorPdfFacturacionService(EMPRESA).generarFacturaPdfBytes(c));
+        assertThat(pdf).contains("Pago a JD registrado antes de emitir: S/ "+pagado);
+        if(cantidad>0)assertThat(pdf).contains("Monto neto del crédito: S/ "+pendiente,"Cuota 001","Cuota 002").doesNotContain("Cuota 003");
+        else assertThat(pdf).contains("Forma de pago: Contado").doesNotContain("Cuota 001");
+    }
+
+    @ParameterizedTest
     @CsvSource({"FACTURA,F001,01,SOLES,CONTADO","FACTURA,F001,01,DOLARES,CREDITO","BOLETA,B001,03,SOLES,CONTADO","BOLETA,B001,03,DOLARES,CREDITO"})
     void emisionConDescuentosCantidadesYCuotasMantieneXmlPdfYTotales(String tipo,String serie,String codigo,String moneda,String pago) throws Exception {
         var c=factura(moneda,"NO_SUJETO",pago);c.setTipo(Comprobante.TipoComprobante.valueOf(tipo));c.setSerie(serie);

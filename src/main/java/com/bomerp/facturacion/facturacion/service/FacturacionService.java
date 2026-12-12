@@ -207,6 +207,8 @@ public class FacturacionService implements ComprobantesDeVenta {
         comprobante.setReemplazaA(reemplazaA);
         comprobante.setTotal(venta.calcularTotal());
         comprobante.fijarReceptor(venta.getCliente());
+        comprobante.fijarCondicionesPago(com.bomerp.facturacion.comprobante.entity.CondicionesPagoEmision.calcular(
+                venta,ventaService.pagoDirectoHasta(venta,comprobante.getFechaEmision()),comprobante.getFechaEmision()));
 
         if (venta.getTipoDeduccion() == Venta.TipoDeduccion.DETRACCION) {
             comprobante.setCuentaDetraccionesEmision(cuentaDetracciones != null && !cuentaDetracciones.isBlank()

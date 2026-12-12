@@ -75,7 +75,7 @@ public class GeneradorPdfFacturacionService {
                 fechas.addElement(new Paragraph("TIPO DE CAMBIO: S/ " + comprobante.getVenta().getTipoCambio().setScale(3, java.math.RoundingMode.HALF_UP) + " por US$ 1", normalFont));
             receptor.addCell(fechas); document.add(receptor);
             espacio(document);
-            agregarCondicionesPago(document, comprobante.getVenta(), boldFont, normalFont, smallFont);
+            agregarCondicionesPago(document, comprobante, boldFont, normalFont, smallFont);
 
             // Tabla de Detalles
             PdfPTable table = new PdfPTable(5);
@@ -125,7 +125,7 @@ public class GeneradorPdfFacturacionService {
                 agregarCeldaTotal(totalesTable, nombre + " (" + porcentaje(venta.getPorcentajeDeduccion()) + "):", normalFont);
                 agregarCeldaTotal(totalesTable, dinero(venta, venta.getMontoDeduccion()), normalFont);
                 agregarCeldaTotal(totalesTable, venta.getTipoDeduccion() == Venta.TipoDeduccion.RETENCION
-                        ? "NETO ESTIMADO:" : "PAGO DIRECTO A JD:", boldFont);
+                        ? "NETO ESTIMADO:" : comprobante.getTipoPagoEmision()==null?"PAGO DIRECTO A JD:":"NETO TOTAL A JD:", boldFont);
                 agregarCeldaTotal(totalesTable, dinero(venta, venta.calcularNetoACobrar()), boldFont);
             }
 
@@ -170,18 +170,24 @@ public class GeneradorPdfFacturacionService {
                 + importe.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
     }
 
-    private void agregarCondicionesPago(Document document, Venta venta, Font bold, Font normal, Font small) throws Exception {
+    private void agregarCondicionesPago(Document document, Comprobante comprobante, Font bold, Font normal, Font small) throws Exception {
+        Venta venta=comprobante.getVenta();
+        var condiciones=comprobante.condicionesPago();
         document.add(new Paragraph("CONDICIONES DE PAGO", bold));
-        if (venta.getTipoPago() != Venta.TipoPago.CREDITO) {
+        if(condiciones.pagadoAntes().signum()>0)
+            document.add(new Paragraph("Pago a JD registrado antes de emitir: " + dinero(venta,condiciones.pagadoAntes()),normal));
+        if (condiciones.tipo() != Venta.TipoPago.CREDITO) {
             document.add(new Paragraph("Forma de pago: Contado", normal));
             espacio(document);
             return;
         }
-        document.add(new Paragraph("Forma de pago: Crédito"
-                + (venta.getDiasCredito() != null ? " - Plazo: " + venta.getDiasCredito() + " días" : ""), normal));
-        document.add(new Paragraph("Monto neto del crédito: " + dinero(venta, venta.calcularNetoACobrar()), normal));
+        Long plazo=comprobante.getTipoPagoEmision()==null
+                ? (venta.getDiasCredito()==null?null:venta.getDiasCredito().longValue())
+                : java.time.temporal.ChronoUnit.DAYS.between(comprobante.getFechaEmision(),condiciones.vencimiento());
+        document.add(new Paragraph("Forma de pago: Crédito"+(plazo==null?"":" - Plazo: "+plazo+" días"), normal));
+        document.add(new Paragraph("Monto neto del crédito: " + dinero(venta, condiciones.pendiente()), normal));
         int numero=1;
-        for (var cuota : venta.cuotasPactadas()) {
+        for (var cuota : condiciones.cuotas()) {
             document.add(new Paragraph(String.format("Cuota %03d - Vencimiento: %s - Importe: %s",numero++,
                     DatosComprobantePdf.fecha(cuota.getVencimiento()),dinero(venta,cuota.getMonto())),small));
         }
@@ -219,7 +225,7 @@ public class GeneradorPdfFacturacionService {
             celda.addElement(new Paragraph("Equivalente en la moneda del comprobante: " + dinero(venta, venta.getMontoDeduccion())
                     + " - Tipo de cambio utilizado: S/ " + venta.getTipoCambio(), small));
         }
-        celda.addElement(new Paragraph("Pago directo a JD: " + dinero(venta, venta.calcularNetoACobrar()), bold));
+        celda.addElement(new Paragraph((comprobante.getTipoPagoEmision()==null?"Pago directo a JD: ":"Pago directo total de la operación a JD: ") + dinero(venta, venta.calcularNetoACobrar()), bold));
         celda.addElement(new Paragraph("El depósito en el Banco de la Nación y el pago directo a JD son partes del importe total; "
                 + "la constancia se registra por separado en Cobranza.", small));
         bloque.addCell(celda);

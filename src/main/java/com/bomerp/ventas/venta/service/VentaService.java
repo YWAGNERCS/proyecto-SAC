@@ -81,6 +81,13 @@ public class VentaService {
     public static final int DIAS_FECHA_PASADA = 30;
 
     private final ObjectProvider<VencimientosDeVenta> vencimientos;
+    /** Dinero recibido por JD; excluye constancias y pagos anulados. No cambia la venta. */
+    @Transactional(readOnly=true)
+    public BigDecimal pagoDirectoHasta(Venta venta, LocalDate fecha) {
+        if (venta.getId()==null || vencimientos==null) return BigDecimal.ZERO;
+        var cobros=vencimientos.getIfAvailable();
+        return cobros==null ? BigDecimal.ZERO : cobros.pagoDirectoHasta(venta.getId(),fecha);
+    }
     public VentaService(VentaRepository ventaRepository,
                         ProformaService proformaService,
                         ClienteService clienteService,

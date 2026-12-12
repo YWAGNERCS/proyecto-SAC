@@ -210,6 +210,7 @@ public class EnvioSunatService {
         if (v == null) return;
         org.hibernate.Hibernate.initialize(v);
         org.hibernate.Hibernate.initialize(v.getCuotas());
+        c.condicionesPago().cuotas().size(); // La instantánea se usa fuera de la transacción al firmar.
         org.hibernate.Hibernate.initialize(v.getCliente());
         org.hibernate.Hibernate.initialize(v.getDetalles());
         v.getDetalles().forEach(d -> org.hibernate.Hibernate.initialize(d.getProducto()));

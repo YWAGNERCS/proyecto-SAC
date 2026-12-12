@@ -49,12 +49,14 @@ public class VinculacionPortalController {
                 throw new ReglaNegocioException("La detracción del XML no coincide con la venta.");
         } else if(!"NINGUNA".equals(d.deduccion))throw new ReglaNegocioException("El XML declara una detracción que no corresponde a la venta.");
         if(v.getTipoDeduccion()==Venta.TipoDeduccion.RETENCION)throw new ReglaNegocioException("Las ventas con retención requieren revisión antes de vincular su XML.");
-        if(v.getTipoPago()==Venta.TipoPago.CREDITO){
-            if(d.creditoXml==null||d.creditoXml.compareTo(v.calcularNetoACobrar())!=0||d.cuotas.size()!=v.cuotasPactadas().size())throw new ReglaNegocioException("La forma de pago o las cuotas del XML no coinciden con la venta.");
-            for(int i=0;i<d.cuotas.size();i++)if(!Objects.equals(d.cuotas.get(i).getVencimiento(),v.cuotasPactadas().get(i).getVencimiento())||d.cuotas.get(i).getMonto().compareTo(v.cuotasPactadas().get(i).getMonto())!=0)
+        var condiciones=com.bomerp.facturacion.comprobante.entity.CondicionesPagoEmision.calcular(v,ventas.pagoDirectoHasta(v,d.fecha),d.fecha);
+        if(condiciones.tipo()==Venta.TipoPago.CREDITO){
+            if(d.creditoXml==null||d.creditoXml.compareTo(condiciones.pendiente())!=0||d.cuotas.size()!=condiciones.cuotas().size())throw new ReglaNegocioException("La forma de pago o las cuotas del XML no coinciden con el saldo de la venta a la fecha de emisión.");
+            for(int i=0;i<d.cuotas.size();i++)if(!Objects.equals(d.cuotas.get(i).getVencimiento(),condiciones.cuotas().get(i).getVencimiento())||d.cuotas.get(i).getMonto().compareTo(condiciones.cuotas().get(i).getMonto())!=0)
                 throw new ReglaNegocioException("Revise los importes y vencimientos de las cuotas del XML.");
         } else if(d.creditoXml!=null||!d.cuotas.isEmpty())throw new ReglaNegocioException("El XML declara crédito para una venta al contado.");
         Comprobante c=new Comprobante();c.setVenta(v);c.setImportado(true);c.setSerie(d.serie);c.setNumero(d.numero);c.setFechaEmision(d.fecha);c.setTipo(Comprobante.TipoComprobante.valueOf(d.tipo));c.setTotal(d.total);c.fijarReceptor(v.getCliente());c.setReceptorNombre(d.cliente);
+        c.fijarCondicionesPago(condiciones);
         c.getEnvio().setXmlFirmado(bytes);c.getEnvio().setMensaje("XML del portal vinculado a la venta. Aceptación SUNAT sin verificar. No se reenvía desde SGE-JD.");
         c=facturacion.guardarDelPortal(c);
         com.bomerp.seguridad.acceso.DetalleHistorial.anotar("Vinculó el XML "+d.clave()+" a la venta #"+id+" sin emitir otro comprobante ni modificar stock, pagos o visitas.");

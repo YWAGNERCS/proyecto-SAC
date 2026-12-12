@@ -78,10 +78,12 @@ class XmlComprobante {
                 .cliente(receptor(comprobante))
                 .detalles(detalles(venta.getDetalles()));
 
-        if (venta.getTipoPago() == Venta.TipoPago.CREDITO) {
-            if (venta.getFechaLimitePago() == null) throw new IllegalStateException("La factura a credito requiere fecha de vencimiento.");
+        var condiciones=comprobante.condicionesPago();
+        if (condiciones.tipo() == Venta.TipoPago.CREDITO) {
+            if (condiciones.vencimiento() == null) throw new IllegalStateException("La factura a credito requiere fecha de vencimiento.");
             b.formaDePago(FormaDePago.builder()
-                    .cuotas(venta.cuotasPactadas().stream().map(c -> CuotaDePago.builder().importe(c.getMonto()).fechaPago(c.getVencimiento()).build()).toList())
+                    .total(condiciones.pendiente())
+                    .cuotas(condiciones.cuotas().stream().map(c -> CuotaDePago.builder().importe(c.getMonto()).fechaPago(c.getVencimiento()).build()).toList())
                     .build());
         }
         if (venta.getTipoDeduccion() == Venta.TipoDeduccion.DETRACCION && venta.getMontoDeduccion() != null) {

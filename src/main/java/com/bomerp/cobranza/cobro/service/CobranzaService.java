@@ -40,6 +40,10 @@ import java.util.Set;
 @Slf4j
 public class CobranzaService implements com.bomerp.ventas.venta.service.VencimientosDeVenta {
     @Override @Transactional(readOnly=true)
+    public BigDecimal pagoDirectoHasta(Long ventaId,LocalDate fecha) {
+        return cobroRepository.totalDirectoHasta(ventaId,fecha);
+    }
+    @Override @Transactional(readOnly=true)
     public Map<Long,BigDecimal> pagosDeVentas(List<Venta> ventas) {
         var pagos=cobradoPorVenta(ventas);
         var directos=ventas.isEmpty()?Set.<Long>of():new HashSet<>(cobroRepository.ventasConCobrosDirectos(ventas.stream().map(Venta::getId).toList()));

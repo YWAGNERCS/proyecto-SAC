@@ -72,6 +72,35 @@ public class Comprobante {
     @Column(name = "medio_pago_detraccion", length = 3, updatable = false)
     private String medioPagoDetraccion;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name="tipo_pago_emision",length=10,updatable=false)
+    @lombok.Setter(lombok.AccessLevel.NONE)
+    private Venta.TipoPago tipoPagoEmision;
+
+    @Column(name="neto_pendiente_emision",precision=19,scale=2,updatable=false)
+    @lombok.Setter(lombok.AccessLevel.NONE)
+    private BigDecimal netoPendienteEmision;
+
+    @Column(name="pagado_antes_emision",precision=19,scale=2,updatable=false)
+    @lombok.Setter(lombok.AccessLevel.NONE)
+    private BigDecimal pagadoAntesEmision;
+
+    @ElementCollection
+    @CollectionTable(name="COMPROBANTE_CUOTAS_EMISION",joinColumns=@JoinColumn(name="comprobante_id"))
+    @OrderColumn(name="numero")
+    @lombok.Getter(lombok.AccessLevel.NONE) @lombok.Setter(lombok.AccessLevel.NONE)
+    private java.util.List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotasEmision=new java.util.ArrayList<>();
+
+    public void fijarCondicionesPago(CondicionesPagoEmision condiciones) {
+        if(tipoPagoEmision!=null) throw new IllegalStateException("Las condiciones de pago del comprobante ya están fijadas.");
+        tipoPagoEmision=condiciones.tipo();netoPendienteEmision=condiciones.pendiente();pagadoAntesEmision=condiciones.pagadoAntes();
+        cuotasEmision.addAll(condiciones.cuotas());
+    }
+    public CondicionesPagoEmision condicionesPago() {
+        return tipoPagoEmision==null ? CondicionesPagoEmision.original(venta)
+                : new CondicionesPagoEmision(tipoPagoEmision,netoPendienteEmision,pagadoAntesEmision,cuotasEmision);
+    }
+
     /** Respuesta de SUNAT al último envío (código, mensaje, XML firmado y CDR). */
     @Embedded
     private EnvioSunat envio = new EnvioSunat();

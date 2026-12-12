@@ -25,7 +25,7 @@ public class EmisionManualService {
     public record Cuota(java.time.LocalDate vencimiento,BigDecimal monto) {}
     public record Revision(String huella,String ambiente,String canal,String cliente,String documento,String direccion,
         String moneda,BigDecimal total,BigDecimal deduccion,BigDecimal neto,List<Linea> lineas,String pago,
-        java.time.LocalDate vencimiento,List<Cuota> cuotas,String codigo,BigDecimal deposito,String tipoDeduccion,BigDecimal porcentaje) {}
+        java.time.LocalDate vencimiento,List<Cuota> cuotas,String codigo,BigDecimal deposito,String tipoDeduccion,BigDecimal porcentaje,BigDecimal pagadoAntes) {}
     public record TextoLinea(Long id,String descripcion) {}
     public record Confirmacion(String huella,String ambiente,String cliente,String direccion,List<TextoLinea> lineas) {}
 
@@ -39,14 +39,16 @@ public class EmisionManualService {
     private Revision revision(Venta v){
         exigirPendiente(v);
         var cli=v.getCliente();var ambiente=ose.ambiente();
+        var fecha=java.time.LocalDate.now();
+        var condiciones=com.bomerp.facturacion.comprobante.entity.CondicionesPagoEmision.calcular(v,ventas.pagoDirectoHasta(v,fecha),fecha);
         var datos=new Revision(null,ambiente==null?"NO_CONFIGURADO":ambiente.name(),v.getCanalEmision(),cli.getNombreORazonSocial(),cli.usaRuc()?cli.getRuc():cli.getDni(),cli.getDireccion(),
-            v.getMoneda().name(),v.calcularTotal(),v.getMontoDeduccion(),v.calcularNetoACobrar(),
+            v.getMoneda().name(),v.calcularTotal(),v.getMontoDeduccion(),condiciones.pendiente(),
             v.getDetalles().stream().sorted(Comparator.comparing(com.bomerp.ventas.detalleventa.entity.DetalleVenta::getId)).map(l->new Linea(l.getId(),l.getDescripcion()!=null?l.getDescripcion():l.getProducto().getNombre(),l.getCantidad(),l.getPrecioUnitario(),l.getDescuentoPorcentaje(),l.calcularSubtotalDetalle())).toList(),
-            v.getTipoPago().name(),v.getFechaLimitePago(),v.cuotasPactadas().stream().map(c->new Cuota(c.getVencimiento(),c.getMonto())).toList(),v.getCodigoDetraccion(),v.getMontoDetraccionSoles(),v.getTipoDeduccion().name(),v.getPorcentajeDeduccion());
+            condiciones.tipo().name(),condiciones.vencimiento(),condiciones.cuotas().stream().map(c->new Cuota(c.getVencimiento(),c.getMonto())).toList(),v.getCodigoDetraccion(),v.getMontoDetraccionSoles(),v.getTipoDeduccion().name(),v.getPorcentajeDeduccion(),condiciones.pagadoAntes());
         String huella;
         try{huella=HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(mapper.writeValueAsBytes(datos)));}
         catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
-        return new Revision(huella,datos.ambiente(),datos.canal(),datos.cliente(),datos.documento(),datos.direccion(),datos.moneda(),datos.total(),datos.deduccion(),datos.neto(),datos.lineas(),datos.pago(),datos.vencimiento(),datos.cuotas(),datos.codigo(),datos.deposito(),datos.tipoDeduccion(),datos.porcentaje());
+        return new Revision(huella,datos.ambiente(),datos.canal(),datos.cliente(),datos.documento(),datos.direccion(),datos.moneda(),datos.total(),datos.deduccion(),datos.neto(),datos.lineas(),datos.pago(),datos.vencimiento(),datos.cuotas(),datos.codigo(),datos.deposito(),datos.tipoDeduccion(),datos.porcentaje(),datos.pagadoAntes());
     }
     @Transactional
     public ComprobanteResponseDTO confirmar(Long id,Confirmacion pedido){

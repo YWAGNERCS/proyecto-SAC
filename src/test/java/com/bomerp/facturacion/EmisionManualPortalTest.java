@@ -35,11 +35,29 @@ class EmisionManualPortalTest {
     @Autowired VinculacionPortalController portal;@Autowired CobranzaService cobros;
     @MockitoBean OseClient ose;@MockitoBean KeycloakAdminClient keycloak;
     @Autowired org.springframework.test.web.servlet.MockMvc http;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transacciones;
     @BeforeEach void preparar(){when(ose.ambiente()).thenReturn(Comprobante.AmbienteEmision.SIMULADO);}
-    Long venta(){
+    Long venta(){return venta(1);}
+    Long venta(int cantidad){
         Cliente c=new Cliente();c.setNombreORazonSocial("Cliente "+UUID.randomUUID());c.setTipo(Cliente.TipoCliente.EMPRESA);c.setRuc("20987654321");c.setDireccion("Dirección original");c=clientes.saveAndFlush(c);
         Producto p=new Producto();p.setNombre("Material "+UUID.randomUUID());p.setSector(Producto.Sector.MATERIAL_SERVICIO);p.setTipoProducto(Producto.TipoProducto.MATERIAL);p.setMoneda(Producto.Moneda.SOLES);p.setCostoBase(new BigDecimal("100"));p.setMargenPorcentaje(BigDecimal.ZERO);p.setStockActual(10);p.setStockMinimo(0);p=productos.saveAndFlush(p);
-        return ventas.registrarVentaDirecta(c.getId(),List.of(new VentaService.ItemVentaDTO(p.getId(),1,BigDecimal.ZERO)),Venta.TipoPago.CONTADO,null,Venta.Moneda.SOLES,new BigDecimal("3.8"),"prueba","prueba",null).id();
+        return ventas.registrarVentaDirecta(c.getId(),List.of(new VentaService.ItemVentaDTO(p.getId(),cantidad,BigDecimal.ZERO)),Venta.TipoPago.CONTADO,null,Venta.Moneda.SOLES,new BigDecimal("3.8"),"prueba","prueba",null).id();
+    }
+    Long creditoConDetraccion(){
+        return new org.springframework.transaction.support.TransactionTemplate(transacciones).execute(t->{
+            Long id=venta(8);var v=repo.findById(id).orElseThrow();v.setTipoPago(Venta.TipoPago.CREDITO);v.setEstadoPago(Venta.EstadoPago.PENDIENTE);
+            v.setTipoDeduccion(Venta.TipoDeduccion.DETRACCION);v.setCodigoDetraccion("030");v.setPorcentajeDeduccion(new BigDecimal("4"));
+            v.setMontoDeduccion(new BigDecimal("38"));v.setMontoDetraccionSoles(new BigDecimal("38"));
+            v.pactarCuotas(List.of(new com.bomerp.ventas.venta.entity.CuotaCredito(LocalDate.now().plusDays(1),new BigDecimal("302")),
+                new com.bomerp.ventas.venta.entity.CuotaCredito(LocalDate.now().plusMonths(1),new BigDecimal("302")),
+                new com.bomerp.ventas.venta.entity.CuotaCredito(LocalDate.now().plusMonths(2),new BigDecimal("302"))));
+            repo.saveAndFlush(v);return id;
+        });
+    }
+    com.bomerp.cobranza.cobro.dto.CobroResponseDTO pagar(Long id,String importe,com.bomerp.cobranza.cobro.entity.Cobro.MetodoPago metodo){
+        var v=ventas.obtenerPorIdPublico(id);
+        return cobros.registrar(new com.bomerp.cobranza.cobro.dto.CobroRequestDTO(v.getCliente().getId(),LocalDate.now(),v.getMoneda(),metodo,
+            "DEMO-"+UUID.randomUUID(),"Solo prueba",List.of(new com.bomerp.cobranza.cobro.dto.CobroRequestDTO.AbonoDTO(id,new BigDecimal(importe)))),"prueba");
     }
     EmisionManualService.Confirmacion pedido(EmisionManualService.Revision r){return new EmisionManualService.Confirmacion(r.huella(),r.ambiente(),r.cliente()+" corregido","Nueva dirección",r.lineas().stream().map(l->new EmisionManualService.TextoLinea(l.id(),l.descripcion()+" revisado")).toList());}
     MockMultipartFile xml(Long id,String numero){
@@ -131,5 +149,53 @@ class EmisionManualPortalTest {
         http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(url).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt().authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ASISTENTE"))).contentType("application/json").content("{}"))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict());
         assertThat(ventas.obtenerPorIdPublico(id).getComprobanteId()).isNull();
+    }
+    @Test void unPagoPrevioInvalidaLaRevisionYElDocumentoConservaElSaldoAunquePaguenDespues(){
+        Long id=creditoConDetraccion();var anterior=manual.revisar(id);
+        pagar(id,"302",com.bomerp.cobranza.cobro.entity.Cobro.MetodoPago.TRANSFERENCIA);
+        assertThatThrownBy(()->manual.confirmar(id,pedido(anterior))).hasMessageContaining("cambió");
+        var actual=manual.revisar(id);assertThat(actual.neto()).isEqualByComparingTo("604");
+        assertThat(actual.pagadoAntes()).isEqualByComparingTo("302");assertThat(actual.cuotas()).hasSize(2);
+        Long comprobante=manual.confirmar(id,pedido(actual)).id();
+        pagar(id,"302",com.bomerp.cobranza.cobro.entity.Cobro.MetodoPago.TRANSFERENCIA);
+        var guardado=new org.springframework.transaction.support.TransactionTemplate(transacciones).execute(t->{
+            var c=comprobantes.findById(comprobante).orElseThrow();
+            EnvioSunatService.precargar(c);return c;
+        });
+        assertThat(guardado.condicionesPago().pendiente()).isEqualByComparingTo("604");
+        assertThat(guardado.condicionesPago().cuotas()).hasSize(2);
+        assertThat(cobros.pagoDirectoHasta(id,LocalDate.now())).isEqualByComparingTo("604");
+    }
+    @Test void laConstanciaNoEsPagoDirectoYAnularUnAbonoLoExcluyeDelCredito(){
+        Long id=creditoConDetraccion();
+        pagar(id,"38",com.bomerp.cobranza.cobro.entity.Cobro.MetodoPago.DETRACCION);
+        assertThat(manual.revisar(id).neto()).isEqualByComparingTo("906");
+        var pago=pagar(id,"302",com.bomerp.cobranza.cobro.entity.Cobro.MetodoPago.TRANSFERENCIA);
+        assertThat(manual.revisar(id).neto()).isEqualByComparingTo("604");
+        assertThat(cobros.pagoDirectoHasta(id,LocalDate.now().minusDays(1))).isZero();
+        cobros.anular(pago.id(),"Corrección de la prueba","prueba");
+        assertThat(manual.revisar(id).neto()).isEqualByComparingTo("906");
+    }
+    @Test void vinculaElXmlDelPortalConElSaldoPosteriorAlPagoPrevio()throws Exception{
+        Long id=venta();
+        new org.springframework.transaction.support.TransactionTemplate(transacciones).executeWithoutResult(t->{
+            var v=repo.findById(id).orElseThrow();v.setTipoPago(Venta.TipoPago.CREDITO);v.setEstadoPago(Venta.EstadoPago.PENDIENTE);
+            v.pactarCuotas(List.of(new com.bomerp.ventas.venta.entity.CuotaCredito(LocalDate.now().plusDays(30),new BigDecimal("118"))));
+            repo.saveAndFlush(v);
+        });
+        pagar(id,"40",com.bomerp.cobranza.cobro.entity.Cobro.MetodoPago.TRANSFERENCIA);
+        assertThat(manual.reservarPortal(id).neto()).isEqualByComparingTo("78");
+        String condiciones="""
+            <cac:PaymentTerms><cbc:ID>FormaPago</cbc:ID><cbc:PaymentMeansID>Credito</cbc:PaymentMeansID><cbc:Amount currencyID="PEN">78.00</cbc:Amount></cac:PaymentTerms>
+            <cac:PaymentTerms><cbc:ID>FormaPago</cbc:ID><cbc:PaymentMeansID>Cuota001</cbc:PaymentMeansID><cbc:Amount currencyID="PEN">78.00</cbc:Amount><cbc:PaymentDueDate>%s</cbc:PaymentDueDate></cac:PaymentTerms>
+            """.formatted(LocalDate.now().plusDays(30));
+        String contenido=new String(xml(id,"81001").getBytes(),java.nio.charset.StandardCharsets.UTF_8).replace("</Invoice>",condiciones+"</Invoice>");
+        var archivo=new MockMultipartFile("archivo","portal.xml","application/xml",contenido.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Long comprobante=portal.vincular(id,archivo).id();
+        var condicionesGuardadas=new org.springframework.transaction.support.TransactionTemplate(transacciones).execute(t->comprobantes.findById(comprobante).orElseThrow().condicionesPago());
+        assertThat(condicionesGuardadas.pendiente()).isEqualByComparingTo("78");
+        assertThat(condicionesGuardadas.pagadoAntes()).isEqualByComparingTo("40");
+        assertThat(condicionesGuardadas.cuotas()).hasSize(1);
+        assertThat(cobros.historial(null,id)).hasSize(1);
     }
 }
