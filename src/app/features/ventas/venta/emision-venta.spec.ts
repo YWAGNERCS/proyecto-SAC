@@ -30,6 +30,14 @@ describe('Emisión de una venta ya guardada',()=>{
     c.liberarPortal();http.expectNone(r=>r.url.endsWith('/liberar-portal'));c.noEmitido=true;c.liberarPortal();
     const liberar=http.expectOne(r=>r.url.endsWith('/liberar-portal'));expect(liberar.request.body).toEqual({confirmaNoEmitido:true});liberar.flush(revision);
   });
+  it('separa el pago previo de las cuotas pendientes que se declararán',async()=>{
+    const {f,c}=await preparar();c.abrirRevision();
+    http.expectOne(r=>r.url.endsWith('/revision')).flush({...revision,total:944,neto:604,pagadoAntes:302,pago:'CREDITO',deduccion:38,porcentaje:4,tipoDeduccion:'DETRACCION',cuotas:[{monto:302,vencimiento:'2027-01-12'},{monto:302,vencimiento:'2027-02-12'}]});
+    await f.whenStable();const texto=f.nativeElement.querySelector('[role="dialog"]').textContent;
+    expect(texto).toContain('Ya pagado a JD antes de emitir: 302.00');
+    expect(texto).toContain('Pendiente a JD al emitir: 604.00');
+    expect(texto).toContain('Cuota pendiente 2');expect(texto).not.toContain('Cuota pendiente 3');
+  });
   it('vincula el XML a esta venta sin crear otra venta ni enviar a SUNAT',async()=>{
     const {c}=await preparar({...revision,canal:'PORTAL'});c.abrirVinculacion();expect(c.dialogo()).toBe('xml');
     c.seleccionarXml({target:{files:[new File(['datos'],'incorrecto.xlsx')]}} as unknown as Event);expect(c.archivoXml).toBeNull();

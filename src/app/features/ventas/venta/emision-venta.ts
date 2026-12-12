@@ -9,7 +9,7 @@ export interface RevisionGuardada {
   huella:string; ambiente:string; canal:string|null; cliente:string; documento:string; direccion:string|null;
   moneda:string; total:number; deduccion:number|null; neto:number; pago:string; vencimiento:string|null;
   cuotas:{vencimiento:string;monto:number}[]; codigo:string|null; deposito:number|null;
-  tipoDeduccion?:string; porcentaje?:number|null;
+  tipoDeduccion?:string; porcentaje?:number|null; pagadoAntes?:number;
   lineas:{id:number;descripcion:string;cantidad:number;precio:number;descuento:number;subtotal:number}[];
 }
 @Component({
@@ -53,8 +53,10 @@ export interface RevisionGuardada {
           <p>Puedes corregir nombre, dirección y descripciones. El RUC o DNI, las cantidades, los precios y los pagos corresponden a la venta ya registrada.</p>
           <p><strong>Total con IGV: {{r.total|number:'1.2-2'}}</strong> {{r.moneda==='DOLARES'?'USD':'PEN'}}.</p>
           <p>Pago: {{r.pago==='CREDITO'?'Crédito':'Contado'}}. @if(r.vencimiento){Vence: {{r.vencimiento}}.}</p>
-          @for(c of r.cuotas;track $index){<p>Cuota {{$index+1}}: {{c.monto|number:'1.2-2'}}, vence {{c.vencimiento}}.</p>}
-          @if(r.deduccion){<p>{{r.tipoDeduccion==='RETENCION'?'Retención':'Detracción'}} @if(r.porcentaje){({{r.porcentaje}} %)}: {{r.deduccion|number:'1.2-2'}}. Pago directo a JD: {{r.neto|number:'1.2-2'}}.</p>}
+          @if(r.pagadoAntes){<p>Ya pagado a JD antes de emitir: {{r.pagadoAntes|number:'1.2-2'}}.</p>}
+          <p><strong>Pendiente a JD al emitir: {{r.neto|number:'1.2-2'}}.</strong> Este es el saldo que se declarará en las cuotas del comprobante.</p>
+          @for(c of r.cuotas;track $index){<p>Cuota pendiente {{$index+1}}: {{c.monto|number:'1.2-2'}}, vence {{c.vencimiento}}.</p>}
+          @if(r.deduccion){<p>{{r.tipoDeduccion==='RETENCION'?'Retención':'Detracción'}} @if(r.porcentaje){({{r.porcentaje}} %)}: {{r.deduccion|number:'1.2-2'}}. Se declara por separado del pago a JD.</p>}
           @if(r.deposito){<p>Depósito de detracción: S/ {{r.deposito|number:'1.2-2'}}. Código {{r.codigo}}.</p>}
         }
         @if(error()){<p class="error-text" role="alert">{{error()}}</p>}
