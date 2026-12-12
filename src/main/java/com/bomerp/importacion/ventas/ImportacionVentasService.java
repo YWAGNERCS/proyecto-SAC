@@ -94,7 +94,9 @@ public class ImportacionVentasService {
             if(d.deduccion.equals("DETRACCION")&&d.origen.equals("XML")&&d.deposito!=null&&d.cambio!=null&&d.cambio.signum()>0)d.montoDeduccion=d.creditoXml!=null?d.total.subtract(d.creditoXml):d.deposito.divide(d.cambio,2,RoundingMode.HALF_UP);
             if(d.deduccion.equals("NINGUNA")&&(d.montoDeduccion.signum()!=0||d.porcentaje.signum()!=0||(d.deposito!=null&&d.deposito.signum()!=0)))d.errores.add("Sin deducción: los importes y porcentaje deben ser cero.");
             if(!d.deduccion.equals("NINGUNA")&&(!importeValido(d.montoDeduccion)||d.montoDeduccion.signum()<=0||d.montoDeduccion.compareTo(d.total)>=0||d.porcentaje.signum()<=0||d.porcentaje.compareTo(new BigDecimal("100"))>=0||d.porcentaje.stripTrailingZeros().scale()>2))d.errores.add("Revise el porcentaje e importe originales de la deducción.");
-            if(d.deduccion.equals("DETRACCION")&&(!importeValido(d.deposito)||d.deposito.signum()<=0||!Set.of("019","020","022","030","037").contains(d.codigo==null?"":d.codigo)))d.errores.add("Indique depósito de detracción en PEN y código 019, 020, 022, 030 o 037.");
+            if(d.deduccion.equals("DETRACCION")&&(!importeValido(d.deposito)||d.deposito.signum()<=0||
+                java.util.Arrays.stream(com.bomerp.catalogo.producto.entity.ClasificacionDetraccion.values()).noneMatch(c->Objects.equals(d.codigo,c.codigo())&&c.codigo()!=null)))
+                d.errores.add("Indique depósito de detracción en PEN y un código de servicio habilitado. Los regímenes especiales del catálogo de consulta todavía no se pueden importar.");
             if(d.deduccion.equals("DETRACCION") && d.deposito!=null && d.cambio!=null && d.cambio.signum()>0
                 && d.montoDeduccion.multiply(d.cambio).subtract(d.deposito).abs().compareTo(new BigDecimal("0.02"))>0)
                 d.errores.add("El depósito PEN no coincide con la deducción y el tipo de cambio originales. Revise esos importes antes de cargar.");

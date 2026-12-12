@@ -110,7 +110,12 @@ class ProformaDatosPersistenciaTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/admin/configuracion/detracciones")
                 .with(jwt.authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ASISTENTE"))))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.length()").value(5));
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.length()").value(11));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/admin/configuracion/detracciones/catalogo")
+                .with(jwt.authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ASISTENTE"))))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.length()").value(36))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[?(@.codigo=='027')].habilitado").value(org.hamcrest.Matchers.contains(false)));
     }
     @Test void elAmbienteConfirmadoDebeCoincidirAntesDeEmitir() {
         ventas.validarAmbienteConfirmado("SIMULADO");

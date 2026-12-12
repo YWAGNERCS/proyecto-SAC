@@ -13,7 +13,7 @@ public class TasasDetraccionService {
     private final TasaDetraccionRepository repository;
     public TasasDetraccionService(TasaDetraccionRepository repository) { this.repository=repository; }
     public record TasaDTO(ClasificacionDetraccion clasificacion,String codigo,String nombre,BigDecimal porcentaje,
-                          Long version,String actualizadoPor,LocalDateTime fechaActualizacion) {}
+                          Long version,String actualizadoPor,LocalDateTime fechaActualizacion,String regla,String tasaLegal) {}
     public record Cambio(ClasificacionDetraccion clasificacion,BigDecimal porcentaje,Long version) {}
     public BigDecimal porcentaje(ClasificacionDetraccion clase) {
         if(clase==ClasificacionDetraccion.NO_SUJETO) return BigDecimal.ZERO;
@@ -23,12 +23,15 @@ public class TasasDetraccionService {
         Map<ClasificacionDetraccion,TasaDetraccion> datos=new EnumMap<>(ClasificacionDetraccion.class);
         repository.findAll().forEach(t->datos.put(t.getClasificacion(),t));
         return Arrays.stream(ClasificacionDetraccion.values()).filter(c->c!=ClasificacionDetraccion.NO_SUJETO)
-                .map(c->{var t=datos.get(c);return new TasaDTO(c,c.codigo(),nombre(c),t!=null?t.getPorcentaje():c.porcentaje(),
-                    t!=null?t.getVersion():null,t!=null?t.getActualizadoPor():null,t!=null?t.getFechaActualizacion():null);}).toList();
+                .map(c->{var t=datos.get(c);var ficha=CatalogoDetracciones.listar().stream().filter(f->c==f.clasificacion()).findFirst().orElseThrow();
+                    return new TasaDTO(c,c.codigo(),nombre(c),t!=null?t.getPorcentaje():c.porcentaje(),
+                    t!=null?t.getVersion():null,t!=null?t.getActualizadoPor():null,t!=null?t.getFechaActualizacion():null,
+                    ficha.regla(),ficha.tasaLegal());}).toList();
     }
     @Transactional
     public List<TasaDTO> guardar(List<Cambio> cambios,String usuario) {
-        if(cambios==null||cambios.size()!=5) throw new IllegalArgumentException("Debe enviar los cinco tipos de detracción.");
+        if(cambios==null||cambios.size()!=ClasificacionDetraccion.values().length-1)
+            throw new IllegalArgumentException("Debe enviar todos los tipos de detracción habilitados. Recargue la configuración.");
         Set<ClasificacionDetraccion> vistas=EnumSet.noneOf(ClasificacionDetraccion.class);
         for(var c:cambios) {
             if(c==null||c.clasificacion()==null||c.clasificacion()==ClasificacionDetraccion.NO_SUJETO||!vistas.add(c.clasificacion()))
@@ -53,6 +56,12 @@ public class TasasDetraccionService {
         case ARRENDAMIENTO -> "Alquiler de equipos";
         case OTROS_SERVICIOS_EMPRESARIALES -> "Otros servicios empresariales";
         case DEMAS_SERVICIOS -> "Demás servicios gravados con IGV";
+        case INTERMEDIACION_LABORAL -> "Intermediación laboral y tercerización";
+        case MOVIMIENTO_CARGA -> "Movimiento de carga";
+        case COMISION_MERCANTIL -> "Comisión mercantil";
+        case FABRICACION_ENCARGO -> "Fabricación de bienes por encargo";
+        case TRANSPORTE_PERSONAS -> "Transporte de personas (Anexo 3)";
+        case BENEFICIO_MINERALES -> "Beneficio de minerales metálicos";
         default -> "Sin detracción";
     };}
 }

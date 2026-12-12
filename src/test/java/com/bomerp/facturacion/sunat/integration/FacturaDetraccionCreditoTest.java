@@ -93,7 +93,13 @@ class FacturaDetraccionCreditoTest {
         "SOLES,MANTENIMIENTO_REPARACION,CREDITO,020,12,142.00,1038.00,142.00,12_credito_soles",
         "SOLES,CONSTRUCCION,CREDITO,030,4,47.00,1133.00,47.00,4_credito_soles",
         "SOLES,MANTENIMIENTO_REPARACION,CONTADO,020,12,142.00,1038.00,142.00,12_contado_soles",
-        "DOLARES,MANTENIMIENTO_REPARACION,CREDITO,020,12,141.60,1038.40,531.00,12_credito_dolares"
+        "DOLARES,MANTENIMIENTO_REPARACION,CREDITO,020,12,141.60,1038.40,531.00,12_credito_dolares",
+        "SOLES,INTERMEDIACION_LABORAL,CREDITO,012,12,142.00,1038.00,142.00,012_credito",
+        "SOLES,MOVIMIENTO_CARGA,CREDITO,021,10,118.00,1062.00,118.00,021_credito",
+        "SOLES,COMISION_MERCANTIL,CREDITO,024,10,118.00,1062.00,118.00,024_credito",
+        "SOLES,FABRICACION_ENCARGO,CREDITO,025,10,118.00,1062.00,118.00,025_credito",
+        "SOLES,TRANSPORTE_PERSONAS,CREDITO,026,10,118.00,1062.00,118.00,026_credito",
+        "SOLES,BENEFICIO_MINERALES,CREDITO,044,12,142.00,1038.00,142.00,044_credito"
     })
     void coincideElPdfConElXmlYLaFirmaEsValida(String moneda, String clase, String pago, String codigo,
             String tasa, String deduccion, String neto, String soles, String nombre) throws Exception {

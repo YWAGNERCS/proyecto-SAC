@@ -9,6 +9,7 @@ public class TasasDetraccionController {
     private final TasasDetraccionService service;
     public TasasDetraccionController(TasasDetraccionService service){this.service=service;}
     @GetMapping public List<TasasDetraccionService.TasaDTO> listar(){return service.listar();}
+    @GetMapping("/catalogo") public List<CatalogoDetracciones.Ficha> catalogo(){return CatalogoDetracciones.listar();}
     @PutMapping public List<TasasDetraccionService.TasaDTO> guardar(@RequestBody List<TasasDetraccionService.Cambio> cambios,
             @AuthenticationPrincipal Jwt jwt){return service.guardar(cambios,jwt.getClaimAsString("preferred_username"));}
 }

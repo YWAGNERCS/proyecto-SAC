@@ -16,7 +16,7 @@ class TasasDetraccionServiceTest {
         when(repo.findAll()).thenReturn(List.of());
         when(repo.findById(any())).thenReturn(Optional.empty());
         var servicio=new TasasDetraccionService(repo);
-        assertThat(servicio.listar()).hasSize(5);
+        assertThat(servicio.listar()).hasSize(11);
         assertThat(servicio.porcentaje(ClasificacionDetraccion.CONSTRUCCION)).isEqualByComparingTo("4");
         var cambios=servicio.listar().stream().map(t->new TasasDetraccionService.Cambio(t.clasificacion(),t.porcentaje(),t.version())).toList();
         var existente=new TasaDetraccion();existente.setVersion(2L);

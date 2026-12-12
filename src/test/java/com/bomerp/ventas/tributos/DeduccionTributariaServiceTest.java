@@ -15,6 +15,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** RF-24: detracción (12 % en servicios) y retención (3 % si el cliente es agente), sobre S/ 700. */
 class DeduccionTributariaServiceTest {
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value=ClasificacionDetraccion.class,names={"INTERMEDIACION_LABORAL","MOVIMIENTO_CARGA","COMISION_MERCANTIL","FABRICACION_ENCARGO","TRANSPORTE_PERSONAS","BENEFICIO_MINERALES"})
+    void nuevasCategoriasRespetanUmbralYMoneda(ClasificacionDetraccion clase) {
+        var limite=venta(Venta.Moneda.SOLES,false,Producto.Sector.SERVICIO,"593.22");
+        service.aplicarGuiada(limite,clase,null,TrabajoContratado.OTRO_SERVICIO);
+        assertThat(limite.calcularTotal()).isEqualByComparingTo("700");
+        assertThat(limite.getTipoDeduccion()).isEqualTo(Venta.TipoDeduccion.NINGUNA);
+        var sobre=venta(Venta.Moneda.SOLES,false,Producto.Sector.SERVICIO,"593.23");
+        service.aplicarGuiada(sobre,clase,null,TrabajoContratado.OTRO_SERVICIO);
+        assertThat(sobre.getCodigoDetraccion()).isEqualTo(clase.codigo());
+        var usd=venta(Venta.Moneda.DOLARES,false,Producto.Sector.SERVICIO,"1000");usd.setTipoCambio(new BigDecimal("3.75"));
+        service.aplicarGuiada(usd,clase,null,TrabajoContratado.OTRO_SERVICIO);
+        assertThat(usd.getPorcentajeDeduccion()).isEqualByComparingTo(clase.porcentaje());
+        assertThat(usd.getMontoDetraccionSoles()).isEqualByComparingTo(clase.porcentaje().compareTo(new BigDecimal("12"))==0?"531":"443");
+    }
+
     private final DeduccionTributariaService service = new DeduccionTributariaService(
             new TributosProperties(new BigDecimal("12"), new BigDecimal("3"), new BigDecimal("700")));
 

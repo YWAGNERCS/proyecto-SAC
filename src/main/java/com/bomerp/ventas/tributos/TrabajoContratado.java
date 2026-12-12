@@ -19,7 +19,12 @@ public enum TrabajoContratado {
             case MANTENIMIENTO -> clase == ClasificacionDetraccion.MANTENIMIENTO_REPARACION;
             case ALQUILER -> clase == ClasificacionDetraccion.ARRENDAMIENTO;
             case INSTALACION -> clase == ClasificacionDetraccion.CONSTRUCCION;
-            case OTRO_SERVICIO -> clase == ClasificacionDetraccion.OTROS_SERVICIOS_EMPRESARIALES || clase == ClasificacionDetraccion.DEMAS_SERVICIOS;
+            case OTRO_SERVICIO -> clase != null && switch(clase) {
+                case OTROS_SERVICIOS_EMPRESARIALES, DEMAS_SERVICIOS, INTERMEDIACION_LABORAL,
+                        MOVIMIENTO_CARGA, COMISION_MERCANTIL, FABRICACION_ENCARGO,
+                        TRANSPORTE_PERSONAS, BENEFICIO_MINERALES -> true;
+                default -> false;
+            };
         };
         if (!coincide) throw new ReglaNegocioException(trabajo == INSTALACION
                 ? "Falta confirmar si se contrató una instalación integral de aire acondicionado o una venta de equipo con instalación complementaria. Revise la operación antes de continuar."

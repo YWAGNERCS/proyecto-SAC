@@ -115,7 +115,8 @@ final class ValidadorXmlSunat {
             String id = texto(termino, CBC, "ID");
             String medio = texto(termino, CBC, "PaymentMeansID");
             if ("Detraccion".equals(id)) {
-                exigir(List.of("019", "020", "022", "030", "037").contains(medio), "el código de detracción no está soportado.");
+                exigir(java.util.Arrays.stream(com.bomerp.catalogo.producto.entity.ClasificacionDetraccion.values())
+                        .anyMatch(c -> medio.equals(c.codigo())), "el código de detracción no está soportado.");
                 BigDecimal monto = importe(termino, "Amount", "PEN");
                 BigDecimal tasa = new BigDecimal(texto(termino, CBC, "PaymentPercent"));
                 exigir(monto.signum() > 0 && tasa.signum() > 0 && tasa.compareTo(new BigDecimal("100")) <= 0,
