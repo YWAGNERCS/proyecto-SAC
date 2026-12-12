@@ -1,0 +1,54 @@
+# Preparación, NO desplegar sin dominio, respaldo, migraciones y revisión de acceso.
+# Override: docker compose -f compose-prod.yml -f compose-nube.yml --env-file .env.prod config --quiet
+# .env.prod: PUBLIC_HOST=sistema.sudominio.pe (solo nombre; sin https:// ni rutas).
+services:
+  oracle:
+    ports: !reset []
+  keycloak-db:
+    ports: !reset []
+  keycloak:
+    # El puerto administrativo heredado está ligado a 127.0.0.1; usar SSH,
+    # nunca abrir 48080 en el firewall del servidor.
+    command: start --http-enabled=true --http-relative-path=/identidad --hostname=https://${PUBLIC_HOST:?Falta PUBLIC_HOST} --proxy-headers=xforwarded --health-enabled=true
+    environment:
+      # Solo aceptar encabezados del proxy en la subred Docker de esta composición.
+      KC_PROXY_TRUSTED_ADDRESSES: 172.30.92.0/24
+    networks:
+      default:
+        ipv4_address: 172.30.92.10
+  backend:
+    ports: !reset []
+    environment:
+      KEYCLOAK_ISSUER_URI: https://${PUBLIC_HOST:?Falta PUBLIC_HOST}/identidad/realms/bomerp
+      KEYCLOAK_URL_INTERNA: http://keycloak:8080/identidad/realms/bomerp
+      CORS_ALLOWED_ORIGINS: https://${PUBLIC_HOST:?Falta PUBLIC_HOST}
+      CATALOGO_PUBLICO_HABILITADO: "false"
+  frontend:
+    build:
+      context: ../bomerp-frontend
+      dockerfile: Dockerfile.nube
+    restart: unless-stopped
+  entrada:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Falta PUBLIC_HOST}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./scripts/nube/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
+      - backend
+      - keycloak
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.92.0/24
+volumes:
+  caddy-data:
+  caddy-config:

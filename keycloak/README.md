@@ -27,7 +27,15 @@ Antes, copie `.env.example` como `.env` y ponga las contraseñas (no se versiona
 python keycloak/configurar_realm.py
 ```
 
-El script pone a `lisandro` y `lucy` la contraseña de `.env` (cada vez que se ejecuta) y deja activas la protección contra fuerza bruta (tras 5 intentos fallidos, espera de 1 a 15 minutos) y la política de contraseñas (10 caracteres o más, distinta del usuario y del correo).
+El script pone la contraseña de `.env` solo al crear una cuenta nueva; conserva las contraseñas de cuentas existentes. Deja activas la protección contra fuerza bruta (tras 5 intentos fallidos, espera de 1 a 15 minutos) y la política de contraseñas (10 caracteres o más, distinta del usuario y del correo).
+
+## Verificación con celular y recuperación
+
+Ver [la guía de seguridad](../docs/SEGURIDAD_ACCESO.md). `segundo_factor.py`
+prepara un flujo separado; `probar_segundo_factor.py` lo comprueba con recursos
+temporales y `segundo_factor.py --activar` lo aplica al negocio. Tras activarlo,
+los scripts antiguos de contraseña directa se deshabilitan. No reconfigura
+permisos ni contraseñas. Lucy y Lisandro vinculan sus propios celulares al entrar.
 
 ## Probar
 

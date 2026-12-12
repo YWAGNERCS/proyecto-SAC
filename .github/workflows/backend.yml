@@ -44,6 +44,9 @@ jobs:
       - name: Pruebas sin Oracle
         run: mvn -B -ntp test -DexcludedGroups=oracle
 
+      - name: Validar scripts de acceso
+        run: python3 -m compileall -q keycloak
+
       - name: Resumen de pruebas
         if: always()
         run: |

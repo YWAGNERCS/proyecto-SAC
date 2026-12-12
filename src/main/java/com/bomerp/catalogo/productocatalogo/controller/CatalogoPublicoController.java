@@ -17,13 +17,20 @@ import java.util.List;
 public class CatalogoPublicoController {
 
     private final ProductoService productoService;
+    private final boolean habilitado;
 
-    public CatalogoPublicoController(ProductoService productoService) {
+    public CatalogoPublicoController(ProductoService productoService,
+            @org.springframework.beans.factory.annotation.Value("${app.catalogo-publico.habilitado:false}") boolean habilitado) {
+        this.habilitado = habilitado;
         this.productoService = productoService;
     }
 
+    @GetMapping("/estado")
+    public java.util.Map<String,Boolean> estado() { return java.util.Map.of("habilitado", habilitado); }
+
     @GetMapping
     public List<ProductoCatalogoDTO> verCatalogo() {
-        return productoService.listarCatalogoPublico();
+        return habilitado ? productoService.listarCatalogoPublico().stream()
+            .filter(p -> !com.bomerp.config.datos.FiltroDatos.esPrueba(p.nombre())).toList() : List.of();
     }
 }

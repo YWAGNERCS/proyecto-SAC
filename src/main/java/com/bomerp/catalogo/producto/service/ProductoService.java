@@ -68,7 +68,10 @@ public class ProductoService {
         java.math.BigDecimal costoAntes = producto.getCostoBase();
         java.math.BigDecimal margenAntes = producto.getMargenPorcentaje();
         Producto.Moneda monedaAntes = producto.getMoneda();
+        boolean controlAntes = producto.controlaStock();
         aplicar(dto, producto);
+        if (controlAntes != producto.controlaStock())
+            throw new ReglaNegocioException("El control de existencias se elige al crear el producto. Para cambiarlo, registre otra referencia y conserve el historial de esta.");
         producto.setStockActual(stock);
         anotarCambioDePrecio(producto, precioAntes, costoAntes, margenAntes, monedaAntes);
         return productoRepository.save(producto);
@@ -120,6 +123,8 @@ public class ProductoService {
             tipo = producto.getTipoProducto();
         }
         producto.setTipoProducto(tipo);
+        if (dto.controlStock() != null) producto.setControlStock(dto.controlStock());
+        if (tipo != Producto.TipoProducto.EQUIPO) producto.setControlStock(false);
         boolean preventivo = tipo == Producto.TipoProducto.EQUIPO && (dto.mantenimientoPreventivo() != null
                 ? dto.mantenimientoPreventivo() : dto.tipoProducto() != null && producto.getMantenimientoPreventivo() != null
                 ? producto.getMantenimientoPreventivo() : dto.sector() == Producto.Sector.CLIMATIZACION
@@ -149,7 +154,7 @@ public class ProductoService {
         producto.setMoneda(dto.moneda());
         producto.setStockActual(dto.stockActual() != null ? dto.stockActual() : 0);
         producto.setStockMinimo(dto.stockMinimo() != null ? dto.stockMinimo() : 0);
-        producto.setVisibleEnCatalogo(dto.visibleEnCatalogo() == null || dto.visibleEnCatalogo());
+        producto.setVisibleEnCatalogo(Boolean.TRUE.equals(dto.visibleEnCatalogo()));
     }
 
     /** Usado por el Portal Público (sin login) */

@@ -86,7 +86,7 @@ public class AjusteInventarioService {
         // Bloqueado hasta el final: el conteo se compara con el stock real del momento
         Producto producto = productoService.bloquearParaStock(java.util.List.of(dto.productoId())).get(dto.productoId());
         if (!producto.controlaStock()) {
-            throw new ReglaNegocioException("'" + producto.getNombre() + "' no controla stock (equipo o servicio): no se ajusta. "
+            throw new ReglaNegocioException("'" + producto.getNombre() + "' no controla existencias: se registró como servicio o equipo por pedido. "
                     + "Un equipo dañado o devuelto se registra en Equipos instalados o con el proveedor.");
         }
         LocalDate fecha = dto.fecha() != null ? dto.fecha() : LocalDate.now();

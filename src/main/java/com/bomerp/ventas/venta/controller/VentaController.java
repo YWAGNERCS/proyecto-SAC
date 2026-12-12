@@ -44,8 +44,9 @@ public class VentaController {
             @RequestParam(required = false) Long clienteId,
             @RequestParam(required = false) Integer pagina,
             @RequestParam(required = false) Integer tamano,
-            @RequestParam(required = false) String orden) {
-        return ventaService.reportePagina(estado, desde, hasta, clienteId, pagina, tamano, orden);
+            @RequestParam(required = false) String orden,
+            @RequestParam(defaultValue="TODOS") com.bomerp.config.datos.FiltroDatos datos) {
+        return ventaService.reportePagina(estado, desde, hasta, clienteId, pagina, tamano, orden, datos);
     }
 
     /** Reporte de ventas con su detalle. Filtros opcionales: estado y rango de fechas (yyyy-MM-dd). */
@@ -69,8 +70,9 @@ public class VentaController {
             @RequestParam(required = false) Venta.EstadoVenta estado,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
-            @RequestParam(required = false) Long clienteId) {
-        byte[] excel = ventaReporteService.exportarExcel(estado, desde, hasta, clienteId);
+            @RequestParam(required = false) Long clienteId,
+            @RequestParam(defaultValue="TODOS") com.bomerp.config.datos.FiltroDatos datos) {
+        byte[] excel = ventaReporteService.exportarExcel(estado, desde, hasta, clienteId, datos);
         return ExcelBuilder.descargar(excel, "ventas_" + LocalDate.now() + ".xlsx");
     }
 

@@ -47,8 +47,17 @@ public record ProductoRequestDTO(
         Producto.TipoProducto tipoProducto,
         Long areaId,
         Boolean mantenimientoPreventivo,
-        @DecimalMin("0.00") BigDecimal precioVentaFijo
+        @DecimalMin("0.00") BigDecimal precioVentaFijo,
+        Boolean controlStock
 ) {
+    public ProductoRequestDTO(String nombre, String descripcion, Long categoriaId, Producto.Sector sector,
+            BigDecimal costoBase, BigDecimal margenPorcentaje, Producto.Moneda moneda,
+            Integer stockActual, Integer stockMinimo, Boolean visibleEnCatalogo,
+            com.bomerp.catalogo.producto.entity.ClasificacionDetraccion clasificacionDetraccion,
+            Producto.TipoProducto tipoProducto, Long areaId, Boolean mantenimientoPreventivo, BigDecimal precioVentaFijo) {
+        this(nombre, descripcion, categoriaId, sector, costoBase, margenPorcentaje, moneda, stockActual,
+            stockMinimo, visibleEnCatalogo, clasificacionDetraccion, tipoProducto, areaId, mantenimientoPreventivo, precioVentaFijo, null);
+    }
     public ProductoRequestDTO(String nombre, String descripcion, Long categoriaId, Producto.Sector sector,
             BigDecimal costoBase, BigDecimal margenPorcentaje, Producto.Moneda moneda,
             Integer stockActual, Integer stockMinimo, Boolean visibleEnCatalogo,

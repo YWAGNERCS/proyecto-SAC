@@ -21,7 +21,10 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     @org.springframework.data.jpa.repository.Query("""
             SELECT p FROM Producto p
             WHERE (p.tipoProducto = com.bomerp.catalogo.producto.entity.Producto.TipoProducto.MATERIAL
-              OR (p.tipoProducto IS NULL AND p.sector = com.bomerp.catalogo.producto.entity.Producto.Sector.MATERIAL_SERVICIO))
+              OR (p.tipoProducto IS NULL AND p.sector = com.bomerp.catalogo.producto.entity.Producto.Sector.MATERIAL_SERVICIO)
+              OR (p.controlStock = true AND (p.tipoProducto = com.bomerp.catalogo.producto.entity.Producto.TipoProducto.EQUIPO
+                OR (p.tipoProducto IS NULL AND p.sector IN (com.bomerp.catalogo.producto.entity.Producto.Sector.CLIMATIZACION,
+                    com.bomerp.catalogo.producto.entity.Producto.Sector.REFRIGERACION, com.bomerp.catalogo.producto.entity.Producto.Sector.VENTILACION_FORZADA)))))
               AND p.stockActual IS NOT NULL AND p.stockMinimo IS NOT NULL
               AND p.stockActual <= p.stockMinimo
             ORDER BY p.nombre

@@ -103,11 +103,19 @@ class AjusteInventarioServiceTest {
     }
 
     @Test
-    void losEquiposNoSeAjustan() {
+    void losEquiposPorPedidoNoSeAjustan() {
         material.setSector(Producto.Sector.CLIMATIZACION);
 
         assertThatThrownBy(() -> service.registrar(movimiento(AjusteInventario.Tipo.SALIDA, 1, "dañado"), "lisandro"))
-                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("no controla stock");
+                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("no controla existencias");
+    }
+
+    @Test
+    void losEquiposDeAlmacenPermitenAjustes() {
+        material.setSector(Producto.Sector.CLIMATIZACION);
+        material.setControlStock(true);
+        service.registrar(movimiento(AjusteInventario.Tipo.SALIDA, 1, "dañado"), "lisandro");
+        assertThat(material.getStockActual()).isEqualTo(6);
     }
 
     @Test

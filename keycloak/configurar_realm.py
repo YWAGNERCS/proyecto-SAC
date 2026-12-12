@@ -27,6 +27,16 @@ CLIENTE_PRUEBAS = "sgejd-pruebas"
 CLIENTE_BACKEND = "sgejd-backend"
 SPA = "http://localhost:4300" if PROD else "http://localhost:4200"
 ARCHIVO_ENV = ".env.prod" if PROD else ".env"
+# Solo para preparar un despliegue real. La administración sigue en loopback;
+# no se envían credenciales a un host indicado libremente por el usuario.
+ORIGEN_PUBLICO = os.environ.get("SGEJD_PUBLIC_ORIGIN", "").strip()
+if ORIGEN_PUBLICO:
+    origen = urllib.parse.urlsplit(ORIGEN_PUBLICO)
+    if (not PROD or origen.scheme != "https" or not origen.hostname or origen.username
+            or origen.password or origen.path not in ("", "/") or origen.query or origen.fragment):
+        raise SystemExit("SGEJD_PUBLIC_ORIGIN requiere --prod y un origen HTTPS sin rutas ni credenciales.")
+    SPA = ORIGEN_PUBLICO.rstrip("/")
+    KC += "/identidad"
 
 # Roles reales del negocio (auditoría C2): Lisandro administra, Lucy registra.
 ROLES = {
@@ -88,7 +98,7 @@ def pedir(metodo, ruta, token=None, datos=None, form=False):
         cabeceras["Authorization"] = "Bearer " + token
     req = urllib.request.Request(url, data=cuerpo, headers=cabeceras, method=metodo)
     try:
-        with urllib.request.urlopen(req) as r:
+        with urllib.request.urlopen(req, timeout=20) as r:
             texto = r.read().decode()
             return r.status, (json.loads(texto) if texto else None)
     except urllib.error.HTTPError as e:
@@ -102,7 +112,8 @@ def main():
     t = tok["access_token"]
 
     # 3.1 Realm (con login en español, 3.2) y tiempos de token
-    st, _ = pedir("GET", f"/admin/realms/{REALM}", t)
+    st, realm_actual = pedir("GET", f"/admin/realms/{REALM}", t)
+    segundo_factor = st == 200 and realm_actual.get("browserFlow") == "sgejd-segundo-factor"
     if st == 404:
         pedir("POST", "/admin/realms", t, {"realm": REALM, "enabled": True})
         print("realm creado")
@@ -146,7 +157,7 @@ def main():
     # existir en producción.
     if PROD:
         print("cliente", CLIENTE_PRUEBAS, "omitido (producción)")
-    else:
+    elif not segundo_factor:
         guardar_cliente(t, {
             "clientId": CLIENTE_PRUEBAS, "name": "Scripts de prueba (solo desarrollo)", "protocol": "openid-connect",
             "publicClient": True, "standardFlowEnabled": False, "directAccessGrantsEnabled": True,
@@ -180,11 +191,13 @@ def main():
         print("usuario", u["username"], "creado" if st == 201 else "ya existía")
         _, lista = pedir("GET", f"/admin/realms/{REALM}/users?exact=true&username={u['username']}", t)
         uid = lista[0]["id"]
-        # La clave de .env manda: se vuelve a poner en cada ejecución (la política la valida)
-        st, error = pedir("PUT", f"/admin/realms/{REALM}/users/{uid}/reset-password", t, {
-            "type": "password", "value": secreto("SGEJD_CLAVE_" + u["username"].upper()), "temporary": False})
-        if st != 204:
-            raise SystemExit(f"Keycloak rechazó la clave de {u['username']}: {error}")
+        # Una reconfiguración nunca sustituye la contraseña de una cuenta existente.
+        # La recuperación se realiza por su flujo, con la identidad comprobada.
+        if st == 201:
+            st_clave, _ = pedir("PUT", f"/admin/realms/{REALM}/users/{uid}/reset-password", t, {
+                "type": "password", "value": secreto("SGEJD_CLAVE_" + u["username"].upper()), "temporary": False})
+            if st_clave != 204:
+                raise SystemExit(f"Keycloak rechazó la clave inicial de {u['username']} (HTTP {st_clave}).")
         _, rol = pedir("GET", f"/admin/realms/{REALM}/roles/{u['rol']}", t)
         pedir("POST", f"/admin/realms/{REALM}/users/{uid}/role-mappings/realm", t,
               [{"id": rol["id"], "name": rol["name"]}])

@@ -29,6 +29,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Flujo HTTP autocontenido: seguridad, auditoría y módulos reales sobre H2.
@@ -316,6 +317,31 @@ class FlujoHttpAisladoTest {
         org.mockito.Mockito.verifyNoInteractions(correo);
         org.mockito.Mockito.verify(sunat, org.mockito.Mockito.never()).emitir(org.mockito.ArgumentMatchers.any());
         org.mockito.Mockito.verify(sunat, org.mockito.Mockito.never()).emitirNotaCredito(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void asistenteConDevolucionesNoObtieneOtrosPrivilegiosDelAdministrador() throws Exception {
+        var lucy = jwt().jwt(j -> j.subject(USUARIO).claim("preferred_username", USUARIO)
+                .claim("realm_access", Map.of("roles", List.of("ASISTENTE", "PERM_DEVOLUCIONES"))))
+                .authorities(j -> conversorDeRoles.convert(j).getAuthorities());
+        mvc.perform(get(API + "/permisos").with(lucy)).andExpect(status().isForbidden());
+        mvc.perform(get(API + "/auditoria").with(lucy)).andExpect(status().isForbidden());
+        mvc.perform(get(API + "/reportes/rentabilidad").with(lucy)).andExpect(status().isForbidden());
+        for (String ruta : List.of("/empresa/configuracion", "/configuracion/detracciones", "/descuentos/topes")) {
+            mvc.perform(put(API + ruta).with(lucy).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(post(API + "/inventario/ajustes").with(lucy)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch(API + "/ventas/999999/anular").with(lucy)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Prueba de permiso\"}"))
+                .andExpect(status().isForbidden());
+        // Un administrador sí supera la autorización y alcanza la validación
+        // del formulario. No se modifica la configuración por datos inválidos.
+        mvc.perform(put(API + "/descuentos/topes").with(como("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

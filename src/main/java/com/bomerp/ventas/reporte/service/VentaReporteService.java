@@ -42,7 +42,13 @@ public class VentaReporteService {
      * "Ventas" (una fila por venta) y "Detalle" (una fila por producto vendido).
      */
     public byte[] exportarExcel(Venta.EstadoVenta estado, LocalDate desde, LocalDate hasta, Long clienteId) {
-        List<Venta> ventas = ventaService.buscar(estado, desde, hasta, clienteId);
+        return exportarExcel(estado, desde, hasta, clienteId, com.bomerp.config.datos.FiltroDatos.TODOS);
+    }
+
+    public byte[] exportarExcel(Venta.EstadoVenta estado, LocalDate desde, LocalDate hasta, Long clienteId,
+            com.bomerp.config.datos.FiltroDatos datos) {
+        List<Venta> ventas = ventaService.buscar(estado, desde, hasta, clienteId).stream()
+                .filter(v -> datos.incluye(v.getCliente().getNombreORazonSocial())).toList();
         String filtros = ExcelBuilder.describirPeriodo(desde, hasta)
                 + (estado != null ? " · estado " + estado : "")
                 + (clienteId != null ? " · cliente " + clienteService.obtenerPorId(clienteId).getNombreORazonSocial() : "");

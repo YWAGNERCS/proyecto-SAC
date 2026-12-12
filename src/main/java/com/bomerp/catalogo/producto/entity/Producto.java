@@ -100,6 +100,10 @@ public class Producto {
     @Column(name = "stock_minimo")
     private Integer stockMinimo;
 
+    /** Equipos almacenados: opción explícita; null conserva el trabajo por pedido. */
+    @Column(name="control_stock")
+    private Boolean controlStock;
+
     @Column(name = "visible_en_catalogo", nullable = false)
     private boolean visibleEnCatalogo = true;
 
@@ -168,7 +172,8 @@ public class Producto {
      * No es un getter (sin prefijo get/is), así que no se serializa ni se persiste.
      */
     public boolean controlaStock() {
-        return getTipoProducto() == TipoProducto.MATERIAL;
+        return getTipoProducto() == TipoProducto.MATERIAL
+                || (esEquipo() && Boolean.TRUE.equals(controlStock));
     }
 
     /** Equipo que se instala en el local del cliente (puede registrarse como equipo instalado). */

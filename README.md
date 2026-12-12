@@ -42,9 +42,9 @@ Es el **Proyecto Integrador** de ADS, BD2 y LP2 (Universidad Peruana Unión), co
 | Transaccional | 🛒 **Ventas** | Venta directa cabecera-detalle o desde una proforma aceptada; contado o crédito; precio de una línea editable con motivo (solo sube); fecha real hasta 30 días atrás con permiso; **anulación con motivo y restauración de stock** y aviso de devolución si el cliente ya pagó |
 | Transaccional | 🏭 **Compras** | Compras a proveedor que suben el stock automáticamente, con el **IGV separado** y el último costo de compra en cada producto; cuentas por pagar |
 | Soporte | 📉 **Inventario** | Alertas diarias de stock mínimo |
-| Operativo | 🔧 **Postventa** | 4 mantenimientos preventivos automáticos (3/6/9/12 meses) tras vender equipos, y alertas a la oficina |
+| Operativo | 🔧 **Postventa** | Programación opcional de visitas acordadas, con cantidad y frecuencia ajustables, calendario mensual y alertas a la oficina |
 | Transaccional | 💰 **Cobranza** | Cuentas por cobrar: saldo por venta, abonos parciales o totales (un pago puede cubrir varias ventas), historial de cobros y **devoluciones** de ventas anuladas |
-| Integración | 🧾 **Facturación** | Comprobante electrónico UBL 2.1 firmado y enviado directo a SUNAT (probado en beta; ambiente declarado en `SUNAT_AMBIENTE`); reemplazos, plazo de 3 días y **entrega al cliente por correo** (PDF + XML) con seguimiento |
+| Integración | 🧾 **Facturación** | Emisión UBL 2.1 con revisión y confirmación explícita; alternativa de portal SUNAT y vinculación del XML. Pruebas en beta y entrega por correo (PDF + XML) con seguimiento |
 | Integración | ✉️ **Notificaciones** | Correo SMTP real (varios adjuntos, error explícito si no sale) y WhatsApp *(simulado)* |
 | Transversal | 🔐 **Seguridad** | **Keycloak** (S10b): usuarios, roles y login fuera del backend; el backend valida el JWT (RS256) y autoriza por rol: ADMIN (Lisandro) y ASISTENTE (Lucy) |
 
@@ -247,3 +247,12 @@ Registrar o convertir una venta guarda la operación y sus movimientos comercial
 - **Vincular comprobante emitido** valida el XML UBL 2.1 original y lo asocia a la venta existente. Comprueba emisor, receptor, moneda, productos e importes por línea, detracción y cuotas. No crea otra venta, no mueve stock ni registra pagos. El estado `PORTAL` significa XML vinculado con aceptación SUNAT sin verificar. Nunca se reenvía ni genera notas o un PDF sustituto desde SGE-JD.
 
 En desarrollo, Hibernate actualiza la columna nullable `VENTAS.CANAL_EMISION`. En producción, ejecutar [migracion_canal_emision.sql](scripts/prod/migracion_canal_emision.sql) antes de iniciar con `ddl-auto=validate`. El esquema de instalación nueva incluye la columna.
+
+
+### Existencias de equipos y catálogo opcional
+
+Los equipos nuevos pueden registrarse por pedido (sin existencias, como antes) o de almacén (compras y ventas mueven stock). El modo se fija al crear cada referencia para conservar la interpretación de sus movimientos anteriores. Los materiales siguen controlando stock y los servicios no lo controlan. En producción, ejecutar `scripts/prod/migracion_stock_equipos.sql` antes de iniciar con validación del esquema; en desarrollo Hibernate añade la columna nullable sin cambiar el modo de los equipos existentes.
+
+El catálogo público está desactivado por defecto. Para usarlo, configurar `CATALOGO_PUBLICO_HABILITADO=true` y marcar explícitamente los productos que se publicarán. Las marcas de prueba o ejemplo no se publican. `/api/v1/publico/catalogo/estado` permite consultar si está activo; el catálogo interno sigue disponible con sesión.
+
+Ventas permite filtrar `datos=TODOS|SIN_MARCA|PRUEBA`, tanto al paginar y calcular totales como al exportar Excel. La marca se reconoce solo al inicio del nombre (`[Prueba]`, `[Ejemplo]`, `Empresa Ejemplo …`, `Cliente de ejemplo …`). Sin marca no significa dato real verificado. No se borran clientes, productos ni operaciones por estas marcas.

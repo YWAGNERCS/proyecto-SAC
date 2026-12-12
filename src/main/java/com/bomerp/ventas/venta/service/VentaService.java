@@ -658,7 +658,14 @@ public class VentaService {
     @Transactional(readOnly = true)
     public ReporteVentas reportePagina(Venta.EstadoVenta estado, LocalDate desde, LocalDate hasta, Long clienteId,
                                        Integer pagina, Integer tamano, String orden) {
-        List<Venta> todas = buscar(estado, desde, hasta, clienteId);
+        return reportePagina(estado, desde, hasta, clienteId, pagina, tamano, orden, com.bomerp.config.datos.FiltroDatos.TODOS);
+    }
+
+    @Transactional(readOnly = true)
+    public ReporteVentas reportePagina(Venta.EstadoVenta estado, LocalDate desde, LocalDate hasta, Long clienteId,
+            Integer pagina, Integer tamano, String orden, com.bomerp.config.datos.FiltroDatos datos) {
+        List<Venta> todas = buscar(estado, desde, hasta, clienteId).stream()
+                .filter(v -> datos.incluye(v.getCliente().getNombreORazonSocial())).toList();
         List<ResumenMoneda> resumen = new java.util.ArrayList<>();
         for (Venta.Moneda moneda : Venta.Moneda.values()) {
             List<Venta> vigentes = todas.stream()

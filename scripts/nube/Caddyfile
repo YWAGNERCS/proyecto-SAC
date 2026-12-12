@@ -1,0 +1,18 @@
+{$PUBLIC_HOST} {
+    # La consola administrativa y el realm master nunca se publican.
+    @privado path /identidad/admin /identidad/admin/* /identidad/realms/master /identidad/realms/master/* /actuator* /swagger-ui* /v3/api-docs*
+    respond @privado 404
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+    handle /identidad/* {
+        reverse_proxy keycloak:8080
+    }
+    handle /api/* {
+        reverse_proxy backend:8080
+    }
+    handle {
+        reverse_proxy frontend:80
+    }
+}
