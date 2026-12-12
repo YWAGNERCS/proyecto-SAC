@@ -1,0 +1,65 @@
+<a class="volver" routerLink="/configuracion">← Configuración</a>
+<header class="encabezado">
+  <div><h1>Cuentas y accesos</h1><p class="muted">Revisa quién tiene cuenta y desde dónde mantiene sesiones abiertas.</p></div>
+  <button class="btn btn-secondary" type="button" (click)="cargar()" [disabled]="cargando() || cerrando()">Actualizar accesos</button>
+</header>
+
+<p class="alert alert-info">Los celulares se muestran por el nombre que se les dio al vincularlos.
+  Si el mismo QR se escaneó en varios celulares, puede aparecer un solo registro.
+  Esta lista no permite contar con certeza los celulares físicos.</p>
+
+@if (cargando()) { <p role="status">Consultando cuentas y sesiones…</p> }
+@if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+@if (aviso()) { <div class="alert alert-success" role="status">{{ aviso() }}</div> }
+
+@if (seleccion(); as elegido) {
+  <section id="confirmar-cierre" tabindex="-1" class="confirmacion" aria-label="Confirmar cierre de sesión">
+    <h2>¿Cerrar esta sesión de {{ elegido.cuenta.nombre }}?</h2>
+    <p>Dirección IP: <strong>{{ elegido.sesion.ip }}</strong>.</p>
+    @if (elegido.sesion.actual) { <p><strong>Es la sesión que estás usando. Saldrás del sistema.</strong></p> }
+    <p>Esta sesión tendrá que volver a identificarse. El acceso ya autorizado puede tardar hasta 5 minutos en dejar de funcionar.</p>
+    <p>Esto no elimina la cuenta ni desvincula su aplicación de códigos. Si sospechas que conocen la contraseña, cámbiala también.</p>
+    <div class="acciones">
+      <button type="button" class="btn btn-secondary" (click)="seleccion.set(null)" [disabled]="cerrando()">Cancelar</button>
+      <button type="button" class="btn btn-danger" (click)="confirmar()" [disabled]="cerrando()">{{ cerrando() ? 'Cerrando…' : 'Confirmar cierre de sesión' }}</button>
+    </div>
+  </section>
+}
+
+@if (cuentas(); as lista) {
+  <div class="resumen">
+    <div class="card"><span>Cuentas de trabajo</span><strong>{{ lista.length }}</strong></div>
+    <div class="card"><span>Autenticadores registrados</span><strong>{{ autenticadores() }}</strong></div>
+    <div class="card"><span>Sesiones abiertas</span><strong>{{ sesiones() }}</strong></div>
+  </div>
+  @for (cuenta of lista; track cuenta.id) {
+    <article class="card cuenta">
+      <header class="encabezado">
+        <div><h2>{{ cuenta.nombre }}</h2><p class="muted">{{ cuenta.usuario }} · {{ cuenta.rol }} · {{ cuenta.habilitada ? 'Cuenta habilitada' : 'Cuenta desactivada' }}</p>
+          @if (cuenta.correo) { <p class="muted">{{ cuenta.correo }}</p> }</div>
+        <a class="btn btn-secondary" routerLink="/configuracion/permisos">Ver permisos</a>
+      </header>
+      <h3>Celulares y autenticadores registrados</h3>
+      @for (factor of cuenta.autenticadores; track $index) {
+        <div class="factor"><strong>{{ factor.nombre }}</strong><span>{{ factor.tipo }}</span>
+          @if (factor.registradoEn) { <span>Vinculado: {{ factor.registradoEn | date:'dd/MM/yyyy HH:mm':'-0500' }} (Perú)</span> }</div>
+      } @empty { <p class="muted">Todavía no hay un celular ni otro autenticador vinculado.</p> }
+      <p class="muted">Códigos de recuperación: {{ cuenta.recuperacionConfigurada ? 'Configurados' : 'Pendientes de configurar' }}. Los códigos no se muestran aquí.</p>
+      <h3>Sesiones abiertas · {{ cuenta.sesiones.length }}</h3>
+      <div class="sesiones">
+        @for (sesion of cuenta.sesiones; track sesion.id) {
+          <section class="sesion">
+            <div><strong>{{ sesion.actual ? 'Tu sesión actual' : 'Sesión abierta' }}</strong>
+              <p>IP: {{ sesion.ip }}</p>
+              <p>Inicio: {{ sesion.iniciadaEn ? (sesion.iniciadaEn | date:'dd/MM/yyyy HH:mm':'-0500') : 'No disponible' }}</p>
+              <p>Última actividad: {{ sesion.ultimoAcceso ? (sesion.ultimoAcceso | date:'dd/MM/yyyy HH:mm':'-0500') : 'No disponible' }}</p>
+              <p class="muted">{{ sesion.aplicaciones.join(', ') || 'Aplicación no informada' }} · Horas de Perú</p>
+            </div>
+            <button type="button" class="btn btn-danger" (click)="elegir(cuenta, sesion)" [disabled]="cerrando()"
+              [attr.aria-label]="'Cerrar sesión de ' + cuenta.usuario + ' desde ' + sesion.ip">Cerrar sesión</button>
+          </section>
+        } @empty { <p class="muted">No tiene sesiones abiertas.</p> }
+      </div>
+    </article>
+  } @empty { <p>No se encontraron cuentas de trabajo.</p> }
+}

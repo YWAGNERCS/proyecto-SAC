@@ -1,0 +1,12 @@
+.fondo{position:fixed;inset:0;z-index:1200;background:#0b172a88;display:flex;align-items:center;justify-content:center;padding:18px}
+.dialogo{width:100%;max-width:760px;max-height:92dvh;overflow:auto;padding:26px}.dialogo h2{margin-top:0;font-size:1.3rem}.dialogo h3{font-size:1.05rem}
+.acciones{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.pie{justify-content:flex-end;margin-top:20px}
+.saldos{display:grid;gap:8px;padding:14px;background:var(--bg-soft);border:1px solid var(--border);border-radius:12px;margin:16px 0}
+fieldset{border:0;padding:0;margin:18px 0}legend{font-size:1rem;font-weight:600}.form-label{margin-top:14px;display:block}
+.vista-previa{white-space:pre-wrap;overflow-wrap:anywhere;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--bg-soft)}
+.historial{margin-top:20px;border-top:1px solid var(--border);padding-top:14px}.historial p{font-size:.85rem;overflow-wrap:anywhere}.muted{font-size:.85rem}
+@media(max-width:600px){.fondo{padding:10px}.dialogo{padding:18px}.pie .btn{width:100%}}
+.cabecera{display:flex;align-items:center;justify-content:space-between;gap:16px}.cabecera h2{margin:0}
+.canales{display:flex;gap:12px;flex-wrap:wrap}.canales label{padding:12px 18px;border:1px solid var(--border);border-radius:12px;cursor:pointer}.canales .elegido{border-color:var(--primary,#21577c);background:color-mix(in srgb,var(--primary,#21577c) 10%,var(--bg-card,#fff));font-weight:600}
+.revision-canal,.resultado-canal,.confirmacion-manual{margin-top:16px;padding:18px;border:1px solid var(--border);border-radius:12px}.revision-canal h4{margin-top:0}.resultado-canal{border-left:4px solid #3276b8}.resultado-canal.whatsapp{border-left-color:#13805e}.resultado-canal.fallo{border-left-color:#c43d48}.resultado-canal .btn{margin:6px 8px 0 0}.confirmacion-manual{border-color:#bc8b2e;background:color-mix(in srgb,#e9b84b 12%,var(--bg-card,#fff))}.aviso-contacto{font-size:.85rem;color:#b24b21}
+.entrada-historial{border-left:3px solid #3276b8;padding:10px 16px;margin:16px 0;background:var(--bg-soft);border-radius:0 10px 10px 0}.entrada-historial.whatsapp{border-color:#13805e}.entrada-historial p{margin:6px 0}.estado-texto{font-weight:600}.historial-lateral{max-width:560px;margin-left:auto;height:100%;max-height:100dvh;border-radius:16px 0 0 16px}.fondo:has(.historial-lateral){padding:0}

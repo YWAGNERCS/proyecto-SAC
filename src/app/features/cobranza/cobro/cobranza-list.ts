@@ -11,7 +11,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { forkJoin } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { CobranzaService } from './cobranza-service';
-import { textoRecordatorio } from './recordatorio-cobranza';
+import { textoRecordatorio, ResultadoRecordatorio, estadoRecordatorio } from './recordatorio-cobranza';
+import { RecordatorioDialogoComponent } from './recordatorio-dialogo';
+import { ResumenRecordatoriosComponent } from './resumen-recordatorios';
 import { Cobro, CuentaPorCobrar, Devolucion, METODOS_PAGO, MetodoPago, MonedaCobro } from './cobranza.model';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ClienteService } from '../../clientes/cliente/cliente-service';
@@ -62,11 +64,18 @@ const noFutura = (hoy: string): ValidatorFn => (c: AbstractControl): ValidationE
 @Component({
   selector: 'app-cobranza-list',
   standalone: true,
-  imports: [EstadoEtiquetaComponent,SelectBuscableDirective, IconoComponent, OrdenComponent, CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [ResumenRecordatoriosComponent,RecordatorioDialogoComponent,EstadoEtiquetaComponent,SelectBuscableDirective, IconoComponent, OrdenComponent, CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './cobranza-list.html',
-  styleUrl: './cobranza-list.css',
+  styleUrls: ['./cobranza-list.css','./cobranza-recordatorios.css'],
 })
 export class CobranzaListComponent implements OnInit {
+  readonly ventaRecordatorio=signal<number|null>(null);
+  readonly soloHistorialRecordatorio=signal(false);
+  readonly ultimosRecordatorios=signal<Record<number,ResultadoRecordatorio[]>>({});
+  readonly errorRecordatorios=signal('');
+  readonly cargandoRecordatorios=signal(false);
+  readonly estadoRecordatorio=estadoRecordatorio;
+  private revisionRecordatorios=0;
   private fb = inject(FormBuilder);
   private cobranzaService = inject(CobranzaService);
   private clienteService = inject(ClienteService);
@@ -256,6 +265,7 @@ export class CobranzaListComponent implements OnInit {
     }).subscribe({
       next: (r) => {
         this.cuentas.set(r.cuentas);
+        this.actualizarRecordatorios();
         this.cobros.set(r.cobros);
         this.devoluciones.set(r.devoluciones);
         this.loading.set(false);
@@ -265,6 +275,24 @@ export class CobranzaListComponent implements OnInit {
         this.error.set(this.mensajeDeError(err, 'No se pudo cargar la cobranza.'));
       },
     });
+  }
+
+  abrirRecordatorio(ventaId:number,historial=false){
+    this.soloHistorialRecordatorio.set(historial);this.ventaRecordatorio.set(ventaId);
+  }
+  actualizarRecordatorios(){
+    const revision=++this.revisionRecordatorios;
+    const ids=this.cuentas().map(c=>c.ventaId);
+    this.errorRecordatorios.set('');this.ultimosRecordatorios.set({});
+    this.cargandoRecordatorios.set(ids.length>0);if(!ids.length)return;
+    const lotes=[];for(let i=0;i<ids.length;i+=200)lotes.push(this.cobranzaService.ultimosRecordatorios(ids.slice(i,i+200)));
+    forkJoin(lotes).subscribe({next:grupos=>{
+      if(revision!==this.revisionRecordatorios)return;
+      const porVenta:Record<number,ResultadoRecordatorio[]>={};
+      for(const r of grupos.flat()){if(r.ventaId!=null)(porVenta[r.ventaId]??=[]).push(r);}
+      this.ultimosRecordatorios.set(porVenta);
+      this.cargandoRecordatorios.set(false);
+    },error:()=>{if(revision===this.revisionRecordatorios){this.cargandoRecordatorios.set(false);this.errorRecordatorios.set('No se pudo consultar el estado de los recordatorios.');}}});
   }
 
   /** Saldo por cobrar (o la parte vencida) de una moneda; 0 si no hay ventas en ella. */

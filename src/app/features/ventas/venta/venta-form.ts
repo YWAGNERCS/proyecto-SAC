@@ -417,7 +417,7 @@ export class VentaFormComponent implements OnInit {
     this.claveRevisada=JSON.stringify(this.pedidoRevisado);
     this.revisionEmision.set({cliente:cliente?.nombreORazonSocial??'',documentoCliente:cliente?.ruc||cliente?.dni,
       comprobante:previa.comprobante,ambiente:previa.ambienteEmision??'NO_CONFIGURADO',moneda:valor.moneda,total:previa.total,
-      pago:valor.tipoPago==='CREDITO'?`Crédito a ${valor.diasCredito} días`:'Contado (se declarará pagada)',
+      pago:valor.tipoPago==='CREDITO'?`Crédito a ${valor.diasCredito} días`:'Contado (pago directo a JD; constancia aparte)',
       productos:this.productosPorLinea().map((p,i)=>({nombre:p?.nombre??'',cantidad:Number(valor.detalles[i].cantidad),
         precio:this.preciosPorLinea()[i]??0,descuento:Number(valor.detalles[i].descuento||0)})),
       porcentaje:previa.porcentaje,deposito:previa.depositoSoles,neto:previa.pagoJD,

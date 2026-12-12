@@ -1,0 +1,98 @@
+<div class="fondo" (click)="cerrar()">
+  <section class="card dialogo" [class.historial-lateral]="soloHistorial()" role="dialog" aria-modal="true" aria-labelledby="tituloRecordatorio" (click)="$event.stopPropagation()">
+    <div class="cabecera"><h2 id="tituloRecordatorio">{{ soloHistorial()?'Historial de recordatorios':'Recordatorio de pago o constancia' }}</h2><button type="button" class="btn btn-secondary" (click)="cerrar()" [disabled]="enviando()">Cerrar</button></div>
+    @if(cargando()){<p role="status">Consultando saldo y contactos…</p>}
+    @if(error()){<p class="alert alert-danger" role="alert">{{ error() }}</p>}
+    @if(borrador();as b){
+      <p><strong>{{ b.cliente }}</strong> · Venta #{{ b.ventaId }}</p>
+      <div class="saldos"><span>Pago pendiente a JD: <strong>{{ b.moneda==='DOLARES'?'US$':'S/' }} {{ b.pagoPendienteJD | number:'1.2-2' }}</strong></span>
+        <span>Constancia por acreditar: <strong>{{ b.moneda==='DOLARES'?'US$':'S/' }} {{ b.constanciaPendiente | number:'1.2-2' }}</strong></span></div>
+      @if(!revisando()) {
+        <form (ngSubmit)="revisar()">
+          <fieldset><legend>1. ¿Por dónde quieres enviarlo?</legend><div class="canales">
+            <label [class.elegido]="canal==='WHATSAPP'"><input type="radio" name="canal" value="WHATSAPP" [(ngModel)]="canal"> WhatsApp</label>
+            <label [class.elegido]="canal==='CORREO'"><input type="radio" name="canal" value="CORREO" [(ngModel)]="canal"> Correo</label>
+            <label [class.elegido]="canal==='AMBOS'"><input type="radio" name="canal" value="AMBOS" [(ngModel)]="canal"> Ambos</label>
+          </div></fieldset>
+          @if(canal!=='CORREO'){
+            <label class="form-label" for="recordatorioTelefono">Celular para WhatsApp</label>
+            <input class="form-control" id="recordatorioTelefono" name="telefono" type="tel" maxlength="24" required [(ngModel)]="telefono">
+            @if(!contactoValido('WHATSAPP')){<p class="aviso-contacto">Escribe un celular válido. Para Perú puedes usar los 9 dígitos.</p>}
+            <p class="muted">Abriremos WhatsApp con tu mensaje. Tú lo envías desde allí.</p>
+          }
+          @if(canal!=='WHATSAPP'){
+            <label class="form-label" for="recordatorioCorreo">Correo del destinatario</label>
+            <input class="form-control" id="recordatorioCorreo" name="correo" type="email" maxlength="254" required [(ngModel)]="correo">
+            @if(!contactoValido('CORREO')){<p class="aviso-contacto">Escribe un correo que pueda recibir mensajes; los correos .test no funcionan.</p>}
+            <label class="form-label" for="recordatorioAsunto">Asunto del correo</label>
+            <input class="form-control" id="recordatorioAsunto" name="asunto" maxlength="180" [(ngModel)]="asunto">
+            <p class="muted">El correo se enviará desde SGE-JD después de revisar y confirmar.</p>
+          }
+          <p class="muted">Los contactos que escribas aquí se usan solo para este recordatorio.
+            <a routerLink="/clientes" (click)="cerrar()">Ver contactos del cliente</a></p>
+          <label class="form-label" for="recordatorioMensaje">2. {{ canal==='AMBOS'?'Mensaje para WhatsApp':'Revisa o edita el mensaje' }}</label>
+          <textarea class="form-control" id="recordatorioMensaje" name="mensaje" maxlength="4000" rows="5" [(ngModel)]="mensaje"></textarea>
+          @if(canal==='AMBOS'){
+            <label class="form-label" for="recordatorioMensajeCorreo">Mensaje para correo</label>
+            <textarea class="form-control" id="recordatorioMensajeCorreo" name="mensajeCorreo" maxlength="4000" rows="5" [(ngModel)]="mensajeCorreo"></textarea>
+          }
+          <div class="acciones pie"><button class="btn btn-secondary" type="button" (click)="cerrar()">Cancelar</button>
+            <button class="btn btn-primary" type="submit" [disabled]="!valido()">{{ canal==='AMBOS'?'Revisar ambos mensajes':'Revisar mensaje' }}</button></div>
+        </form>
+      } @else {
+        @if(!resultados().length){<h3>Revisión final</h3>
+          @for(c of canales();track c){
+            <section class="revision-canal"><h4>{{ c==='CORREO'?'Correo electrónico':'WhatsApp' }}</h4>
+              <p>Para: <strong>{{ destinatario(c) }}</strong></p>
+              @if(c==='CORREO'){<p>Asunto: <strong>{{ asunto }}</strong></p>}
+              <div class="vista-previa">{{ texto(c) }}</div>
+            </section>
+          }
+        }
+        @for(r of resultados();track r.id){
+          <section class="resultado-canal" [class.whatsapp]="r.canal==='WHATSAPP'" [class.fallo]="r.estado==='FALLIDO'||r.estado==='INCIERTO'">
+            <h3>{{ estado(r) }}</h3><p>{{ r.destinatario }}</p><p role="status">{{ r.mensaje }}</p>
+            @if(r.enlace){<a class="btn btn-primary" [href]="r.enlace" target="_blank" rel="noopener noreferrer">Abrir WhatsApp para enviar</a>}
+            @if(r.estado==='PREPARADO_WHATSAPP'){<button type="button" class="btn btn-secondary" (click)="confirmarWhatsapp(r)" [disabled]="enviando()">Confirmar que lo envié</button>}
+          </section>
+        }
+        <div class="acciones pie">
+          @if(!resultados().length){<button class="btn btn-secondary" type="button" (click)="revisando.set(false)" [disabled]="enviando()||incierto()||necesitaActualizar()">Volver a editar</button>}
+          @if(necesitaActualizar()){<button class="btn btn-primary" type="button" (click)="cargar()">Actualizar saldo y mensaje</button>}
+          @else if(incierto()){<button class="btn btn-primary" type="button" (click)="consultar()" [disabled]="enviando()">Consultar resultado</button>}
+          @else if(faltanCanales()){<button class="btn btn-primary" type="button" (click)="confirmar()" [disabled]="enviando()">{{ enviando()?'Procesando…':resultados().length?'Confirmar solo el canal pendiente':canal==='AMBOS'?'Confirmar correo y preparar WhatsApp':canal==='CORREO'?'Confirmar y enviar correo':'Confirmar y preparar WhatsApp' }}</button>}
+          @if(resultados().length){<button type="button" class="btn btn-secondary" (click)="consultar()" [disabled]="enviando()">Actualizar estados</button>}
+        </div>
+      }
+    }
+    @if(confirmarEnvio();as r){
+      <section class="confirmacion-manual" role="alert">
+        <h3>¿Ya pulsaste Enviar en WhatsApp?</h3><p>Destinatario: {{ r.destinatario }}. Se guardará tu usuario y la fecha como confirmación manual. No confirma la entrega ni la lectura.</p>
+        <div class="acciones"><button class="btn btn-secondary" type="button" (click)="confirmarEnvio.set(null)" [disabled]="enviando()">Todavía no</button>
+          <button class="btn btn-primary" type="button" (click)="guardarConfirmacion()" [disabled]="enviando()">Sí, ya lo envié</button></div>
+      </section>
+    }
+    @if(soloHistorial()||historial().length){
+      <details class="historial" [open]="soloHistorial()"><summary>Últimos recordatorios · Venta #{{ ventaId() }}</summary>
+        @for(r of historial();track r.id){
+          <article class="entrada-historial" [class.whatsapp]="r.canal==='WHATSAPP'">
+            <strong>{{ r.canal==='CORREO'?'Correo':'WhatsApp' }}</strong> · {{ r.fecha | date:'dd/MM/yyyy HH:mm' }}
+            <p class="estado-texto">{{ estado(r) }}</p><p>{{ r.destinatario }}</p>
+            <p class="muted">{{ r.asunto }}</p>
+            @if(r.solicitadoPor){<p class="muted">Preparado por {{ r.solicitadoPor }}</p>}
+            @if(r.confirmadoPor){<p class="muted">Confirmado por {{ r.confirmadoPor }} · {{ r.confirmadoEn | date:'dd/MM/yyyy HH:mm' }}</p>}
+            @if(soloHistorial()&&r.enlace){<a class="btn btn-sm btn-secondary" [href]="r.enlace" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>}
+            @if(soloHistorial()&&r.estado==='PREPARADO_WHATSAPP'){<button class="btn btn-sm btn-secondary" type="button" (click)="confirmarWhatsapp(r)" [disabled]="enviando()">Confirmar que lo envié</button>}
+          </article>
+        } @empty {<p>Aún no hay recordatorios registrados para esta venta.</p>}
+      </details>
+      <p class="muted">WhatsApp: confirmación manual. Correo: aceptación del servidor; no confirma entrega ni lectura.</p>
+    }
+    @if(resultado()||(!borrador()&&!soloHistorial())){
+      <div class="acciones pie"><button type="button" class="btn btn-secondary" (click)="cerrar()" [disabled]="enviando()">Cerrar</button>
+        @if(resultado()&&!incierto()){<button type="button" class="btn btn-secondary" (click)="cargar()" [disabled]="enviando()">Preparar otro recordatorio</button>}
+        @else if(!cargando()&&!borrador()){<button type="button" class="btn btn-secondary" (click)="cargar()">Actualizar</button>}
+      </div>
+    }
+  </section>
+</div>

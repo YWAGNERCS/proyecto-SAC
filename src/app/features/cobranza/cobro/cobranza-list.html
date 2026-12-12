@@ -194,12 +194,8 @@
                 <div class="saldo-total muted">Saldo total: {{ simbolo(c.moneda) }} {{ c.saldo | number:'1.2-2' }}</div>
               </td>
               <td data-label="Acciones" class="text-end acciones">
-                @if (enlaceRecordatorio(c); as enlace) {
-                  <a class="btn btn-sm btn-secondary" [href]="enlace" target="_blank" rel="noopener"
-                     title="Abre WhatsApp con el recordatorio escrito; usted lo revisa y lo envía">Recordar</a>
-                } @else {
-                  <span class="btn btn-sm btn-secondary deshabilitado" title="El cliente no tiene teléfono registrado">Recordar</span>
-                }
+                <button type="button" class="btn btn-sm btn-secondary" (click)="abrirRecordatorio(c.ventaId)"
+                  title="Elegir WhatsApp, correo o ambos y revisar los mensajes">Recordar</button>
                 @if (c.deduccionPendiente > 0) {
                   <button class="btn btn-sm btn-secondary" (click)="abrirCobro(c, true)"
                           [title]="c.tipoDeduccion === 'DETRACCION' ? 'Registrar la constancia de depósito de la detracción' : 'Registrar el comprobante de retención'">
@@ -209,10 +205,14 @@
                         [title]="c.netoPorCobrar <= 0 ? 'El pago a JD está cubierto. Falta acreditar la constancia.' : 'Registrar dinero recibido directamente por JD'">Registrar pago a JD</button>
               </td>
             </tr>
+            <tr class="fila-recordatorios"><td colspan="6">
+              <app-resumen-recordatorios [ventaId]="c.ventaId" [registros]="ultimosRecordatorios()[c.ventaId]??[]"
+                [cargando]="cargandoRecordatorios()" [error]="errorRecordatorios()" (historial)="abrirRecordatorio(c.ventaId,true)" />
+            </td></tr>
           } @empty {
             @if (!loading()) {
               <tr><td colspan="6" class="vacio">
-                {{ cuentas().length === 0 ? 'No hay pagos ni constancias pendientes de ventas a crédito.' : 'Ninguna cuenta coincide con el filtro.' }}
+                {{ cuentas().length === 0 ? 'No hay pagos ni constancias pendientes.' : 'Ninguna cuenta coincide con el filtro.' }}
               </td></tr>
             }
           }
@@ -516,4 +516,8 @@
       </div>
     </form>
   </div>
+}
+
+@if (ventaRecordatorio(); as venta) {
+  <app-recordatorio-cobranza [ventaId]="venta" [soloHistorial]="soloHistorialRecordatorio()" (actualizado)="actualizarRecordatorios()" (cerrado)="ventaRecordatorio.set(null)" />
 }

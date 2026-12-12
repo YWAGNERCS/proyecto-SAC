@@ -2,12 +2,30 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ApiService } from '../../../core/services/api-service';
 import { Cobro, CobroRequest, CuentaPorCobrar, Devolucion, DevolucionRequest, PagadoDeVenta } from './cobranza.model';
+import { BorradorRecordatorio, EnvioRecordatorio, ResultadoRecordatorio } from './recordatorio-cobranza';
 
 @Injectable({ providedIn: 'root' })
 export class CobranzaService {
   private api = inject(ApiService);
   private http = inject(HttpClient);
   private endpoint = '/v1/admin/cobranza';
+
+  revisarRecordatorio(ventaId:number) {
+    return this.http.get<BorradorRecordatorio>(this.api.buildUrl(`${this.endpoint}/ventas/${ventaId}/recordatorio`));
+  }
+  confirmarRecordatorio(ventaId:number,solicitud:EnvioRecordatorio) {
+    return this.http.post<ResultadoRecordatorio>(this.api.buildUrl(`${this.endpoint}/ventas/${ventaId}/recordatorio`),solicitud);
+  }
+  historialRecordatorios(ventaId:number) {
+    return this.http.get<ResultadoRecordatorio[]>(this.api.buildUrl(`${this.endpoint}/ventas/${ventaId}/recordatorio/historial`));
+  }
+  ultimosRecordatorios(ventaIds:number[]) {
+    return this.http.get<ResultadoRecordatorio[]>(this.api.buildUrl(`${this.endpoint}/recordatorios`),
+      {params:new HttpParams().set('ventaIds',ventaIds.join(','))});
+  }
+  confirmarWhatsapp(ventaId:number,id:string) {
+    return this.http.post<ResultadoRecordatorio>(this.api.buildUrl(`${this.endpoint}/ventas/${ventaId}/recordatorio/${id}/confirmar-whatsapp`),{confirmado:true});
+  }
 
   /** Ventas a crédito con saldo (opcional: de un cliente), primero las que vencen antes. */
   porCobrar(clienteId?: number | null) {

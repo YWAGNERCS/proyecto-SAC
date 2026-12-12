@@ -1,0 +1,2 @@
+.fila-recordatorios>td{padding:0 18px 18px!important;border-top:0}
+@media(max-width:760px){.fila-recordatorios>td{display:block!important}.fila-recordatorios>td:before{display:none!important}}

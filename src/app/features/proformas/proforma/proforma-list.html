@@ -169,7 +169,7 @@
 
       <fieldset class="tipo-pago" [disabled]="convirtiendo()">
         <legend class="form-label">Forma de pago</legend>
-        <label><input type="radio" name="tipoPago" value="CONTADO" [(ngModel)]="tipoPago"> Contado <small>(queda como pagada)</small></label>
+        <label><input type="radio" name="tipoPago" value="CONTADO" [(ngModel)]="tipoPago"> Contado <small>(pago directo a JD; la constancia de detracción se registra aparte)</small></label>
         <label><input type="radio" name="tipoPago" value="CREDITO" [(ngModel)]="tipoPago"> Crédito <small>(queda pendiente de cobro)</small></label>
         @if (tipoPago === 'CREDITO') {
           <label style="margin-top:8px"><input type="checkbox" [(ngModel)]="usarCuotas" (change)="generarCuotas()"> Pagar en cuotas</label>

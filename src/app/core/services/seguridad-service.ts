@@ -59,11 +59,46 @@ export interface FiltroHistorial {
   hasta?: string;
 }
 
+export interface AutenticadorCuenta {
+  nombre: string;
+  tipo: string;
+  registradoEn: number | null;
+}
+export interface SesionAbierta {
+  id: string;
+  ip: string;
+  iniciadaEn: number | null;
+  ultimoAcceso: number | null;
+  aplicaciones: string[];
+  actual: boolean;
+}
+export interface CuentaAcceso {
+  id: string;
+  usuario: string;
+  nombre: string;
+  correo: string;
+  rol: string;
+  habilitada: boolean;
+  autenticadores: AutenticadorCuenta[];
+  recuperacionConfigurada: boolean;
+  sesiones: SesionAbierta[];
+}
+
 /** Permisos delegables e historial de cambios y sesiones (solo ADMIN; el backend lo exige). */
 @Injectable({ providedIn: 'root' })
 export class SeguridadService {
   private api = inject(ApiService);
   private http = inject(HttpClient);
+
+  accesos() {
+    return this.http.get<CuentaAcceso[]>(this.api.buildUrl('/v1/admin/accesos'));
+  }
+
+  cerrarSesion(usuarioId: string, sesionId: string) {
+    return this.http.delete<{ sesionActual: boolean; mensaje: string }>(this.api.buildUrl(
+      `/v1/admin/accesos/usuarios/${encodeURIComponent(usuarioId)}/sesiones/${encodeURIComponent(sesionId)}`,
+    ));
+  }
 
   permisos() {
     return this.http.get<{ catalogo: PermisoCatalogo[]; usuarios: UsuarioPermisos[] }>(

@@ -1,0 +1,14 @@
+<section class="recordatorios-venta" [attr.aria-label]="'Recordatorios de la venta '+ventaId()">
+  <div class="etiqueta-recordatorios">Últimos recordatorios<br><small>Venta #{{ ventaId() }}</small></div>
+  <div class="resumen-recordatorios">
+    @for(r of registros();track r.id){
+      <div class="ultimo-recordatorio" [class.whatsapp]="r.canal==='WHATSAPP'" [class.fallido]="r.estado==='FALLIDO'||r.estado==='INCIERTO'">
+        <strong>{{ r.canal==='CORREO'?'Correo':'WhatsApp' }}</strong><span>{{ estado(r) }}</span>
+        <small>{{ r.fecha | date:'dd/MM/yyyy HH:mm' }} · {{ r.solicitadoPor??'Usuario registrado' }}</small>
+        @if(r.confirmadoPor){<small>Confirmado por {{ r.confirmadoPor }} · {{ r.confirmadoEn | date:'dd/MM/yyyy HH:mm' }}</small>}
+        @if(r.estado==='PREPARADO_WHATSAPP'){<button type="button" class="btn btn-sm btn-secondary" (click)="historial.emit()">Confirmar que lo envié</button>}
+      </div>
+    } @empty {<span class="muted">{{ cargando()?'Consultando recordatorios…':error()||'Sin recordatorios registrados.' }}</span>}
+  </div>
+  <button type="button" class="btn btn-sm btn-secondary" (click)="historial.emit()">Ver historial</button>
+</section>

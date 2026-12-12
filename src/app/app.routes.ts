@@ -277,6 +277,12 @@ export const routes: Routes = [
       },
       // Solo el dueño: quién puede qué y el historial de cambios (no se delega, como en SecurityConfig)
       {
+        path: 'configuracion/accesos',
+        canActivate: [authGuard, rolGuard('ADMIN')],
+        loadComponent: () => import('./core/configuracion/accesos').then(m => m.AccesosComponent),
+        title: 'Cuentas y accesos — SGE-JD',
+      },
+      {
         path: 'configuracion/permisos',
         canActivate: [authGuard, rolGuard('ADMIN')],
         loadComponent: () => import('./core/configuracion/permisos').then((m) => m.PermisosComponent),

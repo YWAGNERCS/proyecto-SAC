@@ -15,13 +15,14 @@ const soloConstancia: CuentaPorCobrar = {
   cuotas: [{numero: 1, vencimiento: '2027-01-02', monto: 2596, ajuste: 0, pagado: 2596, pendiente: 0, estado: 'PAGADO'}],
 };
 
-async function preparar(cuentas: CuentaPorCobrar[] = [soloConstancia]) {
+async function preparar(cuentas: CuentaPorCobrar[] = [soloConstancia], recordatorios:any[] = []) {
   TestBed.configureTestingModule({ providers: [
     provideRouter([]),
     { provide: AuthService, useValue: { puede: () => true } },
     { provide: ClienteService, useValue: { listarTodos: () => of([]) } },
     { provide: CobranzaService, useValue: {
       porCobrar: () => of(cuentas), historial: () => of([]), devoluciones: () => of([]),
+      ultimosRecordatorios: () => of(recordatorios),
     } },
   ] });
   const fixture = TestBed.createComponent(CobranzaListComponent);
@@ -30,6 +31,19 @@ async function preparar(cuentas: CuentaPorCobrar[] = [soloConstancia]) {
 }
 
 describe('Pago a JD y constancias por acreditar', () => {
+  it('muestra correo y WhatsApp por separado con usuario, fecha e historial',async()=>{
+    const base={ventaId:891,id:'correo',estado:'ACEPTADO_SMTP',canal:'CORREO',fecha:'2026-12-12T10:30:00',solicitadoPor:'Lucy'};
+    const {fixture,pagina}=await preparar([soloConstancia],[base,{...base,id:'wa',estado:'PREPARADO_WHATSAPP',canal:'WHATSAPP',solicitadoPor:'Lisandro'}]);
+    const texto=fixture.nativeElement.textContent;
+    expect(texto).toContain('Correo aceptado por el servidor');expect(texto).toContain('envío sin confirmar');
+    expect(texto).toContain('Lucy');expect(texto).toContain('Lisandro');expect(texto).toContain('Ver historial');
+    pagina.abrirRecordatorio(891,true);expect(pagina.soloHistorialRecordatorio()).toBe(true);
+  });
+  it('permite abrir Recordar aunque el cliente no tenga teléfono',async()=>{
+    const {fixture}=await preparar();
+    const boton=Array.from(fixture.nativeElement.querySelectorAll('button')).find((b:any)=>b.textContent.includes('Recordar')) as HTMLButtonElement;
+    expect(boton).toBeTruthy();expect(boton.disabled).toBe(false);
+  });
   it('separa los saldos sin mezclar soles y dólares ni contar dos veces la detracción', async () => {
     const {pagina} = await preparar([
       soloConstancia,

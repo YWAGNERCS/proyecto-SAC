@@ -287,7 +287,7 @@ export class ProformaListComponent implements OnInit {
     this.claveRevisada=this.claveConversion();
     this.revisionEmision.set({cliente:proforma.clienteNombre||proforma.cliente?.nombreORazonSocial||'',documentoCliente:proforma.cliente?.ruc||proforma.cliente?.dni,
       comprobante:r.comprobante??'',ambiente:r.ambienteEmision??'NO_CONFIGURADO',moneda:proforma.moneda,total:r.total,
-      pago:this.tipoPago==='CONTADO'?'Contado (se declarará pagada)':this.usarCuotas?`Crédito en ${this.cuotas.length} cuotas`:`Crédito a ${this.diasCredito} días`,
+      pago:this.tipoPago==='CONTADO'?'Contado (pago directo a JD; constancia aparte)':this.usarCuotas?`Crédito en ${this.cuotas.length} cuotas`:`Crédito a ${this.diasCredito} días`,
       productos:(proforma.items??[]).map(it=>({nombre:it.productoNombre,cantidad:it.cantidad,precio:it.precioUnitario,descuento:it.descuentoPorcentaje??0})),
       porcentaje:r.porcentaje,deposito:r.depositoSoles,neto:r.neto,
       notas:[`Origen: cotización #${proforma.id}.`,...(this.usarCuotas&&this.tipoPago==='CREDITO'?this.cuotas.map((c,i)=>`Cuota ${i+1}: ${c.vencimiento} · ${c.monto}`):[]),

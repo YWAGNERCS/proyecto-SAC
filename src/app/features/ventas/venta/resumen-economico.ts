@@ -18,7 +18,7 @@ import { ResumenEconomicoService, ResumenEconomico } from './resumen-economico-s
    </div>
    <div><span>Saldo pendiente</span><strong>{{ simbolo(r) }} {{ r.saldoVenta | number:'1.2-2' }}</strong></div>
   </div>
-  @if(r.deduccionesPendientes>0){<p class="economia-aviso" role="status">Falta acreditar {{ simbolo(r) }} {{ r.deduccionesPendientes | number:'1.2-2' }} de detracción / retención; está incluido en el saldo pendiente.</p>}
+  @if(r.deduccionesPendientes>0){<p class="economia-aviso" role="status"><strong>Pendiente de acreditar: {{ simbolo(r) }} {{ r.deduccionesPendientes | number:'1.2-2' }} de detracción / retención.</strong> Está incluido en el saldo pendiente, aunque el pago a JD sea al contado. <a routerLink="/cobranza" [queryParams]="{clienteId:r.clienteId}">Registrar constancia en Cobranza →</a></p>}
   @if(r.reembolsosPendientes>0){<div class="economia-aviso" role="status">Pendiente de devolver al cliente: <strong>{{ simbolo(r) }} {{ r.reembolsosPendientes | number:'1.2-2' }}</strong>. Un saldo por cobrar de cero no significa que el reembolso esté realizado. <a routerLink="/cobranza" [queryParams]="{vista:'DEVOLUCIONES',clienteId:r.clienteId}">Ver reembolsos en Cobranza →</a></div>}
   <details class="economia-detalle"><summary>Ver detalle económico</summary>
   <div class="economia-operacion">
@@ -40,7 +40,7 @@ import { ResumenEconomicoService, ResumenEconomico } from './resumen-economico-s
    <div class="economia-cifra"><span>Pendiente de pago a JD</span><strong>{{ simbolo(r) }} {{ r.saldoPorCobrarJD | number:'1.2-2' }}</strong><small>Además, {{ simbolo(r) }} {{ r.deduccionesPendientes | number:'1.2-2' }} de detracción / retención pendiente de acreditar.</small></div>
   </div>
   <p class="economia-nota">Importe aplicado al saldo de la venta: <strong>{{ simbolo(r) }} {{ r.pagosAplicados | number:'1.2-2' }}</strong> (incluye constancias). Saldo total pendiente: <strong>{{ simbolo(r) }} {{ r.saldoVenta | number:'1.2-2' }}</strong>.</p>
-  @if(r.contadoDeclarado){<p class="economia-nota">Esta venta se marcó pagada al registrarla al contado y no tiene un cobro individual asociado. @if(!r.desgloseDisponible){No hay información suficiente para separar lo recibido por JD de la deducción.}</p>}
+  @if(r.contadoDeclarado){<p class="economia-nota">El pago directo a JD se declaró al registrar la venta al contado. La detracción o retención solo se acredita al registrar su constancia; no se considera dinero recibido por JD. @if(!r.desgloseDisponible){No hay información suficiente para separar lo recibido por JD de la deducción.}</p>}
   </details>
  }
 </section>`,styleUrl:'./resumen-economico.css'})

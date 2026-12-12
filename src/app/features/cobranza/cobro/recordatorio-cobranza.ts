@@ -1,5 +1,23 @@
 import { CuentaPorCobrar } from './cobranza.model';
 
+export interface BorradorRecordatorio {
+  ventaId:number;cliente:string;moneda:string;pagoPendienteJD:number;constanciaPendiente:number;
+  telefono:string;correo:string;asunto:string;mensaje:string;revision:string;
+}
+export interface EnvioRecordatorio {
+  id:string;canal:'WHATSAPP'|'CORREO';destinatario:string;asunto:string;mensaje:string;revision:string;confirmado:boolean;
+}
+export interface ResultadoRecordatorio {
+  id:string;estado:'PREPARADO_WHATSAPP'|'WHATSAPP_CONFIRMADO'|'ENVIANDO'|'ACEPTADO_SMTP'|'FALLIDO'|'INCIERTO';
+  canal:string;destinatario:string;asunto:string;fecha:string;mensaje:string;enlace:string|null;
+  ventaId?:number;solicitadoPor?:string;confirmadoPor?:string|null;confirmadoEn?:string|null;
+}
+
+export function estadoRecordatorio(r:ResultadoRecordatorio):string {
+  return ({PREPARADO_WHATSAPP:'WhatsApp preparado; envío sin confirmar',WHATSAPP_CONFIRMADO:'WhatsApp: envío confirmado manualmente',
+    ACEPTADO_SMTP:'Correo aceptado por el servidor',ENVIANDO:'Resultado pendiente',FALLIDO:'Correo no enviado',INCIERTO:'Correo: resultado sin confirmar'})[r.estado];
+}
+
 /** Distingue el dinero que aún se debe de la documentación tributaria pendiente. */
 export function textoRecordatorio(c: CuentaPorCobrar): string {
   const moneda = c.moneda === 'DOLARES' ? 'US$' : 'S/';

@@ -25,6 +25,7 @@ describe('Retencion de pagos en Cobranza', () => {
       { provide: AuthService, useValue: { puede: () => true } },
       { provide: ClienteService, useValue: { listarTodos: () => of([]) } },
       { provide: CobranzaService, useValue: {
+        ultimosRecordatorios: () => of([]),
         porCobrar: () => of([c]), historial: () => of([]), devoluciones: () => of([]), registrar,
       } },
     ] });

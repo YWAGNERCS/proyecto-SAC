@@ -37,6 +37,16 @@ describe('Resumen económico de la venta',()=>{
   Array.from(raiz.querySelectorAll('button')).find(b=>b.textContent?.includes('Reintentar resumen'))!.click();await f.whenStable();
   expect(raiz.querySelector('.economia-grid')).not.toBeNull();expect(obtener).toHaveBeenCalledTimes(2);
  });
+ it('muestra la constancia pendiente aunque el pago directo se declare al contado',async()=>{
+  TestBed.configureTestingModule({providers:[provideRouter([]),{provide:ResumenEconomicoService,useValue:{obtener:()=>of({...ejemplo,
+   importeOriginal:4851.81,importeVigente:4851.81,pagosAplicados:4657.81,dineroRecibidoJD:4657.81,dineroNetoJD:4657.81,
+   deduccionesRegistradas:0,deduccionesPendientes:194,saldoVenta:194,saldoPorCobrarJD:0,reembolsosPendientes:0})}}]});
+  const f=TestBed.createComponent(ResumenEconomicoComponent);f.componentRef.setInput('ventaId',61);await f.whenStable();
+  expect(f.nativeElement.textContent).toContain('Pendiente de acreditar: S/ 194.00');
+  expect(f.nativeElement.textContent).toContain('4,657.81');
+  expect(f.nativeElement.textContent).not.toContain('Sin desglose');
+  expect(f.nativeElement.querySelector('a')?.getAttribute('href')).toContain('/cobranza?clienteId=1');
+ });
  it('no presenta como dinero recibido un contado con deducción sin desglose',async()=>{
   TestBed.configureTestingModule({providers:[provideRouter([]),{provide:ResumenEconomicoService,useValue:{obtener:()=>of({...ejemplo,dineroRecibidoJD:null,dineroNetoJD:null,desgloseDisponible:false})}}]});
   const f=TestBed.createComponent(ResumenEconomicoComponent);f.componentRef.setInput('ventaId',491);await f.whenStable();
