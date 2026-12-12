@@ -1,9 +1,10 @@
 import { Component, computed, inject, input, model, signal } from '@angular/core';
-import { ClasificacionDetraccion } from '../../catalogo/producto/producto.model';
+import { ClasificacionDetraccion, OTRAS_CLASIFICACIONES } from '../../catalogo/producto/producto.model';
+import { CatalogoDetraccionesComponent } from './catalogo-detracciones';
 import { TasasDetraccionService, TasaDetraccion } from '../../../core/services/tasas-detraccion-service';
 export type TrabajoContratado='SOLO_BIENES'|'INSTALACION'|'VENTA_CON_INSTALACION_ACCESORIA'|'MANTENIMIENTO_AIRE_ACONDICIONADO'|'MANTENIMIENTO'|'ALQUILER'|'OTRO_SERVICIO';
 let siguienteSelector=0;
-@Component({selector:'app-selector-detraccion',template:`
+@Component({selector:'app-selector-detraccion',imports:[CatalogoDetraccionesComponent],template:`
  <fieldset [disabled]="deshabilitado()">
   <legend>¿Qué incluye esta venta?</legend>
   <p class="ayuda">Elija lo que el cliente contrata. El sistema calcula la detracción según el trabajo, el cliente y el importe.</p>
@@ -28,7 +29,8 @@ let siguienteSelector=0;
   }
   @if(trabajoContratado()==='OTRO_SERVICIO'){
    <fieldset class="clasificacion-opciones"><legend>Clasificación confirmada para este trabajo</legend>
-    @for(o of opcionesOtros;track o.valor){
+    <label>Buscar otro servicio <input type="search" [value]="busquedaOtros()" (input)="busquedaOtros.set($any($event.target).value)" placeholder="Código o nombre del servicio"></label>
+    @for(o of otrosFiltrados();track o.valor){
      <label class="clasificacion-opcion" [class.elegida]="(clasificacion()??'')===o.valor">
       <input type="radio" [name]="grupoClasificacion" [value]="o.valor" [checked]="(clasificacion()??'')===o.valor" (change)="confirmarClase(o.valor,true)">
       <span><strong>{{o.nombre}}</strong><small>{{o.detalle}}</small></span>
@@ -49,6 +51,9 @@ let siguienteSelector=0;
     <details><summary>Ver clasificación tributaria</summary><p>{{oficial()}}</p></details>
    }
   }
+  <details (toggle)="catalogoAbierto.set($any($event.target).open)"><summary>Consultar todos los códigos y sus reglas</summary>
+   @if(catalogoAbierto()){<app-catalogo-detracciones />}
+  </details>
  </fieldset>`,styles:`:host{display:block;margin:18px 0}fieldset{border:0;padding:0;margin:0;min-width:0}legend{font-size:1rem;font-weight:600;margin-bottom:8px}
  .opciones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}button{padding:14px;text-align:left;border:1px solid var(--border-color);border-radius:var(--radius-sm);background:var(--surface);color:var(--text-main);cursor:pointer;font:inherit;min-width:0}
  button strong,button small{display:block}button small{color:var(--text-muted);font-size:.8rem;margin-top:6px;line-height:1.4}button.elegida,.clasificacion-opcion.elegida{background:var(--primary-light);border-color:var(--primary)}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
@@ -71,7 +76,15 @@ export class SelectorDetraccionComponent {
   {valor:'',nombre:'Pendiente de confirmar',detalle:'Falta revisar la clasificación del trabajo.'},
   {valor:'OTROS_SERVICIOS_EMPRESARIALES',nombre:'Ingeniería, asesoría o limpieza de locales',detalle:'Clasificación confirmada: código 022.'},
   {valor:'DEMAS_SERVICIOS',nombre:'Demás servicios gravados con IGV',detalle:'Clasificación confirmada: código 037.'}
+  ,{valor:'INTERMEDIACION_LABORAL',nombre:'012 · Intermediación laboral y tercerización',detalle:'Dotación de personal y supuestos de la norma; no cualquier subcontratación.'}
+  ,{valor:'MOVIMIENTO_CARGA',nombre:'021 · Movimiento de carga',detalle:'Carga y descarga. Si se factura junto al transporte terrestre, revisar código 027; no elegir esta opción.'}
+  ,{valor:'COMISION_MERCANTIL',nombre:'024 · Comisión mercantil',detalle:'Intermediación mercantil comprendida en la norma.'}
+  ,{valor:'FABRICACION_ENCARGO',nombre:'025 · Fabricación de bienes por encargo',detalle:'Revisar entrega de materias primas por el cliente y exclusiones.'}
+  ,{valor:'TRANSPORTE_PERSONAS',nombre:'026 · Transporte de personas (Anexo 3)',detalle:'No corresponde al transporte público por carretera del código 028.'}
+  ,{valor:'BENEFICIO_MINERALES',nombre:'044 · Beneficio de minerales metálicos',detalle:'Procesamiento comprendido en la norma; no venta de minerales.'}
  ];
+ readonly busquedaOtros=signal('');readonly catalogoAbierto=signal(false);
+ readonly otrosFiltrados=computed(()=>{const q=this.busquedaOtros().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();return this.opcionesOtros.filter(o=>o.valor===''||o.valor===this.clasificacion()||(o.nombre+' '+o.detalle).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q));});
  readonly clasificacion=model<ClasificacionDetraccion|null>('NO_SUJETO');
  readonly trabajoContratado=model<TrabajoContratado>('SOLO_BIENES');
  readonly hayServicios=input<boolean|null>(null);readonly hayEquipos=input<boolean|null>(null);readonly deshabilitado=input(false);
@@ -82,7 +95,7 @@ export class SelectorDetraccionComponent {
   const trabajo=this.trabajoContratado(),clase=this.clasificacion();
   if(this.hayServicios()!==null && (trabajo==='SOLO_BIENES')===this.hayServicios())return false;
   if(trabajo==='VENTA_CON_INSTALACION_ACCESORIA' && this.hayEquipos()===false)return false;
-  const permitidas:Record<TrabajoContratado,ClasificacionDetraccion[]>={SOLO_BIENES:['NO_SUJETO'],VENTA_CON_INSTALACION_ACCESORIA:['NO_SUJETO'],MANTENIMIENTO_AIRE_ACONDICIONADO:['CONSTRUCCION'],MANTENIMIENTO:['MANTENIMIENTO_REPARACION'],ALQUILER:['ARRENDAMIENTO'],INSTALACION:['CONSTRUCCION'],OTRO_SERVICIO:['OTROS_SERVICIOS_EMPRESARIALES','DEMAS_SERVICIOS']};
+  const permitidas:Record<TrabajoContratado,ClasificacionDetraccion[]>={SOLO_BIENES:['NO_SUJETO'],VENTA_CON_INSTALACION_ACCESORIA:['NO_SUJETO'],MANTENIMIENTO_AIRE_ACONDICIONADO:['CONSTRUCCION'],MANTENIMIENTO:['MANTENIMIENTO_REPARACION'],ALQUILER:['ARRENDAMIENTO'],INSTALACION:['CONSTRUCCION'],OTRO_SERVICIO:OTRAS_CLASIFICACIONES};
   return clase!==null&&permitidas[trabajo].includes(clase)&&(clase==='NO_SUJETO'||this.tasaNumerica(clase)!==null);
  });
  readonly opciones:{valor:TrabajoContratado;nombre:string;detalle:string}[]=[
@@ -109,11 +122,11 @@ export class SelectorDetraccionComponent {
    if(valor==='NO_SUJETO' && this.hayEquipos()===false)return;
    this.trabajoContratado.set(valor==='NO_SUJETO'?'VENTA_CON_INSTALACION_ACCESORIA':'INSTALACION');
   }
-  const permitidas=otro?['OTROS_SERVICIOS_EMPRESARIALES','DEMAS_SERVICIOS']:['CONSTRUCCION','NO_SUJETO'];
+  const permitidas:string[]=otro?OTRAS_CLASIFICACIONES:['CONSTRUCCION','NO_SUJETO'];
   this.clasificacion.set(permitidas.includes(valor)?valor as ClasificacionDetraccion:null);
  }
  trabajoElegido(trabajo:TrabajoContratado){return trabajo===this.trabajoContratado()||(trabajo==='INSTALACION'&&this.esInstalacion());}
- nombreTrabajo(){return this.esInstalacion()?'Instalación integral de aire acondicionado':this.opciones.find(o=>o.valor===this.trabajoContratado())?.nombre??'';}
+ nombreTrabajo(){return this.esInstalacion()?'Instalación integral de aire acondicionado':this.trabajoContratado()==='OTRO_SERVICIO'?this.opcionesOtros.find(o=>o.valor===this.clasificacion())?.nombre??'Otro trabajo contratado':this.opciones.find(o=>o.valor===this.trabajoContratado())?.nombre??'';}
  disponible(trabajo:TrabajoContratado){return trabajo==='SOLO_BIENES'?this.hayServicios()!==true:this.hayServicios()!==false;}
  oficial(){const c=this.clasificacion();const dato=this.tasas().find(t=>t.clasificacion===c);return dato?`Código ${dato.codigo} · ${this.porcentaje(c!)} %`:'';}
 }

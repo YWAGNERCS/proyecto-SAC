@@ -5,6 +5,19 @@ import { TasasDetraccionService } from '../../../core/services/tasas-detraccion-
 import { SelectorDetraccionComponent } from './selector-detraccion';
 beforeEach(()=>TestBed.configureTestingModule({providers:[proveedorTasasDetraccion]}));
 describe('Asistente del trabajo contratado',()=>{
+ it('busca y confirma un código adicional sin cambiarlo al filtrar y rechaza códigos especiales',async()=>{
+  const f=TestBed.createComponent(SelectorDetraccionComponent);f.componentRef.setInput('hayServicios',true);await f.whenStable();
+  f.componentInstance.elegirTrabajo('OTRO_SERVICIO');await f.whenStable();
+  const buscar=f.nativeElement.querySelector('input[type=search]') as HTMLInputElement;
+  buscar.value='044';buscar.dispatchEvent(new Event('input'));await f.whenStable();
+  expect(f.nativeElement.querySelector('input[value=MOVIMIENTO_CARGA]')).toBeNull();
+  (f.nativeElement.querySelector('input[value=BENEFICIO_MINERALES]') as HTMLInputElement).click();await f.whenStable();
+  expect(f.componentInstance.valido()).toBe(true);expect(f.nativeElement.textContent).toContain('Código 044');
+  buscar.value='021';buscar.dispatchEvent(new Event('input'));await f.whenStable();
+  expect(f.nativeElement.querySelector('input[value=BENEFICIO_MINERALES]')).not.toBeNull();
+  expect(f.componentInstance.clasificacion()).toBe('BENEFICIO_MINERALES');
+  f.componentInstance.confirmarClase('027',true);expect(f.componentInstance.valido()).toBe(false);
+ });
  it('solo equipo continúa sin inventar un servicio ni ofrecer una tasa',async()=>{
   const f=TestBed.createComponent(SelectorDetraccionComponent);f.componentRef.setInput('hayServicios',false);await f.whenStable();
   expect(f.componentInstance.valido()).toBe(true);expect(f.componentInstance.clasificacion()).toBe('NO_SUJETO');
