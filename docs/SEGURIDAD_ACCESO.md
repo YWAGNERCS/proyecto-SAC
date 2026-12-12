@@ -51,6 +51,30 @@ client_credentials. Los scripts antiguos de pruebas-seguridad que usaban la
 contraseña directa dejan de funcionar intencionadamente tras activar 2FA.
 Las sesiones abiertas no se expulsan durante la activación; el nuevo acceso exige 2FA.
 
+## Cuentas, autenticadores y sesiones desde Configuración
+
+En `Configuración → Cuentas, celulares y sesiones` (`/configuracion/accesos`),
+solo ADMIN puede consultar las cuentas de trabajo, sus autenticadores registrados
+y sus sesiones online. Se muestran nombre dado al autenticador, fecha, estado de
+recuperación, IP, inicio y último acceso de la sesión, con horas de Perú.
+Nunca se devuelven contraseñas, secretos OTP ni códigos de recuperación.
+
+El cierre requiere confirmación en pantalla y verifica en el servidor que la
+sesión pertenezca a la cuenta indicada. Se registra en el historial de cambios.
+Si es la propia sesión, también se limpia el acceso del navegador actual.
+Keycloak revoca la sesión y su renovación; un access token ya emitido puede
+seguir siendo válido hasta cinco minutos. No se presenta como corte instantáneo.
+
+Un QR copiado o sincronizado puede usarse desde varios celulares y seguir siendo
+un único registro de autenticador. La pantalla no afirma contar equipos físicos,
+ni inventa modelos de celular o ubicaciones a partir de la IP.
+
+API solo ADMIN: `GET /api/v1/admin/accesos` y
+`DELETE /api/v1/admin/accesos/usuarios/{usuarioId}/sesiones/{sesionId}`.
+El backend sigue usando su cuenta de servicio, sin dar acceso administrativo
+de Keycloak al navegador. La incorporación es para el entorno local de 4200;
+4300 queda pendiente de actualización y no se modifica con esta tarea.
+
 ## Permisos revisados
 
 Estado local revisado: Lisandro tiene ADMIN; Lucy tiene ASISTENTE y

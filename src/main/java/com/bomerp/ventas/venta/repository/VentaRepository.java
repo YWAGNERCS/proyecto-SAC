@@ -29,6 +29,13 @@ public interface VentaRepository extends JpaRepository<Venta, Long>, JpaSpecific
     // Las consultas de cobranza y reportes reciben el estado de la venta para excluir las ANULADAS
     List<Venta> findByEstadoAndEstadoPago(Venta.EstadoVenta estado, Venta.EstadoPago estadoPago);
 
+    @Query("""
+        SELECT v FROM Venta v WHERE v.estado = com.bomerp.ventas.venta.entity.Venta.EstadoVenta.REGISTRADA
+          AND (v.estadoPago = com.bomerp.ventas.venta.entity.Venta.EstadoPago.PENDIENTE
+            OR (v.tipoPago = com.bomerp.ventas.venta.entity.Venta.TipoPago.CONTADO AND v.montoDeduccion > 0))
+        """)
+    List<Venta> pendientesIncluyendoConstancias();
+
     // Para el reporte de cobranza: ventas a crédito con pago vencido
     List<Venta> findByEstadoAndEstadoPagoAndFechaLimitePagoBefore(
             Venta.EstadoVenta estado, Venta.EstadoPago estadoPago, LocalDate fecha);

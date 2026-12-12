@@ -93,7 +93,10 @@ public class AuditoriaService {
             r("PATCH", "/mantenimientos/{n}/realizado", "Servicios", "Marcó como realizado el mantenimiento #{id}"),
             r("POST", "/mantenimientos/{n}/marcar-realizado", "Servicios", "Marcó como realizado el mantenimiento #{id}"),
             r("PATCH", "/mantenimientos/{n}/reprogramar", "Servicios", "Reprogramó el mantenimiento #{id}"),
-            r("PUT", "/permisos/{s}", "Permisos", "Cambió los permisos de {id}")
+            r("PUT", "/permisos/{s}", "Permisos", "Cambió los permisos de {id}"),
+            r("DELETE", "/accesos/usuarios/{s}/sesiones/{s}", "Accesos", "Cerró una sesión de usuario"),
+            r("POST", "/cobranza/ventas/{n}/recordatorio", "Cobranza", "Confirmó un recordatorio de la venta #{id}"),
+            r("POST", "/cobranza/ventas/{n}/recordatorio/{s}/confirmar-whatsapp", "Cobranza", "Confirmó manualmente el envío de un recordatorio por WhatsApp")
     );
 
     /** Módulo a partir del primer tramo de la ruta, para las rutas sin regla propia. */

@@ -80,6 +80,12 @@ services:
     volumes:
       - keycloak-data-prod:/opt/keycloak/data
       - ./keycloak/themes/sgejd:/opt/keycloak/themes/sgejd:ro
+      - type: bind
+        source: ./keycloak/email-otp/target/sgejd-email-otp-1.0.0.jar
+        target: /opt/keycloak/providers/sgejd-email-otp.jar
+        read_only: true
+        bind:
+          create_host_path: false
 
   backend:
     build: .
@@ -149,5 +155,8 @@ services:
 
 volumes:
   oracle-data-prod:
+    name: ${SGEJD_ORACLE_VOLUME:-sge-jd-prod_oracle-data-prod}
   keycloak-data-prod:
+    name: ${SGEJD_KEYCLOAK_VOLUME:-sge-jd-prod_keycloak-data-prod}
   keycloak-db-data-prod:
+    name: ${SGEJD_KEYCLOAK_DB_VOLUME:-sge-jd-prod_keycloak-db-data-prod}

@@ -44,9 +44,10 @@ public class ReportesService {
         BigDecimal totalIngresosSoles = BigDecimal.ZERO;
         BigDecimal totalIngresosDolares = BigDecimal.ZERO;
 
+        var pagos = cobranzaService.pagosDeVentas(ventasDelPeriodo);
         for (Venta v : ventasDelPeriodo) {
             // Solo las ventas efectivamente PAGADAS cuentan como ingreso real.
-            if (v.getEstadoPago() == Venta.EstadoPago.PAGADO) {
+            if (pagos.getOrDefault(v.getId(),BigDecimal.ZERO).compareTo(v.calcularTotalExigible())>=0) {
                 if (v.getMoneda() == Venta.Moneda.SOLES) {
                     totalIngresosSoles = totalIngresosSoles.add(v.calcularTotal());
                 } else {
@@ -74,7 +75,8 @@ public class ReportesService {
         LocalDate hoy = LocalDate.now();
 
         // Una venta ANULADA ya no se cobra: se excluye de pendientes y atrasadas
-        List<Venta> ventasPendientesGeneral = ventaService.listarPendientesDeCobro(null);
+        List<Venta> ventasPendientesGeneral = ventaService.listarPendientesDeCobro(null).stream()
+                .filter(v -> cobranzaService.saldoDe(v).signum()>0).toList();
         List<Venta> ventasAtrasadas = ventaService.pendientesVencidasAl(hoy);
 
         // Comparamos por ID, no por igualdad de objeto: dos consultas separadas

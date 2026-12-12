@@ -1,0 +1,10 @@
+{
+  "consultadas": 143,
+  "hallazgos": [],
+  "fecha": "2026-12-12",
+  "fuente": "https://api.osv.dev/v1/querybatch",
+  "spring_boot": "4.0.10",
+  "spring_modulith": "2.0.10",
+  "poi_ooxml": "5.5.1",
+  "arbol_sha256": "8a15b8c89fc44a7ef0e3feb69ff5a8fc79dc0a991f46d5294b22e8678926c19d"
+}

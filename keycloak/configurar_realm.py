@@ -184,9 +184,16 @@ def main():
 
     # 5. Usuarios semilla con su rol
     for u in USUARIOS:
-        st, _ = pedir("POST", f"/admin/realms/{REALM}/users", t, {
-            "username": u["username"], "email": u["email"], "emailVerified": True, "enabled": True,
+        datos_usuario = {
+            "username": u["username"], "enabled": True,
             "firstName": u["firstName"], "lastName": u["lastName"], "requiredActions": [],
+        }
+        # En una identidad nueva de producción no copiar direcciones ficticias
+        # ni marcar como verificado un correo que nadie confirmó.
+        if not PROD:
+            datos_usuario.update({"email": u["email"], "emailVerified": False})
+        st, _ = pedir("POST", f"/admin/realms/{REALM}/users", t, {
+            **datos_usuario,
         })
         print("usuario", u["username"], "creado" if st == 201 else "ya existía")
         _, lista = pedir("GET", f"/admin/realms/{REALM}/users?exact=true&username={u['username']}", t)
@@ -195,7 +202,7 @@ def main():
         # La recuperación se realiza por su flujo, con la identidad comprobada.
         if st == 201:
             st_clave, _ = pedir("PUT", f"/admin/realms/{REALM}/users/{uid}/reset-password", t, {
-                "type": "password", "value": secreto("SGEJD_CLAVE_" + u["username"].upper()), "temporary": False})
+                "type": "password", "value": secreto("SGEJD_CLAVE_" + u["username"].upper()), "temporary": PROD})
             if st_clave != 204:
                 raise SystemExit(f"Keycloak rechazó la clave inicial de {u['username']} (HTTP {st_clave}).")
         _, rol = pedir("GET", f"/admin/realms/{REALM}/roles/{u['rol']}", t)

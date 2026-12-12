@@ -84,6 +84,17 @@ class CobranzaServiceTest {
     }
 
     @Test
+    void contadoSumaSoloNetoDeclaradoYConstanciasSinInventarCobros() {
+        venta.setTipoPago(Venta.TipoPago.CONTADO);
+        venta.setTipoDeduccion(Venta.TipoDeduccion.DETRACCION);
+        venta.setMontoDeduccion(new BigDecimal("5"));
+        when(cobroRepository.totalCobradoDeVenta(20L)).thenReturn(new BigDecimal("2"));
+        assertThat(service.pagadoDe(venta)).isEqualByComparingTo("115"); // 113 de JD + 2 de constancia
+        when(cobroRepository.ventasConCobrosDirectos(List.of(20L))).thenReturn(List.of(20L));
+        assertThat(service.pagadoDe(venta)).isEqualByComparingTo("2"); // no resucitar un cobro directo corregido
+    }
+
+    @Test
     void cobranzaSepara102DeDetraccionY747Con60DePagoDirectoSegunElModeloJD() {
         venta.setId(null); cliente.setTipo(Cliente.TipoCliente.EMPRESA);
         venta.getDetalles().clear();

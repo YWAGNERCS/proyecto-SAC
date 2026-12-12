@@ -316,6 +316,7 @@ public class VentaService {
         deduccionTributariaService.aplicarGuiada(venta,elegida,proforma.getCotizacion()!=null && elegida==proforma.getCotizacion().getClasificacionDetraccion()
                 ?proforma.getCotizacion().getPorcentajeDetraccion():null,trabajo);
         venta.pactarCuotas(cuotas);
+        ajustarContadoConDeduccion(venta);
         RutinaMantenimiento rutinaValida = validarRutina(venta, rutina);
         Venta ventaGuardada = ventaRepository.save(venta);
         proformaService.marcarConvertida(proformaId, ventaGuardada.getId());
@@ -522,6 +523,7 @@ public class VentaService {
     private VentaResponseDTO guardarVentaDirecta(Venta venta, RutinaMantenimiento rutina,
             List<com.bomerp.ventas.venta.entity.CuotaCredito> cuotas, ClasificacionDetraccion clasificacion, TrabajoContratado trabajo) {
         deduccionTributariaService.aplicarGuiada(venta,clasificacion,null,trabajo);
+        ajustarContadoConDeduccion(venta);
         venta.pactarCuotas(cuotas);
         RutinaMantenimiento rutinaValida = validarRutina(venta, rutina);
         Venta ventaGuardada = ventaRepository.save(venta);
@@ -775,7 +777,8 @@ public class VentaService {
         String documento = facturacion == null ? null : facturacion.numeroComprobanteDeVenta(ventaId).orElse(null);
         eventos.publishEvent(new VentaAnuladaEvent(ventaId, venta.getCliente().getId(), venta.getMoneda(),
                 venta.getFechaAnulacion(), documento, motivoLimpio, venta.calcularTotal(),
-                venta.getEstadoPago() == Venta.EstadoPago.PAGADO));
+                venta.getEstadoPago() == Venta.EstadoPago.PAGADO,
+                venta.getTipoPago()==Venta.TipoPago.CONTADO ? venta.calcularNetoACobrar() : BigDecimal.ZERO));
 
         log.info("Venta {} anulada por {}: stock restaurado. Motivo: {}", ventaId, usuario, motivoLimpio);
         return respuesta(anulada);
@@ -803,7 +806,7 @@ public class VentaService {
     /** Fachada para Cobranza: ventas REGISTRADAS aún no pagadas (opcional: de un cliente). */
     @Transactional(readOnly = true)
     public List<Venta> listarPendientesDeCobro(Long clienteId) {
-        return ventaRepository.findByEstadoAndEstadoPago(Venta.EstadoVenta.REGISTRADA, Venta.EstadoPago.PENDIENTE)
+        return ventaRepository.pendientesIncluyendoConstancias()
                 .stream()
                 .filter(v -> clienteId == null || v.getCliente().getId().equals(clienteId))
                 .toList();
@@ -830,7 +833,8 @@ public class VentaService {
         venta.setCreditoDevoluciones(venta.getCreditoDevoluciones().add(monto));
         eventos.publishEvent(new com.bomerp.ventas.venta.event.DevolucionParcialEvent(
                 ventaId, venta.getCliente().getId(), venta.getMoneda(), venta.calcularTotal(),
-                venta.calcularTotalExigible(), venta.getTipoPago() == Venta.TipoPago.CONTADO));
+                venta.calcularTotalExigible(), venta.getTipoPago() == Venta.TipoPago.CONTADO,
+                venta.getTipoPago()==Venta.TipoPago.CONTADO ? venta.calcularNetoACobrar() : BigDecimal.ZERO));
     }
 
     /** Fachada para otros módulos (Cobranza): 404 si la venta no existe. */
@@ -907,10 +911,13 @@ public class VentaService {
         }
     }
 
-    /**
-     * Contado: la venta queda PAGADA. Crédito: queda pendiente con fecha límite
-     * (30 días si no se indican; deben estar entre 1 y 365).
-     */
+    /** El contado cubre el neto de JD; la constancia se acredita por separado. */
+    private void ajustarContadoConDeduccion(Venta venta) {
+        if (venta.getTipoPago()==Venta.TipoPago.CONTADO && venta.getMontoDeduccion()!=null && venta.getMontoDeduccion().signum()>0)
+            venta.setEstadoPago(Venta.EstadoPago.PENDIENTE);
+    }
+
+    /** Después de calcular tributos se ajusta el contado que tiene constancia pendiente. */
     private void aplicarFormaPago(Venta venta, Venta.TipoPago tipoPago, Integer diasCredito) {
         if (tipoPago == Venta.TipoPago.CREDITO) {
             int dias = diasCredito != null ? diasCredito : 30;

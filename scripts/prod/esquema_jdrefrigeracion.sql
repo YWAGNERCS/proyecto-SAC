@@ -844,8 +844,6 @@ END;
 -- Extensión: devoluciones por ítem, varias notas y reembolsos por venta.
 @@migracion_notas_credito_parciales.sql
 
-@@migracion_cuotas_venta.sql
-
 -- Cronograma pactado de ventas a crédito.
 @@migracion_cuotas_venta.sql
 
@@ -860,8 +858,6 @@ END;
 @@migracion_revision_cierre_mensual.sql
 @@migracion_detraccion_cotizacion.sql
 @@migracion_tasas_detraccion.sql
-
-exit
 
 -- Importación del catálogo: precio independiente del costo y claves contra altas simultáneas.
 ALTER TABLE PRODUCTOS ADD (PRECIO_VENTA_FIJO NUMBER(12,2), COSTO_PENDIENTE BOOLEAN, CLAVE_IMPORTACION VARCHAR2(64 CHAR));
@@ -880,3 +876,31 @@ ALTER TABLE DETALLE_VENTA MODIFY (PRECIO_UNITARIO NUMBER(18,6));
 
 ALTER TABLE CLIENTES ADD (CLAVE_IMPORTACION VARCHAR2(11 CHAR));
 ALTER TABLE CLIENTES ADD CONSTRAINT UX_CLIENTE_IMPORT UNIQUE (CLAVE_IMPORTACION);
+
+-- Recordatorios manuales de Cobranza
+-- Ejecutar como propietario, con respaldo previo y backend de producción detenido.
+-- En desarrollo Hibernate crea la tabla; no enviar mensajes durante la migración.
+DECLARE n NUMBER;
+BEGIN
+ SELECT COUNT(*) INTO n FROM user_tables WHERE table_name='RECORDATORIOS_COBRANZA';
+ IF n=0 THEN
+  EXECUTE IMMEDIATE 'CREATE TABLE RECORDATORIOS_COBRANZA (
+   ID VARCHAR2(36 CHAR) PRIMARY KEY, VENTA_ID NUMBER(19) NOT NULL,
+   SOLICITADO_POR VARCHAR2(100 CHAR) NOT NULL, CANAL VARCHAR2(20 CHAR) NOT NULL,
+   DESTINATARIO VARCHAR2(254 CHAR) NOT NULL, ASUNTO VARCHAR2(180 CHAR) NOT NULL,
+   MENSAJE VARCHAR2(4000 CHAR) NOT NULL, REVISION VARCHAR2(64 CHAR) NOT NULL,
+   ESTADO VARCHAR2(24 CHAR) NOT NULL, CREADO_EN TIMESTAMP NOT NULL, ACTUALIZADO_EN TIMESTAMP NOT NULL)';
+  EXECUTE IMMEDIATE 'CREATE INDEX IX_RECORDATORIO_COBRO_VENTA ON RECORDATORIOS_COBRANZA(VENTA_ID,CREADO_EN)';
+ END IF;
+END;
+/
+DECLARE n NUMBER;
+BEGIN
+ SELECT COUNT(*) INTO n FROM all_users WHERE username='JD_APP';
+ IF n>0 THEN EXECUTE IMMEDIATE 'GRANT SELECT,INSERT,UPDATE ON RECORDATORIOS_COBRANZA TO JD_APP'; END IF;
+END;
+/
+
+@@migracion_confirmacion_recordatorios.sql
+
+exit

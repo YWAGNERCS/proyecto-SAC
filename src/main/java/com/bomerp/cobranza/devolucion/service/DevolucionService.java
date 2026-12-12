@@ -49,7 +49,7 @@ public class DevolucionService {
     public void alAnularVenta(VentaAnuladaEvent evento) {
         // ADR-008: todo sale del evento. Ya no se le pregunta a Ventas por la venta anulada; lo pagado es dato de
         // Cobranza (sus abonos) o, si se pagÃ³ al contado, el total que trae el evento.
-        BigDecimal pagado = cobranzaService.pagadoDe(evento.ventaId(), evento.total(), evento.pagada());
+        BigDecimal pagado = cobranzaService.pagadoDe(evento.ventaId(), evento.total(), evento.pagada(),evento.contadoDeclarado());
         if (pagado.signum() <= 0 || devolucionRepository.existsByVentaId(evento.ventaId())) {
             return;
         }
@@ -66,7 +66,7 @@ public class DevolucionService {
 
     @EventListener
     public void alDevolverParcial(com.bomerp.ventas.venta.event.DevolucionParcialEvent evento) {
-        BigDecimal pagado = cobranzaService.pagadoDe(evento.ventaId(), evento.totalOriginal(), evento.contado());
+        BigDecimal pagado = cobranzaService.pagadoDe(evento.ventaId(), evento.totalOriginal(), evento.contado(),evento.contadoDeclarado());
         BigDecimal exceso = pagado.subtract(evento.totalExigible()).max(BigDecimal.ZERO);
         BigDecimal nuevo = exceso.subtract(devolucionRepository.totalReservado(evento.ventaId()));
         if (nuevo.signum() > 0) {

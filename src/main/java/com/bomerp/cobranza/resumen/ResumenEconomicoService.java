@@ -32,13 +32,12 @@ public class ResumenEconomicoService {
     @Transactional(readOnly=true)
     public Resumen deVenta(Long id) {
         Venta v=ventas.obtenerPorIdPublico(id);
-        BigDecimal movimientos=cobros.totalCobradoDeVenta(id);
-        boolean contado=v.getTipoPago()==Venta.TipoPago.CONTADO && movimientos.signum()==0;
+        boolean contado=v.getTipoPago()==Venta.TipoPago.CONTADO
+                && !cobros.ventasConCobrosDirectos(List.of(id)).contains(id);
         BigDecimal aplicado=cobranza.pagosDeVentas(List.of(v)).getOrDefault(id,BigDecimal.ZERO);
         BigDecimal deducido=cobros.deduccionesRegistradasPorVenta(List.of(id)).stream()
                 .map(fila->(BigDecimal)fila[1]).reduce(BigDecimal.ZERO,BigDecimal::add);
-        boolean desglose=!(contado && v.getTipoDeduccion()!=Venta.TipoDeduccion.NINGUNA
-                && v.getMontoDeduccion()!=null && v.getMontoDeduccion().signum()>0);
+        boolean desglose=true;
         BigDecimal recibido=desglose ? aplicado.subtract(deducido).max(BigDecimal.ZERO) : null;
         BigDecimal reembolsado=BigDecimal.ZERO, pendiente=BigDecimal.ZERO;
         for(Devolucion d:devoluciones.findByVenta_IdOrderByIdAsc(id)) {

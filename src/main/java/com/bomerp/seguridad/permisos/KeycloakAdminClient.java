@@ -84,6 +84,36 @@ public class KeycloakAdminClient {
         return lista(get("/events?type=LOGIN&type=LOGIN_ERROR&type=LOGOUT&max=" + max));
     }
 
+    public List<JsonNode> credencialesDe(String usuarioId) {
+        return lista(get("/users/" + segmento(usuarioId) + "/credentials"));
+    }
+
+    public List<JsonNode> sesionesDe(String usuarioId) {
+        return lista(get("/users/" + segmento(usuarioId) + "/sessions"));
+    }
+
+    public void cerrarSesion(String sesionId) {
+        try {
+            http.delete().uri(urlAdmin + "/sessions/" + segmento(sesionId) + "?isOffline=false")
+                    .header("Authorization", "Bearer " + token()).retrieve().toBodilessEntity();
+        } catch (org.springframework.web.client.RestClientResponseException e) {
+            if (e.getStatusCode().value() == 404) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "La sesión ya terminó. Actualice la lista.");
+            }
+            throw noDisponible(e);
+        } catch (RestClientException e) {
+            throw noDisponible(e);
+        }
+    }
+
+    private static String segmento(String id) {
+        if (id == null || !id.matches("[A-Za-z0-9_-]{1,128}")) {
+            throw new IllegalArgumentException("Identificador de acceso inválido.");
+        }
+        return id;
+    }
+
     // ── HTTP ──────────────────────────────────────────────────────
 
     private List<Map<String, Object>> representaciones(List<String> roles) {

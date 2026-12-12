@@ -36,6 +36,14 @@ Todos los puertos escuchan solo en `127.0.0.1`.
 | `bomerp-frontend/src/environments/environment.prod.ts` | URLs de prod del SPA (reemplaza `environment.ts` en el build) |
 | `bomerp-frontend/Dockerfile`, `nginx.conf`, `compose-prod.yml` | El build servido por nginx en 4300 |
 
+## Inicio limpio solicitado el 12/12/2026
+
+Ver [4300 con datos nuevos](4300_INICIO_LIMPIO.md). La selección de volúmenes
+nuevos conserva los anteriores y no copia operaciones, celulares ni sesiones
+de 4200. El acceso por correo está preparado para ese entorno; los correos reales
+se configurarán al preparar la nube. La activación del entorno limpio sigue
+pendiente tras el bloqueo de la revisión automática.
+
 ## Pasos (PowerShell, desde `bomerp-backend`)
 
 **1. Apagar desarrollo** (si está encendido) y crear los secretos de prod (una sola vez):

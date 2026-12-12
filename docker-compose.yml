@@ -63,6 +63,12 @@ services:
       - keycloak-data:/opt/keycloak/data
       - ./keycloak:/opt/keycloak/data/import:ro
       - ./keycloak/themes/sgejd:/opt/keycloak/themes/sgejd:ro
+      - type: bind
+        source: ./keycloak/email-otp/target/sgejd-email-otp-1.0.0.jar
+        target: /opt/keycloak/providers/sgejd-email-otp.jar
+        read_only: true
+        bind:
+          create_host_path: false
 
 volumes:
   sge-jd-oracle-data:

@@ -150,11 +150,14 @@ class NotaCreditoParcialIntegracionTest {
  private void pagoHistorico(Venta v,com.bomerp.cobranza.cobro.entity.Cobro.MetodoPago metodo,String monto) {
   var cobro=new com.bomerp.cobranza.cobro.entity.Cobro();cobro.setCliente(v.getCliente());cobro.setFecha(java.time.LocalDate.now());cobro.setMoneda(v.getMoneda());cobro.setMetodoPago(metodo);cobro.abonar(v,new BigDecimal(monto));cobros.saveAndFlush(cobro);
  }
- @Test void contadoConDeduccionSinDetalleNoInventaUnDesgloseDeCaja() {
+ @Test void contadoDeclaraSoloNetoYConservaLaConstanciaPendiente() {
   var c=factura(Venta.TipoPago.CONTADO);var v=c.getVenta();v.setTipoDeduccion(Venta.TipoDeduccion.DETRACCION);v.setMontoDeduccion(new BigDecimal("42.48"));
   var r=resumenEconomico.deVenta(v.getId());
-  assertThat(r.contadoDeclarado()).isTrue();assertThat(r.desgloseDisponible()).isFalse();
-  assertThat(r.dineroRecibidoJD()).isNull();assertThat(r.dineroNetoJD()).isNull();
+  assertThat(r.contadoDeclarado()).isTrue();assertThat(r.desgloseDisponible()).isTrue();
+  assertThat(r.dineroRecibidoJD()).isEqualByComparingTo("382.32");
+  assertThat(r.dineroNetoJD()).isEqualByComparingTo("382.32");
+  assertThat(r.deduccionesRegistradas()).isZero();assertThat(r.deduccionesPendientes()).isEqualByComparingTo("42.48");
+  assertThat(r.saldoVenta()).isEqualByComparingTo("42.48");
  }
  @Test void ventaAnuladaSeMuestraConVigenteCeroYReembolsoPendiente() {
   var c=factura(Venta.TipoPago.CONTADO);var v=c.getVenta();ventas.anular(v.getId(),"Anulación de prueba económica","lucy");

@@ -31,7 +31,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Cobranza: abonos (parciales o totales) a las ventas a crédito.
+ * Cobranza: pagos de ventas a crédito y constancias, también de ventas al contado.
  * Saldo de una venta = total − suma de sus abonos. Cuando el saldo llega a 0,
  * la venta pasa a PAGADO (vía la fachada de Ventas).
  */
@@ -42,8 +42,9 @@ public class CobranzaService implements com.bomerp.ventas.venta.service.Vencimie
     @Override @Transactional(readOnly=true)
     public Map<Long,BigDecimal> pagosDeVentas(List<Venta> ventas) {
         var pagos=cobradoPorVenta(ventas);
-        for(var v:ventas) if(v.getTipoPago()==Venta.TipoPago.CONTADO && pagos.getOrDefault(v.getId(),BigDecimal.ZERO).signum()==0)
-            pagos.put(v.getId(),v.calcularTotal());
+        var directos=ventas.isEmpty()?Set.<Long>of():new HashSet<>(cobroRepository.ventasConCobrosDirectos(ventas.stream().map(Venta::getId).toList()));
+        for(var v:ventas) if(v.getTipoPago()==Venta.TipoPago.CONTADO && !directos.contains(v.getId()))
+            pagos.merge(v.getId(),v.calcularNetoACobrar().max(BigDecimal.ZERO),BigDecimal::add);
         return pagos;
     }
     @Override @Transactional(readOnly=true)
@@ -81,7 +82,7 @@ public class CobranzaService implements com.bomerp.ventas.venta.service.Vencimie
             clienteService.obtenerPorId(clienteId);   // 404 si no existe
         }
         List<Venta> ventas = ventaService.listarPendientesDeCobro(clienteId);
-        Map<Long, BigDecimal> cobrado = cobradoPorVenta(ventas);
+        Map<Long, BigDecimal> cobrado = pagosDeVentas(ventas);
         Map<Long, BigDecimal> deducido = deduccionesPorVenta(ventas);
         LocalDate hoy = LocalDate.now();
         return ventas.stream()
@@ -179,7 +180,7 @@ public class CobranzaService implements com.bomerp.ventas.venta.service.Vencimie
             }
             Venta venta = ventaService.obtenerPorIdPublico(abono.ventaId());
             BigDecimal monto = abono.monto().setScale(2, RoundingMode.HALF_UP);
-            validarAbono(venta, cliente, dto.moneda(), monto);
+            validarAbono(venta, cliente, dto.moneda(), monto, dto.metodoPago());
             if (dto.metodoPago().esDeduccion()) {
                 if (dto.metodoPago() == Cobro.MetodoPago.RETENCION) {
                     validarRetencion(venta, abono, monto);
@@ -192,7 +193,7 @@ public class CobranzaService implements com.bomerp.ventas.venta.service.Vencimie
                         + venta.getId() + " (" + venta.getFechaVenta() + ").");
             }
 
-            BigDecimal saldo = venta.calcularTotalExigible().subtract(cobroRepository.totalCobradoDeVenta(venta.getId())).max(BigDecimal.ZERO);
+            BigDecimal saldo = venta.calcularTotalExigible().subtract(pagadoDe(venta)).max(BigDecimal.ZERO);
             if (monto.compareTo(saldo) > 0) {
                 throw new ReglaNegocioException("El abono de " + monto + " supera el saldo de la venta #"
                         + venta.getId() + " (" + saldo + " " + venta.getMoneda() + ").");
@@ -204,8 +205,10 @@ public class CobranzaService implements com.bomerp.ventas.venta.service.Vencimie
 
         // Las ventas que quedaron en 0 pasan a PAGADO
         saldosFinales.forEach((ventaId, saldo) -> {
-            if (saldo.signum() == 0) {
+            if (saldo.signum() == 0 && ventaService.obtenerPorIdPublico(ventaId).getEstadoPago()!=Venta.EstadoPago.PAGADO) {
                 ventaService.marcarComoPagada(ventaId);
+            } else if (saldo.signum()>0 && ventaService.obtenerPorIdPublico(ventaId).getEstadoPago() == Venta.EstadoPago.PAGADO) {
+                ventaService.volverAPendiente(ventaId);
             }
         });
         log.info("Cobro {} registrado: {} {} de {} en {} venta(s)", guardado.getId(), guardado.getMontoTotal(), dto.moneda(),
@@ -259,22 +262,30 @@ public class CobranzaService implements com.bomerp.ventas.venta.service.Vencimie
     }
 
     /**
-     * Lo que el cliente ya pagó de una venta: la suma de sus abonos o, si se pagó sin abonos
-     * (venta al contado), su total. Es lo que se le devuelve si la venta se anula.
+     * Importe aplicado: movimientos vigentes más el neto declarado al contado,
+     * cuando no existe un cobro directo. La constancia nunca se presume pagada.
      */
     @Transactional(readOnly = true)
     public BigDecimal pagadoDe(Venta venta) {
-        return pagadoDe(venta.getId(), venta.calcularTotal(), venta.getTipoPago() == Venta.TipoPago.CONTADO);
+        return pagadoDe(venta.getId(), venta.calcularTotal(), venta.getTipoPago() == Venta.TipoPago.CONTADO,
+                venta.getTipoPago() == Venta.TipoPago.CONTADO ? venta.calcularNetoACobrar() : BigDecimal.ZERO);
     }
 
     /** Lo mismo, con los datos que trae VentaAnuladaEvent (ADR-008): sin volver a leer la venta. */
     @Transactional(readOnly = true)
     public BigDecimal pagadoDe(Long ventaId, BigDecimal total, boolean pagada) {
+        return pagadoDe(ventaId,total,pagada,pagada?total:BigDecimal.ZERO);
+    }
+
+    /** El evento lleva el neto declarado para no volver a consultar la venta. */
+    @Transactional(readOnly = true)
+    public BigDecimal pagadoDe(Long ventaId, BigDecimal total, boolean pagada, BigDecimal contadoDeclarado) {
         BigDecimal cobrado = cobroRepository.totalCobradoDeVenta(ventaId);
-        if (cobrado.signum() > 0) {
-            return cobrado;
+        if (contadoDeclarado != null && contadoDeclarado.signum()>0
+                && !cobroRepository.ventasConCobrosDirectos(List.of(ventaId)).contains(ventaId)) {
+            return cobrado.add(contadoDeclarado);
         }
-        return pagada ? total : BigDecimal.ZERO;
+        return cobrado;
     }
 
     @Transactional(readOnly = true)
@@ -285,22 +296,22 @@ public class CobranzaService implements com.bomerp.ventas.venta.service.Vencimie
 
     @org.springframework.context.event.EventListener
     public void alDevolverParcial(com.bomerp.ventas.venta.event.DevolucionParcialEvent evento) {
-        BigDecimal pagado = pagadoDe(evento.ventaId(), evento.totalOriginal(), evento.contado());
+        BigDecimal pagado = pagadoDe(evento.ventaId(), evento.totalOriginal(), evento.contado(),evento.contadoDeclarado());
         if (pagado.compareTo(evento.totalExigible()) >= 0 && ventaService.obtenerPorIdPublico(evento.ventaId()).getEstadoPago() != Venta.EstadoPago.PAGADO) ventaService.marcarComoPagada(evento.ventaId());
     }
 
     /** Saldo pendiente de una venta (fachada para Reportes). */
     @Transactional(readOnly = true)
     public BigDecimal saldoDe(Venta venta) {
-        return venta.calcularTotalExigible().subtract(cobroRepository.totalCobradoDeVenta(venta.getId())).max(BigDecimal.ZERO);
+        return venta.calcularTotalExigible().subtract(pagadoDe(venta)).max(BigDecimal.ZERO);
     }
 
-    private static void validarAbono(Venta venta, Cliente cliente, Venta.Moneda moneda, BigDecimal monto) {
+    private static void validarAbono(Venta venta, Cliente cliente, Venta.Moneda moneda, BigDecimal monto, Cobro.MetodoPago metodo) {
         if (venta.getEstado() == Venta.EstadoVenta.ANULADA) {
             throw new ReglaNegocioException("La venta #" + venta.getId() + " está ANULADA: no se cobra.");
         }
-        if (venta.getTipoPago() == Venta.TipoPago.CONTADO) {
-            throw new ReglaNegocioException("La venta #" + venta.getId() + " ya está PAGADA.");
+        if (venta.getTipoPago() == Venta.TipoPago.CONTADO && !metodo.esDeduccion()) {
+            throw new ReglaNegocioException("El pago directo de la venta al contado #" + venta.getId() + " ya fue declarado. Solo puede acreditar la constancia pendiente.");
         }
         if (!venta.getCliente().getId().equals(cliente.getId())) {
             throw new IllegalArgumentException("La venta #" + venta.getId() + " no es de "

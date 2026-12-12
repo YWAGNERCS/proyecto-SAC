@@ -116,7 +116,8 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
 
                 // Solo el dueño: quién puede qué (permisos) y el historial de cambios. No se delega.
-                .requestMatchers("/api/v1/admin/permisos/**", "/api/v1/admin/auditoria/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/admin/permisos/**", "/api/v1/admin/auditoria/**",
+                        "/api/v1/admin/accesos/**").hasRole("ADMIN")
                 // Los topes de descuento también: solo Lisandro los cambia (consultarlos, cualquier usuario)
                 .requestMatchers(HttpMethod.PUT, "/api/v1/admin/descuentos/topes").hasRole("ADMIN")
                 // Cuentas bancarias y WhatsApp de la empresa: solo el administrador puede modificarlos

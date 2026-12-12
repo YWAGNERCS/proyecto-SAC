@@ -52,6 +52,8 @@ class FlujoHttpAisladoTest {
     private static final String USUARIO = "prueba-http-aislada";
 
     @Autowired private MockMvc mvc;
+    @Autowired private com.bomerp.ventas.venta.service.VentaService ventaService;
+    @Autowired private com.bomerp.reportes.mensual.CierreMensualService cierreMensual;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PlatformTransactionManager transacciones;
     @Autowired private JwtAuthenticationConverter conversorDeRoles;
@@ -320,12 +322,180 @@ class FlujoHttpAisladoTest {
     }
 
     @Test
+    void contadoConDetraccionPermanecePendienteHastaConstanciaYReabreAlAnularla() throws Exception {
+        var empresa=ok("POST",API+"/clientes","""
+            {"tipo":"EMPRESA","ruc":"20100070970","nombreORazonSocial":"[Prueba] Contado con detracción"}
+            """);
+        long cliente=((Number)JsonPath.read(empresa,"$.id")).longValue();
+        Long servicio=crearProducto("Instalación prueba contado","SERVICIO",null);
+        String alta=ok("POST",API+"/ventas/directa","""
+            {"clienteId":%d,"tipoPago":"CONTADO","moneda":"SOLES","tipoCambio":3.5,
+             "clasificacionDetraccion":"CONSTRUCCION","trabajoContratado":"INSTALACION",
+             "items":[{"productoId":%d,"cantidad":1}]}
+            """.formatted(cliente,servicio));
+        long id=((Number)JsonPath.read(alta,"$.id")).longValue();
+        assertThat((String)JsonPath.read(alta,"$.estadoPago")).isEqualTo("PENDIENTE");
+        assertThat(new BigDecimal(JsonPath.read(alta,"$.montoDeduccion").toString())).isEqualByComparingTo("57");
+        // Simular la marca antigua de contado pagado: la lectura también corrige ventas previas.
+        ventaService.obtenerPorIdPublico(id).setEstadoPago(com.bomerp.ventas.venta.entity.Venta.EstadoPago.PAGADO);
+        String ruta=API+"/cobranza/ventas/"+id+"/resumen-economico";
+        String inicial=ok("GET",ruta,null);
+        for(String campo:List.of("deduccionesPendientes","saldoVenta"))
+            assertThat(new BigDecimal(JsonPath.read(inicial,"$."+campo).toString())).isEqualByComparingTo("57");
+        assertThat(new BigDecimal(JsonPath.read(inicial,"$.dineroRecibidoJD").toString())).isEqualByComparingTo("1359");
+        assertThat(new BigDecimal(JsonPath.read(inicial,"$.saldoPorCobrarJD").toString())).isZero();
+        var mensual=cierreMensual.obtener(LocalDate.now().getYear(),LocalDate.now().getMonthValue()).cobranza().ventas()
+                .stream().filter(f->f.ventaId()==id).findFirst().orElseThrow().importes();
+        assertThat(mensual.deduccionesPendientes()).isEqualByComparingTo("57");
+        assertThat(mensual.dineroRecibidoJD()).isEqualByComparingTo("1359");
+        assertThat((String)JsonPath.read(ok("GET",API+"/ventas/"+id,null),"$.estadoPago")).isEqualTo("PENDIENTE");
+        assertThat(ok("GET",API+"/cobranza/por-cobrar?clienteId="+cliente,null)).contains("\"ventaId\":"+id);
+        String cuerpo="""
+            {"clienteId":%d,"moneda":"SOLES","metodoPago":"DETRACCION","referencia":"%s",
+             "abonos":[{"ventaId":%d,"monto":%s}]}
+            """;
+        String parcial=ok("POST",API+"/cobranza/cobros",cuerpo.formatted(cliente,"CONSTANCIA-PARCIAL",id,"20"));
+        long cobroId=((Number)JsonPath.read(parcial,"$.id")).longValue();
+        assertThat(new BigDecimal(JsonPath.read(ok("GET",ruta,null),"$.saldoVenta").toString())).isEqualByComparingTo("37");
+        enviar("POST",API+"/cobranza/cobros",cuerpo.formatted(cliente,"CONSTANCIA-EXCESO",id,"38"),"ADMIN")
+                .andExpect(status().isConflict());
+        ok("POST",API+"/cobranza/cobros",cuerpo.formatted(cliente,"CONSTANCIA-FINAL",id,"37"));
+        assertThat(new BigDecimal(JsonPath.read(ok("GET",ruta,null),"$.saldoVenta").toString())).isZero();
+        assertThat((String)JsonPath.read(ok("GET",API+"/ventas/"+id,null),"$.estadoPago")).isEqualTo("PAGADO");
+        ok("POST",API+"/cobranza/cobros/"+cobroId+"/anular","{\"motivo\":\"Constancia registrada equivocadamente\"}");
+        String reabierta=ok("GET",ruta,null);
+        assertThat(new BigDecimal(JsonPath.read(reabierta,"$.saldoVenta").toString())).isEqualByComparingTo("20");
+        assertThat(new BigDecimal(JsonPath.read(reabierta,"$.dineroRecibidoJD").toString())).isEqualByComparingTo("1359");
+    }
+
+    @Test
+    void conversionAlContadoEnDolaresMantienePendienteLaConstanciaSinDuplicarElNeto() throws Exception {
+        long cliente=((Number)JsonPath.read(ok("POST",API+"/clientes","""
+            {"tipo":"EMPRESA","ruc":"20100070970","nombreORazonSocial":"[Prueba] Contado dólares"}
+            """),"$.id")).longValue();
+        Long servicio=crearProducto("Instalación prueba dólares","SERVICIO",null);
+        long p=((Number)JsonPath.read(ok("POST",API+"/proformas","""
+            {"clienteId":%d,"moneda":"DOLARES","tipoCambio":3.50,"diasVigencia":15,
+             "items":[{"productoId":%d,"cantidad":1}]}
+            """.formatted(cliente,servicio)),"$.id")).longValue();
+        ok("POST",API+"/proformas/"+p+"/aceptar",null);
+        var alta=ok("POST",API+"/ventas/desde-proforma/"+p+"?tipoPago=CONTADO","""
+            {"clasificacionDetraccion":"CONSTRUCCION","trabajoContratado":"INSTALACION"}
+            """);
+        long id=((Number)JsonPath.read(alta,"$.id")).longValue();
+        assertThat((String)JsonPath.read(alta,"$.estadoPago")).isEqualTo("PENDIENTE");
+        var monto=new BigDecimal(JsonPath.read(alta,"$.montoDeduccion").toString());
+        assertThat(monto).isEqualByComparingTo("16.29");
+        var ruta=API+"/cobranza/ventas/"+id+"/resumen-economico";
+        assertThat(new BigDecimal(JsonPath.read(ok("GET",ruta,null),"$.dineroRecibidoJD").toString())).isEqualByComparingTo("388.28");
+        // Una marca histórica PAGADO tampoco debe impedir registrar la constancia completa.
+        ventaService.obtenerPorIdPublico(id).setEstadoPago(com.bomerp.ventas.venta.entity.Venta.EstadoPago.PAGADO);
+        ok("POST",API+"/cobranza/cobros","""
+            {"clienteId":%d,"moneda":"DOLARES","metodoPago":"DETRACCION","referencia":"CONSTANCIA-USD",
+             "abonos":[{"ventaId":%d,"monto":16.29}]}
+            """.formatted(cliente,id));
+        var finalizado=ok("GET",ruta,null);
+        assertThat(new BigDecimal(JsonPath.read(finalizado,"$.saldoVenta").toString())).isZero();
+        assertThat(new BigDecimal(JsonPath.read(finalizado,"$.dineroRecibidoJD").toString())).isEqualByComparingTo("388.28");
+    }
+
+    @Test
+    void recordatorioSeRevisaAntesDelEnvioYNoDuplicaElCorreo() throws Exception {
+        long producto=crearProducto("Equipo recordatorio","EQUIPO",null);
+        long venta=((Number)JsonPath.read(ok("POST",API+"/ventas/directa","""
+          {"clienteId":%d,"tipoPago":"CREDITO","moneda":"SOLES","trabajoContratado":"SOLO_BIENES",
+           "clasificacionDetraccion":"NO_SUJETO","items":[{"productoId":%d,"cantidad":1}]}
+          """.formatted(clienteId,producto)),"$.id")).longValue();
+        String ruta=API+"/cobranza/ventas/"+venta+"/recordatorio";
+        String borrador=ok("GET",ruta,null);
+        org.mockito.Mockito.verifyNoInteractions(correo);
+        String revision=JsonPath.read(borrador,"$.revision");
+        var datos=new java.util.HashMap<String,Object>();
+        datos.put("id",java.util.UUID.randomUUID().toString());datos.put("canal","CORREO");
+        datos.put("destinatario","cliente@example.com");datos.put("asunto","Recordatorio revisado");
+        datos.put("mensaje","Mensaje editado por Lucy: <script>alert(1)</script>");datos.put("revision",revision);datos.put("confirmado",false);
+        enviar("POST",ruta,mapper.writeValueAsString(datos),"ASISTENTE").andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(correo);
+        datos.put("confirmado",true);
+        org.mockito.Mockito.when(correo.enviarConAdjuntos(org.mockito.ArgumentMatchers.any())).thenReturn("<prueba@local>");
+        String json=mapper.writeValueAsString(datos);
+        enviar("POST",ruta,json,"ASISTENTE").andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.estado").value("ACEPTADO_SMTP"));
+        ok("POST",ruta,json); // La misma solicitud tampoco se reenvía al repetir la confirmación.
+        var captor=org.mockito.ArgumentCaptor.forClass(com.bomerp.notificaciones.notificacion.service.NotificadorCorreo.MensajeCorreo.class);
+        org.mockito.Mockito.verify(correo,org.mockito.Mockito.times(1)).enviarConAdjuntos(captor.capture());
+        assertThat(captor.getValue().html()).contains("&lt;script&gt;").doesNotContain("<script>");
+        assertThat(captor.getValue().html()).contains("cid:logo","PAGO PENDIENTE A JD","Mensaje editado por Lucy:");
+        assertThat(captor.getValue().asunto()).isEqualTo("Recordatorio revisado");
+        datos.put("mensaje","Cambió el mensaje después del intento");
+        enviar("POST",ruta,mapper.writeValueAsString(datos),"ADMIN").andExpect(status().isConflict());
+        String idCorreo=datos.get("id").toString();
+        datos.put("id",java.util.UUID.randomUUID().toString());datos.put("canal","WHATSAPP");datos.put("destinatario","999111222");
+        String whatsapp=ok("POST",ruta,mapper.writeValueAsString(datos));
+        assertThat((String)JsonPath.read(whatsapp,"$.estado")).isEqualTo("PREPARADO_WHATSAPP");
+        assertThat((String)JsonPath.read(whatsapp,"$.enlace")).startsWith("https://wa.me/51999111222?text=");
+        org.mockito.Mockito.verify(correo,org.mockito.Mockito.times(1)).enviarConAdjuntos(org.mockito.ArgumentMatchers.any());
+        String confirmacion=ruta+"/"+datos.get("id")+"/confirmar-whatsapp";
+        enviar("POST",confirmacion,"{\"confirmado\":true}",null).andExpect(status().isUnauthorized());
+        enviar("POST",confirmacion,"{\"confirmado\":true}","offline_access").andExpect(status().isForbidden());
+        enviar("POST",confirmacion,"{\"confirmado\":false}","ASISTENTE").andExpect(status().isBadRequest());
+        String confirmado=ok("POST",confirmacion,"{\"confirmado\":true}");
+        assertThat((String)JsonPath.read(confirmado,"$.estado")).isEqualTo("WHATSAPP_CONFIRMADO");
+        assertThat((String)JsonPath.read(confirmado,"$.confirmadoPor")).isEqualTo(USUARIO);
+        assertThat((Object)JsonPath.read(confirmado,"$.enlace")).isNull();
+        assertThat((String)JsonPath.read(ok("POST",confirmacion,"{\"confirmado\":true}"),"$.confirmadoEn"))
+                .isEqualTo((String)JsonPath.read(confirmado,"$.confirmadoEn"));
+        enviar("POST",ruta+"/"+idCorreo+"/confirmar-whatsapp","{\"confirmado\":true}","ADMIN").andExpect(status().isConflict());
+        String resumen=ok("GET",API+"/cobranza/recordatorios?ventaIds="+venta,null);
+        assertThat((List<?>)JsonPath.read(resumen,"$")).hasSize(2);
+        assertThat(resumen).contains("ACEPTADO_SMTP","WHATSAPP_CONFIRMADO",USUARIO);
+        enviar("GET",API+"/cobranza/recordatorios?ventaIds="+venta,null,null).andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verify(correo,org.mockito.Mockito.times(1)).enviarConAdjuntos(org.mockito.ArgumentMatchers.any());
+        ok("POST",API+"/cobranza/cobros","""
+          {"clienteId":%d,"moneda":"SOLES","metodoPago":"TRANSFERENCIA","referencia":"PAGO-TRAS-REVISION",
+           "abonos":[{"ventaId":%d,"monto":100}]}
+          """.formatted(clienteId,venta));
+        datos.put("id",java.util.UUID.randomUUID().toString());
+        enviar("POST",ruta,mapper.writeValueAsString(datos),"ADMIN").andExpect(status().isConflict());
+        assertThat(ok("GET",ruta+"/historial",null)).contains("ACEPTADO_SMTP","WHATSAPP_CONFIRMADO");
+    }
+
+    @Test
+    void recordatorioNoReintentaFallosNiResultadosInciertosYExigeAcceso() throws Exception {
+        long producto=crearProducto("Equipo recordatorio incierto","EQUIPO",null);
+        long venta=((Number)JsonPath.read(ok("POST",API+"/ventas/directa","""
+          {"clienteId":%d,"tipoPago":"CREDITO","moneda":"SOLES","trabajoContratado":"SOLO_BIENES",
+           "clasificacionDetraccion":"NO_SUJETO","items":[{"productoId":%d,"cantidad":1}]}
+          """.formatted(clienteId,producto)),"$.id")).longValue();
+        String ruta=API+"/cobranza/ventas/"+venta+"/recordatorio";
+        enviar("GET",ruta,null,null).andExpect(status().isUnauthorized());
+        enviar("GET",ruta,null,"offline_access").andExpect(status().isForbidden());
+        String revision=JsonPath.read(ok("GET",ruta,null),"$.revision");
+        for(boolean incierto:List.of(false,true)) {
+            String cuerpo=mapper.writeValueAsString(java.util.Map.of("id",java.util.UUID.randomUUID().toString(),
+                "canal","CORREO","destinatario","cliente@example.com","asunto","Prueba controlada",
+                "mensaje","Mensaje de prueba","revision",revision,"confirmado",true));
+            var fallo=incierto?new com.bomerp.notificaciones.notificacion.service.NotificadorCorreo.CorreoNoEnviadoException("Sin confirmación",new RuntimeException("Timeout"))
+                    :new com.bomerp.notificaciones.notificacion.service.NotificadorCorreo.CorreoNoEnviadoException("Sin configuración");
+            org.mockito.Mockito.doThrow(fallo).when(correo).enviarConAdjuntos(org.mockito.ArgumentMatchers.any());
+            assertThat((String)JsonPath.read(ok("POST",ruta,cuerpo),"$.estado")).isEqualTo(incierto?"INCIERTO":"FALLIDO");
+            ok("POST",ruta,cuerpo);
+        }
+        org.mockito.Mockito.verify(correo,org.mockito.Mockito.times(2)).enviarConAdjuntos(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void asistenteConDevolucionesNoObtieneOtrosPrivilegiosDelAdministrador() throws Exception {
         var lucy = jwt().jwt(j -> j.subject(USUARIO).claim("preferred_username", USUARIO)
                 .claim("realm_access", Map.of("roles", List.of("ASISTENTE", "PERM_DEVOLUCIONES"))))
                 .authorities(j -> conversorDeRoles.convert(j).getAuthorities());
         mvc.perform(get(API + "/permisos").with(lucy)).andExpect(status().isForbidden());
         mvc.perform(get(API + "/auditoria").with(lucy)).andExpect(status().isForbidden());
+        mvc.perform(get(API + "/accesos").with(lucy)).andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                API + "/accesos/usuarios/u1/sesiones/s1").with(lucy)).andExpect(status().isForbidden());
+        mvc.perform(get(API + "/accesos")).andExpect(status().isUnauthorized());
+        mvc.perform(get(API + "/accesos").with(como("ADMIN"))).andExpect(status().isOk());
         mvc.perform(get(API + "/reportes/rentabilidad").with(lucy)).andExpect(status().isForbidden());
         for (String ruta : List.of("/empresa/configuracion", "/configuracion/detracciones", "/descuentos/topes")) {
             mvc.perform(put(API + ruta).with(lucy).contentType(MediaType.APPLICATION_JSON).content("{}"))

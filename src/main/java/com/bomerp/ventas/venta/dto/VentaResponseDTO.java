@@ -84,7 +84,10 @@ public record VentaResponseDTO(
                 v.getFechaVenta(),
                 v.getTipoPago().name(),
                 v.getEstado().name(),
-                v.getEstadoPago().name(),
+                pagado!=null && v.getEstado()==Venta.EstadoVenta.REGISTRADA
+                    ? (v.calcularTotalExigible().compareTo(pagado)<=0 ? "PAGADO"
+                        : v.getEstadoPago()==Venta.EstadoPago.ATRASADO ? "ATRASADO" : "PENDIENTE")
+                    : v.getEstadoPago().name(),
                 v.getFechaLimitePago(),
                 v.getMoneda().name(),
                 v.getTipoCambio(),

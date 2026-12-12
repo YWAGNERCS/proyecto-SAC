@@ -10,6 +10,13 @@ import java.util.Collection;
 import java.util.List;
 
 public interface CobroRepository extends JpaRepository<Cobro, Long> {
+    /** Incluye anulados: un cobro corregido no reactiva un contado implícito. */
+    @Query("""
+            SELECT DISTINCT d.venta.id FROM Abono d WHERE d.venta.id IN :ventaIds
+              AND d.cobro.metodoPago NOT IN (com.bomerp.cobranza.cobro.entity.Cobro.MetodoPago.DETRACCION,
+                                           com.bomerp.cobranza.cobro.entity.Cobro.MetodoPago.RETENCION)
+            """)
+    List<Long> ventasConCobrosDirectos(@Param("ventaIds") Collection<Long> ventaIds);
 
     /** Total abonado a una venta (solo cobros vigentes: un cobro anulado ya no cuenta). */
     @Query("""

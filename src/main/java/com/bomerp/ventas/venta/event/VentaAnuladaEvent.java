@@ -21,5 +21,9 @@ import java.time.LocalDate;
  * @param pagada         si la venta estaba PAGADA al anularse (contado o crédito ya cancelado)
  */
 public record VentaAnuladaEvent(Long ventaId, Long clienteId, Venta.Moneda moneda, LocalDate fechaAnulacion,
-                                String documento, String motivo, BigDecimal total, boolean pagada) {
+                                String documento, String motivo, BigDecimal total, boolean pagada, BigDecimal contadoDeclarado) {
+    public VentaAnuladaEvent(Long ventaId,Long clienteId,Venta.Moneda moneda,LocalDate fechaAnulacion,
+            String documento,String motivo,BigDecimal total,boolean pagada) {
+        this(ventaId,clienteId,moneda,fechaAnulacion,documento,motivo,total,pagada,pagada?total:BigDecimal.ZERO);
+    }
 }

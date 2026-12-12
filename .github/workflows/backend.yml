@@ -25,6 +25,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  restauracion:
+    name: Restauración (Docker simulado)
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rechazar restauraciones incompletas
+        shell: powershell
+        run: .\scripts\tests\probar_restauracion.ps1
+
   pruebas:
     name: Compilar y probar (sin Oracle)
     runs-on: ubuntu-latest
@@ -44,8 +54,16 @@ jobs:
       - name: Pruebas sin Oracle
         run: mvn -B -ntp test -DexcludedGroups=oracle
 
+      - name: Revisar avisos de seguridad de Java
+        run: |
+          mvn -B -ntp dependency:tree -DoutputType=json -DoutputFile=target/dependencias.json
+          python3 scripts/verificar_dependencias_java.py target/dependencias.json --salida target/seguridad-dependencias.json
+
       - name: Validar scripts de acceso
         run: python3 -m compileall -q keycloak
+
+      - name: Probar código por correo de Keycloak
+        run: mvn -B -ntp -f keycloak/email-otp/pom.xml verify
 
       - name: Resumen de pruebas
         if: always()
@@ -73,5 +91,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: informes-surefire
-          path: target/surefire-reports/
+          path: |
+            target/surefire-reports/
+            target/seguridad-dependencias.json
           retention-days: 7

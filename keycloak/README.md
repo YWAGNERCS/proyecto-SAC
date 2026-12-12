@@ -18,6 +18,7 @@ Keycloak emite los tokens (JWT RS256) que el backend valida. Corre aparte del ba
 
 ```powershell
 cd C:\SGE-JD\bomerp-backend
+mvn -f keycloak/email-otp/pom.xml verify
 docker compose up -d keycloak-db keycloak
 ```
 
@@ -30,6 +31,13 @@ python keycloak/configurar_realm.py
 El script pone la contraseña de `.env` solo al crear una cuenta nueva; conserva las contraseñas de cuentas existentes. Deja activas la protección contra fuerza bruta (tras 5 intentos fallidos, espera de 1 a 15 minutos) y la política de contraseñas (10 caracteres o más, distinta del usuario y del correo).
 
 ## Verificación con celular y recuperación
+
+### Código por correo (solo desarrollo 4200)
+
+Ver [la guía del código por correo](../docs/CODIGO_POR_CORREO.md).
+La extensión se compila antes de arrancar Keycloak. `habilitar_codigo_correo.py`
+añade una alternativa al segundo factor obligatorio; conserva los celulares y
+códigos de recuperación. No cambia el entorno 4300 ni envía mensajes al instalar.
 
 Ver [la guía de seguridad](../docs/SEGURIDAD_ACCESO.md). `segundo_factor.py`
 prepara un flujo separado; `probar_segundo_factor.py` lo comprueba con recursos

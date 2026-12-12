@@ -55,8 +55,25 @@ Esperar 'Oracle' { [bool]((docker logs --since $inicio SGE-JD 2>&1) -match 'DATA
 # 3) Keycloak + su Postgres
 Paso 'Keycloak (inicio de sesión)'
 Push-Location $Backend
+$taskProveedorJar = "$Backend\keycloak\email-otp\target\sgejd-email-otp-1.0.0.jar"
+$taskCompilarProveedor = -not (Test-Path -LiteralPath $taskProveedorJar -PathType Leaf)
+if (-not $taskCompilarProveedor) {
+    $taskFechaJar = (Get-Item -LiteralPath $taskProveedorJar).LastWriteTimeUtc
+    $taskFuentesProveedor = @(Get-Item -LiteralPath "$Backend\keycloak\email-otp\pom.xml") +
+        @(Get-ChildItem -LiteralPath "$Backend\keycloak\email-otp\src" -Recurse -File)
+    $taskCompilarProveedor = [bool]($taskFuentesProveedor | Where-Object { $_.LastWriteTimeUtc -gt $taskFechaJar })
+}
+if ($taskCompilarProveedor) {
+    & mvn -q -f "$Backend\keycloak\email-otp\pom.xml" package
+    if ($LASTEXITCODE -ne 0) { Falla 'No se pudo compilar y probar el código por correo de Keycloak' }
+}
 docker compose up -d keycloak-db keycloak *> $null
 $codigo = $LASTEXITCODE
+if ($codigo -eq 0 -and $taskCompilarProveedor) {
+    # Recargar el proveedor si cambió; no tocar Postgres ni los datos del realm.
+    docker compose restart keycloak *> $null
+    $codigo = $LASTEXITCODE
+}
 Pop-Location
 if ($codigo -ne 0) { Falla 'docker compose no pudo encender Keycloak' }
 Esperar 'Keycloak' { Http200 'http://localhost:38080/realms/bomerp/.well-known/openid-configuration' } 180
