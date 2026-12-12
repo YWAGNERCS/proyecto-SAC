@@ -88,3 +88,8 @@ try {
     if (-not $resuelta.StartsWith($prefijo, [StringComparison]::OrdinalIgnoreCase)) { throw 'La carpeta de prueba está fuera del temporal permitido.' }
     if (Test-Path -LiteralPath $resuelta) { Remove-Item -LiteralPath $resuelta -Recurse -Force }
 }
+
+# Los escenarios negativos dejan LASTEXITCODE distinto de cero a propósito.
+# El wrapper de GitHub Actions propaga ese valor si no finalizamos explícitamente.
+# Solo llegamos aquí después de validar todos los casos y limpiar sus temporales.
+exit 0
