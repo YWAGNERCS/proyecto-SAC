@@ -88,7 +88,7 @@
     </p>
     <section class="tarjeta sin-relleno">
       @if (lista.length === 0) {
-        <p class="muted vacio">Keycloak no tiene inicios de sesión registrados en los últimos 7 días.</p>
+        <p class="muted vacio">No hay inicios de sesión registrados en los últimos 7 días.</p>
       } @else {
         <div class="tabla-desplazable">
           <table class="tabla-suave">
@@ -110,8 +110,8 @@
         </div>
       }
     </section>
-    <p class="muted pie">Tras 5 contraseñas erradas seguidas, Keycloak hace esperar al usuario (1 minuto, hasta 15).</p>
+    <p class="muted pie">Tras 5 contraseñas erradas seguidas, el sistema hace esperar al usuario (1 minuto, hasta 15).</p>
   } @else if (cargando()) {
-    <p class="muted">Consultando Keycloak…</p>
+    <p class="muted">Consultando los accesos…</p>
   }
 }

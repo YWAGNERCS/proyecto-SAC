@@ -1,3 +1,4 @@
+import { FiltroDatos, esDatoPrueba, incluyeDatos } from '../../../core/datos/datos-prueba';
 import { ImportarCatalogo } from './importar-catalogo';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -38,6 +39,8 @@ export class ProductoList implements OnInit {
   protected readonly mensaje = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected filtro: FiltroCategoria = 'TODAS';
+  datos = signal<FiltroDatos>('TODOS');
+  readonly esDatoPrueba = esDatoPrueba;
 
   /** Venta SUNAT de hoy (solo para ordenar por precio; sin él se compara el número tal cual). */
   private readonly tipoCambioHoy = signal<number | null>(null);
@@ -57,7 +60,7 @@ export class ProductoList implements OnInit {
   /** Con el filtro "sin categoría" se traen todos y se filtra aquí (el backend filtra por id). */
   protected readonly visibles = computed(() =>
     ordenarLista(
-      this.filtroActual() === 'SIN_CATEGORIA' ? this.productos().filter((p) => !p.categoriaId) : this.productos(),
+      (this.filtroActual() === 'SIN_CATEGORIA' ? this.productos().filter((p) => !p.categoriaId) : this.productos()).filter(p => incluyeDatos(p.nombre, this.datos())),
       this.orden(),
       this.camposOrden,
     ),

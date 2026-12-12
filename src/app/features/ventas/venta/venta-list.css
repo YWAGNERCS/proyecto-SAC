@@ -1,4 +1,5 @@
 .filtros {
+  background: var(--surface-muted);
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;

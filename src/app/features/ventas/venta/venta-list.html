@@ -46,6 +46,8 @@
     <label class="form-label" for="fHasta">Hasta</label>
     <input id="fHasta" type="date" class="form-control" [(ngModel)]="hasta">
   </div>
+  <label class="filtro-datos"><span class="form-label">Datos que quieres ver</span>
+<select class="form-select" aria-label="Datos que quieres ver" [(ngModel)]="datos" (ngModelChange)="buscar()"><option value="TODOS">Todos (incluye pruebas)</option><option value="SIN_MARCA">Sin marca de prueba</option><option value="PRUEBA">Prueba o ejemplo</option></select></label>
   <div class="filtros-acciones">
     <button class="btn btn-primary" (click)="buscar()">Buscar</button>
     <button class="btn btn-outline-secondary" (click)="limpiar()">Limpiar</button>
@@ -61,8 +63,8 @@
 <div class="agregados">
   @for (a of agregados(); track a.moneda) {
     <div class="card kpi"><span>Ventas en {{ a.moneda === 'SOLES' ? 'soles' : 'dólares' }}</span><strong>{{ a.cantidad }}</strong></div>
-    <div class="card kpi"><span>Monto vigente</span><strong>{{ simbolo(a.moneda) }} {{ a.montoTotal | number: '1.2-2' }}</strong></div>
-    <div class="card kpi"><span>Ticket promedio</span><strong>{{ simbolo(a.moneda) }} {{ a.ticketPromedio | number: '1.2-2' }}</strong></div>
+    <div class="card kpi"><span title="Total con IGV después de devoluciones y ajustes">Total vendido actual</span><strong>{{ simbolo(a.moneda) }} {{ a.montoTotal | number: '1.2-2' }}</strong></div>
+    <div class="card kpi"><span>Promedio por venta</span><strong>{{ simbolo(a.moneda) }} {{ a.ticketPromedio | number: '1.2-2' }}</strong></div>
   } @empty {
     <div class="card kpi"><span>Ventas registradas</span><strong>0</strong></div>
   }
@@ -74,7 +76,7 @@
 <!-- ── Ventas con su detalle ────────────────────────────── -->
 <div class="card">
   <div class="table-responsive">
-    <table class="table">
+    <table class="table tabla-movil">
       <thead>
         <tr>
           <th style="width: 70px;"><app-orden campo="id" primero="desc" [orden]="orden()" (cambiar)="ordenar($event)">ID</app-orden></th>
@@ -84,7 +86,7 @@
           <th class="text-center" style="width: 90px;">Pago</th>
           <th class="text-center" style="width: 110px;"><app-orden campo="estado" [orden]="orden()" (cambiar)="ordenar($event)">Estado</app-orden></th>
           <th class="text-center" style="width: 110px;">Cobro</th>
-          <th style="text-align: right; width: 130px;"><app-orden campo="total" primero="desc" [orden]="orden()" (cambiar)="ordenar($event)">Importe vigente</app-orden></th>
+          <th style="text-align: right; width: 130px;"><app-orden campo="total" primero="desc" [orden]="orden()" (cambiar)="ordenar($event)" title="Total con IGV después de devoluciones y ajustes">Total actual</app-orden></th>
           <th class="text-center" style="width: 310px;">Acciones</th>
         </tr>
       </thead>
@@ -94,22 +96,22 @@
         }
         @for (v of ventasVisibles(); track v.id) {
           <tr class="venta-row" [class.anulada]="v.estado === 'ANULADA'">
-            <td><span class="badge">#{{ v.id }}</span></td>
-            <td><strong>{{ v.clienteNombre }}</strong>
+            <td data-label="N.º de venta"><span class="badge">#{{ v.id }}</span></td>
+            <td data-label="Cliente"><strong>{{ v.clienteNombre }}</strong> @if (esDatoPrueba(v.clienteNombre)) { <span class="badge badge-warning">Prueba / ejemplo</span> }
               @if (v.estado === 'ANULADA' && (v.anuladoPor || v.motivoAnulacion)) {
                 <div class="motivo-anulacion">{{ v.devueltaTotalmente ? 'Devuelta totalmente' : 'Anulada' }}{{ v.fechaAnulacion ? ' el ' + v.fechaAnulacion : '' }}{{ v.anuladoPor ? ' por ' + v.anuladoPor : '' }}{{ v.motivoAnulacion ? ': ' + v.motivoAnulacion : '' }}</div>
               }
             </td>
-            <td class="text-center muted">{{ v.fechaVenta }}</td>
-            <td class="text-center">
+            <td data-label="Fecha" class="text-center muted">{{ v.fechaVenta }}</td>
+            <td data-label="Origen" class="text-center">
               @if (v.origenImportacion) { <span class="badge">Importada · {{v.origenImportacion}}</span> } @else if (v.proformaOrigenId) {
                 <span class="badge" style="background-color: var(--primary-light); color: var(--primary);">Cot. #{{ v.proformaOrigenId }}</span>
               } @else {
                 <span class="badge" style="background-color: var(--suave); color: var(--text-muted);">Directa</span>
               }
             </td>
-            <td class="text-center">{{ v.origenImportacion ? 'Saldo histórico' : getTipoPagoLabel(v.tipoPago) }}</td>
-            <td class="text-center">
+            <td data-label="Forma de pago" class="text-center">{{ v.origenImportacion ? 'Saldo histórico' : getTipoPagoLabel(v.tipoPago) }}</td>
+            <td data-label="Estado" class="text-center">
               <span class="badge" [class.badge-info]="v.estado === 'REGISTRADA'" [class.badge-neutral]="v.estado === 'ANULADA'">{{ v.devueltaTotalmente ? 'Devuelta totalmente' : (totalmenteDevuelta(v) ? 'Devolución total por cerrar' : v.estado) }}</span>
 
               @if (sunat(v); as s) {
@@ -121,17 +123,17 @@
                 }
               }
             </td>
-            <td class="text-center">
+            <td data-label="Cobro" class="text-center">
               <span class="badge" [class]="claseCobro(v)">{{ etiquetaCobro(v) }}</span>
             </td>
-            <td style="text-align: right; font-weight: 700;">
+            <td data-label="Total actual" style="text-align: right; font-weight: 700;">
               {{ simbolo(v.moneda) }} {{ importeVigente(v) | number:'1.2-2' }}
               @if(v.creditoDevoluciones || v.estado==='ANULADA') {
                 <small class="muted" style="display:block;font-weight:400">Original: {{simbolo(v.moneda)}} {{v.total | number:'1.2-2'}}</small>
                 @if(v.creditoDevoluciones){<small style="display:block;font-weight:400">Devuelto: − {{simbolo(v.moneda)}} {{v.creditoDevoluciones | number:'1.2-2'}}</small>}
               }
             </td>
-            <td class="text-center acciones">
+            <td data-label="Acciones" class="text-center acciones">
               <a class="btn btn-sm btn-outline-secondary detalle-accion" [routerLink]="['/ventas',v.id]">Ver detalle</a>
               <ng-container *ngTemplateOutlet="accionesVenta; context: { $implicit: v }" />
             </td>
@@ -154,7 +156,7 @@
 
 } @else {
   <div class="detalle-pagina-cabecera">
-    <div><h2>Venta #{{ ventaId() }}</h2><p class="muted">Información de la venta, mantenimientos y comprobantes.</p></div>
+    <div><h2>Venta #{{ ventaId() }}</h2><p class="muted">Productos vendidos, pagos, visitas y comprobantes de esta venta.</p></div>
     <div class="d-flex gap-2">
       <button type="button" class="btn btn-outline-secondary" (click)="actualizarEstadoSunat()">Actualizar estado SUNAT</button>
       <a class="btn btn-outline-secondary" routerLink="/ventas">Volver a ventas</a>
@@ -322,17 +324,19 @@
                         } @else if (x.d.estado !== 'IMPORTADO' && x.d.estado !== 'PORTAL') {
                           <button class="btn btn-sm btn-outline-secondary" (click)="descargarPdfComprobante(x.d)" title="Descargar comprobante en PDF">PDF</button>
                         }
+                        <details class="archivos-tributarios"><summary>Archivos y respuesta de SUNAT</summary>
                         @if (x.d.tieneXml) {
-                          <button class="btn btn-sm btn-outline-secondary" (click)="descargarSunat(x.d, x.esNota, 'xml')" title="XML firmado tal como se envió a SUNAT">XML</button>
+                          <button class="btn btn-sm btn-outline-secondary" (click)="descargarSunat(x.d, x.esNota, 'xml')" title="XML firmado tal como se envió a SUNAT">Archivo tributario (XML)</button>
                         }
                         @if (x.d.tieneCdr) {
-                          <button class="btn btn-sm btn-outline-secondary" (click)="descargarSunat(x.d, x.esNota, 'cdr')" title="Constancia de recepción de SUNAT (CDR)">CDR</button>
+                          <button class="btn btn-sm btn-outline-secondary" (click)="descargarSunat(x.d, x.esNota, 'cdr')" title="Constancia de recepción de SUNAT (CDR)">Respuesta de SUNAT (CDR)</button>
                         }
                         @if (x.d.intentos > 0) {
                           <button class="btn btn-sm btn-outline-secondary" (click)="alternarHistorial(x.d, x.esNota)"
                                   title="Cada respuesta de SUNAT a este documento, con su constancia">
                             {{ historialDe(x.d, x.esNota) ? 'Ocultar envíos' : 'Envíos' }}</button>
                         }
+                        </details>
                         @if (!x.reemplazado && puedeReenviar(x.d)) {
                           <button class="btn btn-sm btn-primary" (click)="reenviarSunat(x.d, x.esNota)"
                                   [title]="x.d.estado === 'RECHAZADO' ? 'SUNAT no lo recibió: corrija el dato que indica (p. ej. el cliente) y vuelva a enviarlo con el mismo número' : 'Volver a intentar el envío ahora'">Reenviar</button>
@@ -408,10 +412,10 @@
                             @if (e.codigo !== null) { <span class="muted">código {{ e.codigo }}</span> }
                             @if (e.mensaje) { <span class="sunat-mensaje">{{ e.mensaje }}</span> }
                             @if (e.tieneXml) {
-                              <button class="btn btn-sm btn-outline-secondary" (click)="descargarEnvio(x.d, e, 'xml')">XML</button>
+                              <button class="btn btn-sm btn-outline-secondary" (click)="descargarEnvio(x.d, e, 'xml')">Archivo tributario (XML)</button>
                             }
                             @if (e.tieneCdr) {
-                              <button class="btn btn-sm btn-outline-secondary" (click)="descargarEnvio(x.d, e, 'cdr')">CDR</button>
+                              <button class="btn btn-sm btn-outline-secondary" (click)="descargarEnvio(x.d, e, 'cdr')">Respuesta de SUNAT (CDR)</button>
                             }
                           </div>
                         } @empty {
@@ -433,7 +437,7 @@
         <h3 id="tituloAnulacionVenta" style="margin: 0 0 4px 0; font-weight: 600;">Anular la venta #{{ a.v.id }}</h3>
         <p class="muted" style="margin: 0 0 12px 0;">
           {{ a.v.clienteNombre }} · {{ montoEn(a.v, +a.v.total) }} del {{ a.v.fechaVenta }}.
-          Se restaurará el stock de sus materiales, se cancelarán sus mantenimientos pendientes y se emitirá una nota
+          Se restaurarán las existencias de los productos que controlan stock, se cancelarán sus mantenimientos pendientes y se emitirá una nota
           de crédito por su comprobante. Esta acción no se puede deshacer.
         </p>
         @if (a.pagado > 0) {

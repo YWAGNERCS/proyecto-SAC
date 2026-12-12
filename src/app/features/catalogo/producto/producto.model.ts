@@ -22,6 +22,7 @@ export interface Producto {
   stockActual?: number | null;
   stockMinimo?: number | null;
   visibleEnCatalogo?: boolean;
+  controlStock?: boolean;
   /** Costo de la última compra, sin IGV y en la moneda del producto (null = nunca se compró; auditoría M1). */
   ultimoCostoCompra?: number | null;
   fechaUltimaCompra?: string | null;
@@ -51,6 +52,7 @@ export interface ProductoRequest {
   stockActual: number | null;
   stockMinimo: number | null;
   visibleEnCatalogo: boolean;
+  controlStock?: boolean;
 }
 
 export const SECTORES: { valor: Sector; etiqueta: string }[] = [
@@ -78,7 +80,7 @@ export function requiereMantenimiento(p: Producto | Sector | undefined | null): 
   return p === 'CLIMATIZACION' || p === 'REFRIGERACION';
 }
 export function controlaStock(p: Producto | Sector | undefined | null): boolean {
-  return tipoProducto(p) === 'MATERIAL';
+  return tipoProducto(p) === 'MATERIAL' || (typeof p === 'object' && !!p && esEquipo(p) && p.controlStock === true);
 }
 export function etiquetaTipo(p: Producto): string {
   return ({ EQUIPO: 'Equipo', MATERIAL: 'Material', SERVICIO: 'Servicio' })[tipoProducto(p) ?? 'EQUIPO'];

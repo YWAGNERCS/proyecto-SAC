@@ -28,6 +28,7 @@ export class VentaService {
   /** Reporte de ventas con su detalle; solo se envían los filtros que tienen valor. */
   listar(filtro: FiltroVentas = {}) {
     let params = new HttpParams();
+    if (filtro.datos && filtro.datos !== 'TODOS') params = params.set('datos', filtro.datos);
     if (filtro.estado) params = params.set('estado', filtro.estado);
     if (filtro.desde) params = params.set('desde', filtro.desde);
     if (filtro.hasta) params = params.set('hasta', filtro.hasta);
@@ -43,6 +44,7 @@ export class VentaService {
   reportePagina(filtro: FiltroVentas, pagina: number, tamano: number, orden = '') {
     let params = new HttpParams().set('pagina', pagina).set('tamano', tamano);
     if (orden) params = params.set('orden', orden);
+    if (filtro.datos && filtro.datos !== 'TODOS') params = params.set('datos', filtro.datos);
     if (filtro.estado) params = params.set('estado', filtro.estado);
     if (filtro.desde) params = params.set('desde', filtro.desde);
     if (filtro.hasta) params = params.set('hasta', filtro.hasta);

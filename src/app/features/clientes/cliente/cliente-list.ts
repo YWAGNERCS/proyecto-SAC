@@ -1,3 +1,4 @@
+import { FiltroDatos, esDatoPrueba, incluyeDatos } from '../../../core/datos/datos-prueba';
 import { Component, OnInit, signal, inject, computed } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CommonModule } from '@angular/common';
@@ -33,6 +34,8 @@ export class ClienteListComponent implements OnInit {
   error = signal<string | null>(null);
   mensaje = signal<string | null>(null);
   busqueda = signal('');
+  datos = signal<FiltroDatos>('TODOS');
+  readonly esDatoPrueba = esDatoPrueba;
   /** Columna por la que se ordena; null = como llegan del servidor. */
   orden = signal<Orden | null>(null);
 
@@ -57,7 +60,7 @@ export class ClienteListComponent implements OnInit {
 
   get clientesFiltrados(): Cliente[] {
     const q = this.busqueda().toLowerCase();
-    const todos = ordenarLista(this.clientes(), this.orden(), CAMPOS_ORDEN);
+    const todos = ordenarLista(this.clientes().filter(c => incluyeDatos(c.nombreORazonSocial, this.datos())), this.orden(), CAMPOS_ORDEN);
     if (!q) return todos;
     return todos.filter(c =>
       c.nombreORazonSocial.toLowerCase().includes(q) ||

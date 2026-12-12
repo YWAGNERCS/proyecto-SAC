@@ -1,3 +1,4 @@
+import { FiltroDatos, esDatoPrueba } from '../../../core/datos/datos-prueba';
 import { ImportarVentas } from './importar-ventas';
 import { EmisionVentaComponent } from './emision-venta';
 import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
@@ -182,6 +183,8 @@ export class VentaListComponent implements OnInit {
   // Filtros: se aplican solo al pulsar "Buscar" (no en cada cambio de fecha)
   estado: EstadoVenta | '' = '';
   desde = '';
+  datos: FiltroDatos = 'TODOS';
+  readonly esDatoPrueba = esDatoPrueba;
   hasta = '';
 
   /**
@@ -264,7 +267,7 @@ export class VentaListComponent implements OnInit {
 
   private cargarPagina() {
     this.loading.set(true);
-    this.ventaService.reportePagina({ estado: this.estado, desde: this.desde, hasta: this.hasta }, this.pagina(), this.tamano(),
+    this.ventaService.reportePagina({ estado: this.estado, desde: this.desde, hasta: this.hasta, datos: this.datos }, this.pagina(), this.tamano(),
         ordenParaServidor(this.orden()))
       .subscribe({
         next: (r) => {
@@ -285,6 +288,7 @@ export class VentaListComponent implements OnInit {
 
   limpiar() {
     this.estado = '';
+    this.datos = 'TODOS';
     this.desde = '';
     this.hasta = '';
     this.buscar();
@@ -411,7 +415,7 @@ export class VentaListComponent implements OnInit {
     this.exportando.set(true);
     this.descargaService
       .descargar('/v1/admin/ventas/exportar', `ventas_${this.descargaService.hoy()}.xlsx`,
-        { estado: this.estado, desde: this.desde, hasta: this.hasta })
+        { estado: this.estado, desde: this.desde, hasta: this.hasta, datos: this.datos })
       .subscribe({
         next: () => this.exportando.set(false),
         error: () => {

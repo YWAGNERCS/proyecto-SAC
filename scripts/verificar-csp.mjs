@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const indice = readFileSync('dist/bomerp-frontend/browser/index.html', 'utf8');
-const cabeceras = readFileSync('cabeceras-seguridad.conf', 'utf8');
+const cabeceras = readFileSync(process.argv[2] ?? 'cabeceras-seguridad.conf', 'utf8');
 
 const csp = cabeceras.match(/Content-Security-Policy "([^"]+)"/)?.[1];
 if (!csp) {

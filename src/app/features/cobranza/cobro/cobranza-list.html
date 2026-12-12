@@ -128,7 +128,7 @@
       </label>
     </div>
     <div class="table-responsive">
-      <table class="table">
+      <table class="table tabla-movil">
         <thead>
           <tr>
             <th style="width: 90px;"><app-orden campo="venta" primero="desc" [orden]="ordenCuentas()" (cambiar)="ordenCuentas.set($event)">Venta</app-orden></th>
@@ -145,10 +145,10 @@
           }
           @for (c of cuentasFiltradas(); track c.ventaId) {
             <tr>
-              <td><span class="badge">#{{ c.ventaId }}</span>
+              <td data-label="Venta"><span class="badge">#{{ c.ventaId }}</span>
                 @if (c.comprobante) { <div class="muted">{{ c.comprobante }}</div> }</td>
-              <td><strong>{{ c.clienteNombre }}</strong><div class="muted">Venta del {{ c.fechaVenta }}</div></td>
-              <td>
+              <td data-label="Cliente"><strong>{{ c.clienteNombre }}</strong><div class="muted">Venta del {{ c.fechaVenta }}</div></td>
+              <td data-label="Vencimiento">
                 {{ c.fechaLimitePago ?? '—' }}
                 @if (c.netoPorCobrar <= 0 && c.deduccionPendiente > 0) {
                   <div class="constancia-estado">{{ c.diasAtraso > 0 ? 'Constancia vencida' : 'Constancia pendiente' }}</div>
@@ -159,7 +159,7 @@
                   <small class="muted">{{ c.diasAtraso }} día(s) de atraso</small>
                 }
               </td>
-              <td>
+              <td data-label="Aplicado al saldo">
                 <div class="avance" role="img" [attr.aria-label]="'Aplicado al saldo ' + (avance(c) | number: '1.0-0') + ' % (incluye constancias)'">
                   <div class="avance-barra" [style.width.%]="avance(c)"></div>
                 </div>
@@ -183,7 +183,7 @@
                 }
                 @if (c.creditoDevoluciones) { <small>Notas de crédito: {{ c.creditoDevoluciones | number: '1.2-2' }} {{ c.moneda }}</small> }
               </td>
-              <td class="saldo-desglosado">
+              <td data-label="Pendientes" class="saldo-desglosado">
                 <div class="saldo-concepto"><span>Pago a JD</span><strong>{{ simbolo(c.moneda) }} {{ c.netoPorCobrar | number: '1.2-2' }}</strong></div>
                 @if (c.deduccionPendiente > 0) {
                   <div class="saldo-concepto saldo-constancia"><span>{{ c.tipoDeduccion === 'DETRACCION' ? 'Detracción' : 'Retención' }} por acreditar</span><strong>{{ simbolo(c.moneda) }} {{ c.deduccionPendiente | number: '1.2-2' }}</strong></div>
@@ -193,7 +193,7 @@
                 }
                 <div class="saldo-total muted">Saldo total: {{ simbolo(c.moneda) }} {{ c.saldo | number:'1.2-2' }}</div>
               </td>
-              <td class="text-end acciones">
+              <td data-label="Acciones" class="text-end acciones">
                 @if (enlaceRecordatorio(c); as enlace) {
                   <a class="btn btn-sm btn-secondary" [href]="enlace" target="_blank" rel="noopener"
                      title="Abre WhatsApp con el recordatorio escrito; usted lo revisa y lo envía">Recordar</a>

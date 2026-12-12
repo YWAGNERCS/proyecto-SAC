@@ -72,7 +72,7 @@ export const routes: Routes = [
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/catalogo/producto/producto-kardex').then((m) => m.ProductoKardexComponent),
-        title: 'Kardex — SGE-JD',
+        title: 'Movimientos de stock — SGE-JD',
       },
       // ── Proformas ──────────────────────────────────
       {
@@ -125,7 +125,7 @@ export const routes: Routes = [
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/postventa/mantenimiento/mantenimiento-list').then((m) => m.MantenimientoListComponent),
-        title: 'Postventa — SGE-JD',
+        title: 'Mantenimientos — SGE-JD',
       },
       // ── Servicios técnicos: órdenes de trabajo, equipos instalados y contratos ──
       {

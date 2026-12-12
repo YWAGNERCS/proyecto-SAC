@@ -26,7 +26,7 @@ import { ResumenEconomicoService, ResumenEconomico } from './resumen-economico-s
    <span class="operador" aria-hidden="true">−</span>
    <div><span>Reducción de la venta</span><strong>{{ simbolo(r) }} {{ (r.creditoDevoluciones + r.ajusteAnulacion) | number:'1.2-2' }}</strong></div>
    <span class="operador" aria-hidden="true">=</span>
-   <div class="importe-vigente"><span>Importe vigente · con IGV</span><strong>{{ simbolo(r) }} {{ r.importeVigente | number:'1.2-2' }}</strong></div>
+   <div class="importe-vigente"><span>Total actual · con IGV</span><strong>{{ simbolo(r) }} {{ r.importeVigente | number:'1.2-2' }}</strong></div>
   </div>
   @if(r.ajusteAnulacion>0){<p class="economia-nota">Reducción por devolución de productos: {{ simbolo(r) }} {{ r.creditoDevoluciones | number:'1.2-2' }}. Ajuste comercial por anulación: {{ simbolo(r) }} {{ r.ajusteAnulacion | number:'1.2-2' }}. El documento original se conserva.</p>}
   <div class="economia-grid">

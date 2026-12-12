@@ -41,7 +41,7 @@ export interface RevisionEmision {
           </dl>
           @for(nota of datos().notas;track $index){<p class="nota">{{nota}}</p>}
           <p class="nota">Se registrará la venta.
-            @if(descuentaStock()){Se descontará el stock de los materiales.}
+            @if(descuentaStock()){Se descontarán las unidades de los productos que controlan existencias.}
             @else{Los materiales usados ya quedaron registrados al cerrar la orden.}
             @if(!soloRegistro() && datos().ambiente!=='SIMULADO'){La aceptación se mostrará cuando responda SUNAT.}
           </p>

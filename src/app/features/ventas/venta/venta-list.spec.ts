@@ -19,7 +19,7 @@ function configurar(id?: string, opciones: { obtener?: ReturnType<typeof vi.fn>;
  const obtener = opciones.obtener ?? vi.fn((numero:number)=>of({...base,id:numero}));
  const deVenta = opciones.deVenta ?? vi.fn(()=>of([visita]));
  const reportePagina=opciones.reportePagina ?? vi.fn(()=>of({ventas:{contenido:[{...base,id:1},{...base,id:2}],total:2,totalPaginas:1},resumen:[],anuladas:0}));
- const descargar=vi.fn(()=>of(undefined));
+ const descargar=vi.fn((_ruta:string,_nombre:string,_filtros?:Record<string,string>)=>of(undefined));
  const opcionesNota=vi.fn(()=>of({comprobanteId:15,numero:'F001-15',moneda:'SOLES',lineas:[
   {detalleVentaId:1,descripcion:'Equipo de prueba',vendida:1,disponible:1,precioBase:1800,permiteStock:true},
   {detalleVentaId:2,descripcion:'Material ya devuelto',vendida:1,disponible:0,precioBase:13,permiteStock:true}
@@ -32,7 +32,7 @@ function configurar(id?: string, opciones: { obtener?: ReturnType<typeof vi.fn>;
   {provide:VentaService,useValue:{obtener,reportePagina}},
   {provide:MantenimientoService,useValue:{deVenta}},
   {provide:FacturacionService,useValue:{estados:()=>of([]),opcionesNota,emitirNota}},
-  {provide:DescargaService,useValue:{descargar}},
+  {provide:DescargaService,useValue:{descargar,hoy:()=>"2026-12-11"}},
   {provide:CobranzaService,useValue:{}}
  ]});
  return {parametros,obtener,deVenta,reportePagina,descargar,emitirNota};
@@ -49,7 +49,7 @@ describe('Página de detalle de ventas',()=>{
   const raiz=f.nativeElement as HTMLElement;
   expect(raiz.textContent).toContain('Aceptado en pruebas');
   expect(raiz.querySelectorAll('.documento-unico').length).toBe(1);
-  for(const texto of ['PDF','XML','CDR']){
+  for(const texto of ['PDF','Archivo tributario (XML)','Respuesta de SUNAT (CDR)']){
    expect(Array.from(raiz.querySelectorAll('button')).filter(b=>b.textContent?.trim()===texto).length).toBe(1);
   }
   expect(raiz.querySelector('.venta-mantenimientos')?.classList.contains('sin-visitas')).toBe(true);
@@ -162,5 +162,18 @@ describe('Indicadores pendientes de ventas',()=>{
   consulta.error({status:503,error:{message:'Servicio temporalmente no disponible'}});await f.whenStable();
   expect(f.nativeElement.querySelector('.agregados')).toBeNull();
   expect(f.nativeElement.textContent).toContain('Servicio temporalmente no disponible');
+ });
+});
+
+describe('Reporte de ventas sin mezclar datos de prueba', () => {
+ it('envía el filtro al servidor y lo conserva al exportar', async () => {
+  const {reportePagina,descargar}=configurar();
+  const f=TestBed.createComponent(VentaListComponent);await f.whenStable();
+  f.componentInstance.datos='SIN_MARCA';f.componentInstance.buscar();await f.whenStable();
+  expect(reportePagina.mock.lastCall?.[0]).toMatchObject({datos:'SIN_MARCA'});
+  f.componentInstance.exportarExcel();await f.whenStable();
+  expect(descargar.mock.lastCall?.[2]).toMatchObject({datos:'SIN_MARCA'});
+  expect(f.nativeElement.querySelector('.tabla-movil td[data-label="Acciones"] a')?.textContent).toContain('Ver detalle');
+  f.destroy();
  });
 });

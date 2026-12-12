@@ -23,7 +23,7 @@ const CAMPOS_ORDEN: CamposOrden<AjusteInventario> = {
  * Inventario › Ajustes de inventario: historial de ajustes y registro de uno nuevo.
  *  - Conteo físico: se escribe cuántas unidades hay y el sistema calcula la diferencia.
  *  - Otro movimiento: entrada o salida con su motivo (merma, dañado, robo, stock inicial...).
- * Solo materiales (los equipos no controlan stock). Registrar: ADMIN o permiso AJUSTAR_INVENTARIO.
+ * Materiales y equipos registrados con existencias. Registrar: ADMIN o permiso AJUSTAR_INVENTARIO.
  */
 @Component({
   selector: 'app-ajuste-list',

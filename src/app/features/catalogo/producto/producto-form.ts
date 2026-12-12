@@ -6,7 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ProductoService } from './producto-service';
-import { ClasificacionDetraccion, Moneda, ProductoRequest, AreaProducto, TipoProducto, Sector, tipoProducto, requiereMantenimiento } from './producto.model';
+import { ClasificacionDetraccion, Moneda, ProductoRequest, AreaProducto, TipoProducto, Sector, tipoProducto, requiereMantenimiento, controlaStock } from './producto.model';
 import { CategoriaService } from '../categoria/categoria-service';
 import { AreaProductoService } from './area-producto-service';
 import { Categoria } from '../categoria/categoria.model';
@@ -39,6 +39,7 @@ export class ProductoForm {
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly errorCarga = signal(false);
+  protected readonly publicacionHabilitada = signal(false);
   /** Última compra del producto (auditoría M1): costo sin IGV y fecha, para decidir si se cambia el precio. */
   protected readonly ultimaCompra = signal<{ costo: number; fecha: string | null } | null>(null);
 
@@ -56,7 +57,8 @@ export class ProductoForm {
     margenPorcentaje: this.fb.control<number | null>(25, [Validators.required, Validators.min(0)]),
     stockActual: this.fb.control<number | null>(0, [Validators.min(0)]),
     stockMinimo: this.fb.control<number | null>(0, [Validators.min(0)]),
-    visibleEnCatalogo: this.fb.nonNullable.control(true),
+    visibleEnCatalogo: this.fb.nonNullable.control(false),
+    controlStock: this.fb.nonNullable.control(false),
   });
 
   private readonly valor = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
@@ -70,8 +72,10 @@ export class ProductoForm {
   protected readonly simbolo = computed(() => (this.valor().moneda === 'DOLARES' ? 'US$' : 'S/'));
   protected readonly esServicio = computed(() => this.valor().tipoProducto === 'SERVICIO');
   protected readonly esMaterial = computed(() => this.valor().tipoProducto === 'MATERIAL');
+  protected readonly controlaExistencias = computed(() => this.esMaterial() || (this.valor().tipoProducto === 'EQUIPO' && this.valor().controlStock));
 
   constructor() {
+    this.productoService.estadoCatalogoPublico().subscribe({next: c => this.publicacionHabilitada.set(c.habilitado), error: () => {}});
     this.areaService.listar().subscribe({
       next: data => this.areas.set(data),
       error: () => this.error.set('No se pudieron cargar las áreas. Recargue la página antes de guardar.'),
@@ -110,7 +114,8 @@ export class ProductoForm {
             margenPorcentaje: p.margenPorcentaje,
             stockActual: p.stockActual ?? 0,
             stockMinimo: p.stockMinimo ?? 0,
-            visibleEnCatalogo: p.visibleEnCatalogo ?? true,
+            visibleEnCatalogo: p.visibleEnCatalogo ?? false,
+            controlStock: controlaStock(p),
           });
           if (p.ultimoCostoCompra !== null && p.ultimoCostoCompra !== undefined) {
             const f = p.fechaUltimaCompra;
@@ -177,7 +182,7 @@ export class ProductoForm {
     if (v.costoBase == null && v.precioVentaFijo == null) {
       this.error.set('Indique el costo o el precio de venta fijo.'); return;
     }
-    const material = v.tipoProducto === 'MATERIAL';
+    const material = v.tipoProducto === 'MATERIAL' || (v.tipoProducto === 'EQUIPO' && v.controlStock);
     const request: ProductoRequest = {
       nombre: v.nombre,
       descripcion: v.descripcion,
@@ -191,7 +196,8 @@ export class ProductoForm {
       costoBase: v.costoBase == null ? null : Number(v.costoBase),
       precioVentaFijo: v.precioVentaFijo,
       margenPorcentaje: Number(v.margenPorcentaje),
-      // Los equipos no controlan stock: se guarda en 0
+      controlStock: material,
+      // Las cantidades iniciales se registran solo al crear; después, mediante movimientos.
       stockActual: material ? Number(v.stockActual ?? 0) : 0,
       stockMinimo: material ? Number(v.stockMinimo ?? 0) : 0,
       visibleEnCatalogo: v.visibleEnCatalogo,
@@ -220,6 +226,8 @@ export class ProductoForm {
       }
       case 404:
         return `${detalle}. Puede que se haya eliminado; recargue la página.`;
+      case 409:
+        return detalle || 'No se pudo cambiar el producto. Revisa su historial.';
       default:
         return 'No se pudo guardar el producto.';
     }

@@ -2,7 +2,7 @@
   <div>
     <h2 class="mb-0" style="font-weight: 700;">Productos</h2>
     <p style="color: var(--text-muted); margin: 4px 0 0 0; font-size: 0.9rem;">
-      Equipos, materiales y servicios organizados por tipo, área y categoría
+      Tipo: equipo, material o servicio. Área: climatización, refrigeración u otra especialidad. Categoría comercial: agrupación de productos.
     </p>
   </div>
   @if (puedeCatalogo()) {
@@ -13,7 +13,7 @@
 @if (puedeCatalogo()) { <app-importar-catalogo (importado)="recargarImportacion()" /> }
 
 <div class="card d-flex align-items-center gap-3" style="padding: 16px; margin-bottom: 20px; flex-wrap: wrap;">
-  <label class="form-label mb-0" for="filtroCategoria">Categoría</label>
+  <label class="form-label mb-0" for="filtroCategoria">Categoría comercial</label>
   <select appBuscable="Categoría" id="filtroCategoria" class="form-select filtro-select" [(ngModel)]="filtro" (ngModelChange)="cargar()">
     <option [ngValue]="'TODAS'">Todas</option>
     @for (c of categorias(); track c.id) {
@@ -21,7 +21,9 @@
     }
     <option [ngValue]="'SIN_CATEGORIA'">Sin categoría (por asignar)</option>
   </select>
-  <span style="color: var(--text-muted); font-size: 0.88rem;">{{ visibles().length }} producto(s)</span>
+  <label class="filtro-datos"><span class="form-label">Datos que quieres ver</span>
+<select class="form-select" aria-label="Datos que quieres ver" [value]="datos()" (change)="datos.set($any($event.target).value)"><option value="TODOS">Todos (incluye pruebas)</option><option value="SIN_MARCA">Sin marca de prueba</option><option value="PRUEBA">Prueba o ejemplo</option></select></label>
+  <span class="text-muted">{{ visibles().length }} producto(s)</span>
 </div>
 
 @if (sinCategoria() > 0 && filtro !== 'SIN_CATEGORIA') {
@@ -39,12 +41,12 @@
 
 <div class="card">
   <div class="table-responsive">
-    <table class="table">
+    <table class="table tabla-movil">
       <thead>
         <tr>
           <th><app-orden campo="nombre" [orden]="orden()" (cambiar)="orden.set($event)">Nombre</app-orden></th>
-          <th style="width: 150px;"><app-orden campo="categoria" [orden]="orden()" (cambiar)="orden.set($event)">Categoría</app-orden></th>
-          <th style="width: 150px;"><app-orden campo="tipo" [orden]="orden()" (cambiar)="orden.set($event)">Tipo</app-orden></th>
+          <th style="width: 150px;"><app-orden campo="categoria" [orden]="orden()" (cambiar)="orden.set($event)">Categoría comercial</app-orden></th>
+          <th style="width: 150px;"><app-orden campo="tipo" [orden]="orden()" (cambiar)="orden.set($event)">Tipo de producto</app-orden></th>
           <th><app-orden campo="area" [orden]="orden()" (cambiar)="orden.set($event)">Área</app-orden></th>
           <th style="width: 130px; text-align: right;"><app-orden campo="precio" primero="desc" [orden]="orden()" (cambiar)="orden.set($event)">Precio (sin IGV)</app-orden></th>
           <th class="text-center" style="width: 110px;"><app-orden campo="stock" [orden]="orden()" (cambiar)="orden.set($event)">Stock</app-orden></th>
@@ -57,35 +59,32 @@
         }
         @for (p of visibles(); track p.id) {
           <tr>
-            <td>
-              <strong style="color: var(--text-main);">{{ p.nombre }}</strong>
+            <td data-label="Producto">
+              <strong style="color: var(--text-main);">{{ p.nombre }}</strong> @if (esDatoPrueba(p.nombre)) { <span class="badge badge-warning">Prueba / ejemplo</span> }
               @if (puedeCatalogo() && p.costoPendiente) { <small class="muted" style="display: block;">Costo base pendiente</small> }
-              @if (!p.visibleEnCatalogo) {
-                <span class="badge" style="margin-left: 6px; background-color: var(--suave); color: var(--text-muted);">Oculto</span>
-              }
             </td>
-            <td>
+            <td data-label="Categoría comercial">
               @if (p.categoriaNombre) {
                 <span class="badge" style="background-color: var(--primary-light); color: var(--primary);">{{ p.categoriaNombre }}</span>
               } @else {
                 <span class="badge badge-warning">Sin categoría</span>
               }
             </td>
-            <td style="color: var(--text-muted); font-size: 0.9rem;">{{ etiquetaTipo(p) }}</td>
-            <td>{{ p.areaNombre ?? 'Por asignar' }}</td>
-            <td style="text-align: right; font-weight: 600;">{{ simbolo(p.moneda) }} {{ p.precioVenta | number: '1.2-2' }}</td>
-            <td class="text-center">
+            <td data-label="Tipo" style="color: var(--text-muted); font-size: 0.9rem;">{{ etiquetaTipo(p) }}</td>
+            <td data-label="Área">{{ p.areaNombre ?? 'Por asignar' }}</td>
+            <td data-label="Precio sin IGV" style="text-align: right; font-weight: 600;">{{ simbolo(p.moneda) }} {{ p.precioVenta | number: '1.2-2' }}</td>
+            <td data-label="Stock" class="text-center">
               @if (controlaStock(p)) {
                 <span [style.color]="(p.stockActual ?? 0) <= (p.stockMinimo ?? 0) ? 'var(--danger)' : 'inherit'"
                       [title]="'Mínimo: ' + (p.stockMinimo ?? 0)">
                   {{ p.stockActual ?? 0 }}
                 </span>
               } @else {
-                <span style="color: var(--text-muted);" title="Los equipos no controlan stock">—</span>
+                <span style="color: var(--text-muted);" title="Servicio o equipo por pedido: sin control de existencias">—</span>
               }
             </td>
-            <td style="text-align: right; white-space: nowrap;">
-              <a class="btn btn-secondary btn-sm" [routerLink]="['/catalogo/productos', p.id, 'kardex']">Kardex</a>
+            <td data-label="Acciones" style="text-align: right; white-space: nowrap;">
+              <a class="btn btn-secondary btn-sm" [routerLink]="['/catalogo/productos', p.id, 'kardex']">Movimientos de stock</a>
               @if (puedeCatalogo()) {
                 <a class="btn btn-outline-secondary btn-sm" style="margin-left: 6px;" [routerLink]="['/catalogo/productos', p.id, 'editar']">Editar</a>
                 <button class="btn btn-danger btn-sm" style="margin-left: 8px;" (click)="eliminar(p)">Eliminar</button>

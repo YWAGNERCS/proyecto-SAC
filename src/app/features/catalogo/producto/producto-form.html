@@ -22,7 +22,7 @@
 
       <div class="row">
         <div class="col-md-6 form-group">
-          <label class="form-label" for="categoria">Categoría <span style="color: var(--danger);">*</span></label>
+          <label class="form-label" for="categoria">Categoría comercial <span style="color: var(--danger);">*</span></label>
           <select appBuscable="Categoría" id="categoria" class="form-select" formControlName="categoriaId"
                   [class.is-invalid]="mensajeValidacion('categoriaId')">
             <option [ngValue]="null">-- Seleccione una categoría --</option>
@@ -31,7 +31,7 @@
             }
           </select>
           @if (mensajeValidacion('categoriaId'); as m) { <span class="error-text">{{ m }}</span> }
-          <small style="color: var(--text-muted);">¿No está? <a routerLink="/catalogo/categorias/nueva">Crear categoría</a></small>
+          <small style="color: var(--text-muted);">Ej.: aires split, tuberías o repuestos. ¿No está? <a routerLink="/catalogo/categorias/nueva">Crear categoría</a></small>
         </div>
         <div class="col-md-6 form-group">
           <label class="form-label" for="tipoProducto">Tipo de producto *</label>
@@ -121,7 +121,15 @@
         </div>
       </div>
 
-      @if (esMaterial()) {
+      @if (form.controls.tipoProducto.value === 'EQUIPO') {
+        <fieldset class="opciones-existencias">
+          <legend>¿Cómo se compra y vende este equipo?</legend>
+          <label><input type="checkbox" formControlName="controlStock" [attr.disabled]="id() !== null ? '' : null" /> Mantener existencias en almacén</label>
+          <p class="text-muted">Activado: las compras suman unidades y las ventas las descuentan. Desactivado: se trabaja por pedido o proyecto.</p>
+          @if (id() !== null) { <p class="text-muted">El modo se eligió al crear esta referencia. Se conserva para no alterar sus movimientos anteriores.</p> }
+        </fieldset>
+      }
+      @if (controlaExistencias()) {
         <div class="row">
           <div class="col-md-6 form-group">
             <label class="form-label" for="stockActual">Stock actual</label>
@@ -140,13 +148,15 @@
           </div>
         </div>
       } @else {
-        <p style="color: var(--text-muted); font-size: 0.88rem;">Los equipos y servicios no controlan stock.</p>
+        <p style="color: var(--text-muted); font-size: 0.88rem;">Este servicio o equipo por pedido no controla existencias.</p>
       }
 
-      <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-        <input type="checkbox" formControlName="visibleEnCatalogo" />
-        Mostrar en el catálogo público
-      </label>
+      @if (publicacionHabilitada()) {
+        <details class="opciones-publicacion"><summary>Publicación para clientes</summary>
+          <label><input type="checkbox" formControlName="visibleEnCatalogo" /> Mostrar este producto y su precio en el catálogo público</label>
+        </details>
+      }
+
 
       <div class="d-flex justify-content-end gap-2 mt-4">
         <a routerLink="/catalogo/productos" class="btn btn-outline-secondary">Cancelar</a>

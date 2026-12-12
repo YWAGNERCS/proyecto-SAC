@@ -15,6 +15,10 @@
   </div>
 </div>
 
+<label class="filtro-datos"><span class="form-label">Datos que quieres ver</span>
+<select class="form-select" aria-label="Datos que quieres ver" [value]="datos()" (change)="datos.set($any($event.target).value)"><option value="TODOS">Todos (incluye pruebas)</option><option value="SIN_MARCA">Sin marca de prueba</option><option value="PRUEBA">Prueba o ejemplo</option></select></label>
+<p class="text-muted">Los registros marcados como prueba se conservan con sus ventas e historiales.</p>
+
 @if (mensaje()) {
   <div class="alert alert-info" role="status">{{ mensaje() }}</div>
 }
@@ -27,7 +31,7 @@
   <div class="empty-state">No se encontraron clientes.</div>
 } @else {
   <div class="table-wrapper">
-    <table class="data-table">
+    <table class="data-table tabla-movil">
       <thead>
         <tr>
           <th><app-orden campo="id" [orden]="orden()" (cambiar)="orden.set($event)">#</app-orden></th>
@@ -42,13 +46,13 @@
       <tbody>
         @for (cliente of clientesFiltrados; track cliente.id) {
           <tr>
-            <td class="id-cell">{{ cliente.id }}</td>
-            <td><strong>{{ cliente.nombreORazonSocial }}</strong></td>
-            <td>{{ cliente.tipo === 'EMPRESA' ? 'Empresa' : cliente.tipo === 'PERSONA_CON_NEGOCIO' ? 'Persona con negocio' : 'Persona natural' }}</td>
-            <td><span class="badge">{{ documento(cliente) }}</span></td>
-            <td>{{ cliente.telefono ?? '—' }}</td>
-            <td>{{ cliente.correo ?? '—' }}</td>
-            <td style="text-align: right; white-space: nowrap;">
+            <td data-label="N.º de cliente" class="id-cell">{{ cliente.id }}</td>
+            <td data-label="Cliente"><strong>{{ cliente.nombreORazonSocial }}</strong> @if (esDatoPrueba(cliente.nombreORazonSocial)) { <span class="badge badge-warning">Prueba / ejemplo</span> }</td>
+            <td data-label="Tipo">{{ cliente.tipo === 'EMPRESA' ? 'Empresa' : cliente.tipo === 'PERSONA_CON_NEGOCIO' ? 'Persona con negocio' : 'Persona natural' }}</td>
+            <td data-label="Documento"><span class="badge">{{ documento(cliente) }}</span></td>
+            <td data-label="Teléfono">{{ cliente.telefono ?? '—' }}</td>
+            <td data-label="Correo">{{ cliente.correo ?? '—' }}</td>
+            <td data-label="Acciones" style="text-align: right; white-space: nowrap;">
               <a class="btn btn-secondary btn-sm" [routerLink]="['/clientes', cliente.id, 'historial']">Historial</a>
               <a class="btn btn-outline-secondary btn-sm" style="margin-left: 6px;" [routerLink]="['/clientes', cliente.id, 'editar']">Editar</a>
               @if (puedeEliminar()) {

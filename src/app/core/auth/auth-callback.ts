@@ -37,7 +37,7 @@ export class AuthCallback {
     const errorKeycloak = parametros.get('error_description') ?? parametros.get('error');
 
     if (errorKeycloak || !codigo) {
-      this.error.set(`Keycloak no completó el inicio de sesión${errorKeycloak ? ': ' + errorKeycloak : '.'}`);
+      this.error.set(`No se completó el inicio de sesión${errorKeycloak ? ': ' + errorKeycloak : '.'}`);
       return;
     }
     // Un enlace de recuperación puede abrir otra pestaña o proceder directamente

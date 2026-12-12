@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">Ajustes de inventario</h1>
-    <p class="page-sub">Conteos físicos, mermas, material dañado o perdido y stock inicial. Cada ajuste sale en el kardex.</p>
+    <p class="page-sub">Conteos físicos, mermas, productos dañados o perdidos y stock inicial. Cada ajuste queda en los movimientos de stock.</p>
   </div>
   @if (puedeAjustar()) {
     <div class="d-flex gap-2">
@@ -15,7 +15,7 @@
 
 <section class="tarjeta sin-relleno">
   <div class="barra-filtros">
-    <div><label class="form-label" for="fProd">Material</label>
+    <div><label class="form-label" for="fProd">Producto con stock</label>
       <select appBuscable="Producto" id="fProd" class="form-select" [(ngModel)]="filtro.productoId" (ngModelChange)="buscar()">
         <option [ngValue]="null">Todos</option>
         @for (p of materiales(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }}</option> }
@@ -33,7 +33,7 @@
   @if (error()) { <div class="alert alert-danger margen">{{ error() }}</div> }
   <div class="table-responsive">
     <table class="tabla-suave">
-      <thead><tr><th><app-orden campo="fecha" primero="desc" [orden]="orden()" (cambiar)="orden.set($event)">Fecha</app-orden></th><th><app-orden campo="material" [orden]="orden()" (cambiar)="orden.set($event)">Material</app-orden></th><th><app-orden campo="motivo" [orden]="orden()" (cambiar)="orden.set($event)">Motivo</app-orden></th><th class="text-end"><app-orden campo="movimiento" primero="desc" [orden]="orden()" (cambiar)="orden.set($event)">Movimiento</app-orden></th>
+      <thead><tr><th><app-orden campo="fecha" primero="desc" [orden]="orden()" (cambiar)="orden.set($event)">Fecha</app-orden></th><th><app-orden campo="material" [orden]="orden()" (cambiar)="orden.set($event)">Producto con stock</app-orden></th><th><app-orden campo="motivo" [orden]="orden()" (cambiar)="orden.set($event)">Motivo</app-orden></th><th class="text-end"><app-orden campo="movimiento" primero="desc" [orden]="orden()" (cambiar)="orden.set($event)">Movimiento</app-orden></th>
         <th class="text-end"><app-orden campo="stock" [orden]="orden()" (cambiar)="orden.set($event)">Stock</app-orden></th><th>Observación</th><th><app-orden campo="registro" [orden]="orden()" (cambiar)="orden.set($event)">Registró</app-orden></th></tr></thead>
       <tbody>
         @for (a of ajustesVisibles(); track a.id) {
@@ -65,7 +65,7 @@
         : 'Una entrada o salida que no es compra, venta ni orden de trabajo.' }}</p>
 
       <div class="campos">
-        <div class="ancho"><label class="form-label" for="nProd">Material</label>
+        <div class="ancho"><label class="form-label" for="nProd">Producto con stock</label>
           <select appBuscable="Producto" id="nProd" class="form-select" name="producto" [(ngModel)]="nuevo.productoId">
             <option [ngValue]="null">— Elija —</option>
             @for (p of materiales(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }} (stock {{ p.stockActual ?? 0 }})</option> }

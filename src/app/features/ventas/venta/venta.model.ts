@@ -57,6 +57,7 @@ export interface VentaResponse {
 
 /** Filtros opcionales del reporte (GET /ventas). Fechas en formato yyyy-MM-dd. */
 export interface FiltroVentas {
+  datos?: 'TODOS' | 'SIN_MARCA' | 'PRUEBA';
   estado?: EstadoVenta | '';
   desde?: string;
   hasta?: string;

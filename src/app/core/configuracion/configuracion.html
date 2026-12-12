@@ -11,7 +11,7 @@
     <section class="tarjeta">
       <div class="titulo-con-icono">
         <span class="icono-caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.clientes" /></svg></span>
-        <div><h2>Mi cuenta</h2><p>Datos de su usuario en Keycloak</p></div>
+        <div><h2>Mi cuenta</h2><p>Datos de tu cuenta de acceso</p></div>
       </div>
       <div class="cuenta">
         <span class="avatar-cuenta" aria-hidden="true">{{ iniciales(u.nombre || u.username) }}</span>
@@ -105,8 +105,8 @@
         <a class="btn btn-primary" routerLink="/configuracion/permisos">Usuarios y permisos</a>
         <a class="btn btn-secondary" routerLink="/configuracion/historial">Historial de cambios</a>
       </div>
-      <p class="muted nota-keycloak">Las cuentas y contraseñas viven en Keycloak (SGE-JD nunca guarda contraseñas). Para crear un
-        asistente nuevo, hágalo en la <a [href]="urlAdministracion" target="_blank" rel="noopener">consola de Keycloak</a> con el rol ASISTENTE.</p>
+      <p class="muted nota-keycloak">Las cuentas y contraseñas se administran por separado. Para crear un
+        asistente nuevo, entra a la <a [href]="urlAdministracion" target="_blank" rel="noopener">administración de cuentas</a> y asigna el rol Asistente.</p>
     </section>
 
     <!-- Topes de descuento: solo el administrador los cambia -->
@@ -186,6 +186,12 @@
       @if (errorEmpresa()) { <div class="alert alert-danger" role="alert" style="margin-top:12px;">{{ errorEmpresa() }}</div> }
     </section>
   }
+
+  <section class="tarjeta">
+    <h2>Catálogo para clientes</h2>
+    <p><span class="badge" [class.badge-success]="catalogoPublico()">{{ catalogoPublico() ? 'Activado' : 'Desactivado' }}</span></p>
+    <p class="muted">{{ catalogoPublico() ? 'Solo se muestran los productos que marques para publicar. Los registros con marca de prueba no se publican.' : 'Los productos y precios se usan dentro de SGE-JD. No se publican para clientes.' }}</p>
+  </section>
 
   <!-- Ayuda -->
   <section class="tarjeta">

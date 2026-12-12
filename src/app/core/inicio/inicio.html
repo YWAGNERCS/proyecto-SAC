@@ -55,7 +55,7 @@
       <span class="destacada-etiqueta">{{ ventasPeriodo().cantidad }} {{ ventasPeriodo().cantidad === 1 ? 'venta' : 'ventas' }}</span>
       <strong class="cifra cifra-destacada">S/ {{ partes(ventasPeriodo().total).entero }}<span>{{ partes(ventasPeriodo().total).decimales }}</span></strong>
       <div class="destacada-fila destacada-pie">
-        <span>Ticket promedio S/ {{ ventasPeriodo().ticket | number: '1.0-0' }}</span>
+        <span>Promedio por venta S/ {{ ventasPeriodo().ticket | number: '1.0-0' }}</span>
         @if (variacion(ventasPeriodo().variacion); as v) { <span class="destacada-variacion">{{ v }} vs. periodo anterior</span> }
       </div>
     </div>

@@ -179,7 +179,7 @@ export class AuthService {
     // El verifier es de un solo uso: si el canje falla, se reinicia el login con uno nuevo
     sessionStorage.removeItem(CLAVE_CODE_VERIFIER);
     if (!respuesta.ok) {
-      throw new Error('Keycloak no aceptó el código de autorización.');
+      throw new Error('No se pudo validar el inicio de sesión. Intenta ingresar nuevamente.');
     }
     this.guardarSesion(await respuesta.json());
   }

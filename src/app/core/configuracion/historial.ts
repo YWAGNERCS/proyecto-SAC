@@ -98,7 +98,7 @@ export class HistorialComponent {
         this.cargando.set(false);
       },
       error: (err) => {
-        this.error.set(err.error?.message ?? 'No se pudieron consultar los inicios de sesión en Keycloak.');
+        this.error.set(err.error?.message ?? 'No se pudieron consultar los inicios de sesión.');
         this.cargando.set(false);
       },
     });

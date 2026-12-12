@@ -45,5 +45,8 @@ jobs:
       - name: Compilación de producción
         run: npm run build:prod
 
+      - name: Compilación preparada para HTTPS
+        run: npm run build:nube
+
       - name: Pruebas
         run: npx ng test --watch=false

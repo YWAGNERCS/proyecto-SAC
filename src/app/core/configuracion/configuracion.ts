@@ -1,3 +1,4 @@
+import { ProductoService } from '../../features/catalogo/producto/producto-service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { TasasDetraccionComponent } from './tasas-detraccion';
 import { RouterLink } from '@angular/router';
@@ -28,6 +29,7 @@ export class ConfiguracionComponent {
   readonly auth = inject(AuthService);
   readonly preferencias = inject(PreferenciasService);
   readonly iconos = ICONOS;
+  readonly catalogoPublico = signal(false);
   readonly iniciales = iniciales;
 
   /** Permisos que el dueño le delegó a este usuario, en palabras. */
@@ -59,6 +61,7 @@ export class ConfiguracionComponent {
   readonly urlManual = 'https://ywagnercs.github.io/proyecto-SAC/manual/';
 
   private readonly descuentoService = inject(DescuentoService);
+  private readonly productosService = inject(ProductoService);
 
   // -- Topes de descuento: solo los cambia el administrador (Lisandro), no se delegan --
   readonly topes = signal<TopesDescuento | null>(null);
@@ -77,6 +80,7 @@ export class ConfiguracionComponent {
   readonly errorEmpresa = signal('');
 
   constructor() {
+    this.productosService.estadoCatalogoPublico().subscribe({next: c => this.catalogoPublico.set(c.habilitado), error: () => {}});
     this.descuentoService.tope().subscribe({ next: (t) => this.tope.set(t) });
     if (this.auth.tieneRol('ADMIN')) {
       this.cargarTopes();

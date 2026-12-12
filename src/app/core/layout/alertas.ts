@@ -104,7 +104,7 @@ export class AlertasComponent implements OnInit {
       }
       const stockBajo = r.productos.filter((p) => controlaStock(p) && (p.stockActual ?? 0) <= (p.stockMinimo ?? 0));
       if (stockBajo.length) {
-        lista.push({ nivel: 'media', titulo: plural(stockBajo.length, 'material con stock bajo', 'materiales con stock bajo'),
+        lista.push({ nivel: 'media', titulo: plural(stockBajo.length, 'producto con stock bajo', 'productos con stock bajo'),
           detalle: stockBajo.slice(0, 2).map((p) => p.nombre).join(', ') + (stockBajo.length > 2 ? '…' : ''), ruta: '/catalogo/productos' });
       }
       const porVencer = r.proformas.filter((p) => {

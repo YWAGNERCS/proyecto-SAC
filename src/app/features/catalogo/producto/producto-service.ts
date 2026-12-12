@@ -10,6 +10,10 @@ export class ProductoService {
   private readonly api = inject(ApiService);
   private readonly resource = '/v1/admin/productos';
 
+  estadoCatalogoPublico() {
+    return this.http.get<{habilitado:boolean}>(this.api.buildUrl('/v1/publico/catalogo/estado'));
+  }
+
   /** Todos los productos; con categoriaId, solo los de esa categoría (filtro en el backend). */
   listar(categoriaId?: number | null): Observable<Producto[]> {
     let params = new HttpParams();

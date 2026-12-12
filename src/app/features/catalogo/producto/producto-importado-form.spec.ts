@@ -11,7 +11,7 @@ describe('Editar un producto importado', () => {
     const actualizar = vi.fn().mockReturnValue(new Subject());
     TestBed.configureTestingModule({ providers: [provideRouter([]),
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '5' }) } } },
-      { provide: ProductoService, useValue: { actualizar, obtener: () => of({
+      { provide: ProductoService, useValue: { actualizar, estadoCatalogoPublico: () => of({habilitado:false}), obtener: () => of({
         id: 5, nombre: 'Equipo importado', categoriaId: 1, areaId: 2, tipoProducto: 'EQUIPO',
         sector: 'VENTILACION_FORZADA', moneda: 'DOLARES', costoPendiente: true, margenPorcentaje: 0,
         precioVentaFijo: 123.45, precioVenta: 123.45, stockActual: 0, stockMinimo: 0, visibleEnCatalogo: true,
