@@ -22,15 +22,15 @@ class PlantillaCorreoRecordatorioTest {
     }
     @Test void distingueDineroYConstanciaYConservaElTextoRevisado() {
         String html=plantilla("").generar(borrador("SOLES","1360","106"),"Hola.\nEste mensaje fue revisado por Lucy.");
-        assertThat(html).contains("S/ 1,360.00","S/ 106.00","PAGO PENDIENTE A JD","Constancia por acreditar",
+        assertThat(html).contains("S/ 1,360.00","S/ 106.00","Saldo pendiente de pago a JD","Constancia por acreditar",
                 "F001-00000035","10/12/2026","Hola.<br>Este mensaje fue revisado por Lucy.","cid:logo");
         assertThat(html).doesNotContain("href=\"mailto:","{{titulo}}");
     }
     @Test void noPidePagarNuevamenteSiSoloFaltaLaConstancia() {
         String html=plantilla("").generar(borrador("SOLES","0","194"),"Solo falta su constancia.");
-        assertThat(html).contains("Nos falta su constancia","CONSTANCIA POR ACREDITAR","S/ 194.00","Pago a JD cubierto",
+        assertThat(html).contains("Solicitud de constancia","Constancia por acreditar","Saldo pendiente de pago a JD","S/ 0.00","S/ 194.00","Pago a JD cubierto",
                 "No necesita volver a pagar el importe ya cubierto.");
-        assertThat(html).doesNotContain("PAGO PENDIENTE A JD","¿Ya realizó el pago?");
+        assertThat(html).doesNotContain("¿Ya realizó el pago?");
     }
     @Test void escapaTextoYNoInterpretaMarcadoresDelUsuario() {
         var base=borrador("SOLES","100","0");
@@ -42,7 +42,7 @@ class PlantillaCorreoRecordatorioTest {
     }
     @Test void permiteContactoSoloSiEsUnaDireccionOficialValida() {
         var b=borrador("SOLES","100","0");
-        assertThat(plantilla("cobranza@example.com").generar(b,"Hola")).contains("href=\"mailto:cobranza@example.com\"","Contactar a JD");
+        assertThat(plantilla("cobranza@example.com").generar(b,"Hola")).contains("href=\"mailto:cobranza@example.com\"","Contacto:");
         for(String invalido:new String[]{"","prueba@empresa.test","x\" onclick=\"alert(1)@example.com"}) {
             assertThat(plantilla(invalido).generar(b,"Hola")).doesNotContain("href=\"mailto:","onclick=");
         }
