@@ -57,6 +57,28 @@ BEGIN
               WHERE owner = 'JDREFRIGERACION' AND table_name IN ('CONFIGURACION_EMPRESA', 'RESERVAS_AGENDA')) LOOP
         conceder('SELECT, INSERT, UPDATE', sys.odcivarchar2list(t.table_name), 'rol_sgejd_operacion');
     END LOOP;
+    -- Tablas incorporadas después del esquema BD2 original. Compatibilidad con
+    -- bases antiguas: conceder solo sobre las que ya existen, sin privilegios DDL.
+    FOR t IN (SELECT table_name FROM all_tables WHERE owner = 'JDREFRIGERACION'
+              AND table_name = 'AREAS_PRODUCTO') LOOP
+        conceder('SELECT, INSERT, UPDATE, DELETE', sys.odcivarchar2list(t.table_name), 'rol_sgejd_maestros');
+    END LOOP;
+    FOR t IN (SELECT table_name FROM all_tables WHERE owner = 'JDREFRIGERACION'
+              AND table_name IN ('TASAS_DETRACCION', 'RECORDATORIOS_COBRANZA', 'RECORDATORIOS_SERVICIO',
+                                 'REVISION_DOCUMENTO_MENSUAL', 'SALDO_ANTERIOR_MENSUAL')) LOOP
+        conceder('SELECT, INSERT, UPDATE', sys.odcivarchar2list(t.table_name), 'rol_sgejd_operacion');
+    END LOOP;
+    -- Colecciones reemplazables por Hibernate: requieren borrar sus propias
+    -- filas; esto no autoriza borrar ventas ni comprobantes.
+    FOR t IN (SELECT table_name FROM all_tables WHERE owner = 'JDREFRIGERACION'
+              AND table_name IN ('CUOTAS_VENTA', 'LINEAS_NOTA_CREDITO', 'COMPROBANTE_CUOTAS_EMISION')) LOOP
+        conceder('SELECT, INSERT, UPDATE, DELETE', sys.odcivarchar2list(t.table_name), 'rol_sgejd_operacion');
+    END LOOP;
+    FOR t IN (SELECT table_name FROM all_tables WHERE owner = 'JDREFRIGERACION'
+              AND table_name IN ('AREAS_PRODUCTO', 'TASAS_DETRACCION', 'CUOTAS_VENTA', 'LINEAS_NOTA_CREDITO',
+                                 'COMPROBANTE_CUOTAS_EMISION', 'REVISION_DOCUMENTO_MENSUAL', 'SALDO_ANTERIOR_MENSUAL')) LOOP
+        conceder('SELECT', sys.odcivarchar2list(t.table_name), 'rol_sgejd_consulta');
+    END LOOP;
     ejecutar('GRANT EXECUTE ON jdrefrigeracion.sp_registrar_venta TO rol_sgejd_operacion');
     ejecutar('GRANT EXECUTE ON jdrefrigeracion.fn_total_venta TO rol_sgejd_operacion');
     conceder('SELECT',

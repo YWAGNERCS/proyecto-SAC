@@ -40,9 +40,9 @@ Todos los puertos escuchan solo en `127.0.0.1`.
 
 Ver [4300 con datos nuevos](4300_INICIO_LIMPIO.md). La selección de volúmenes
 nuevos conserva los anteriores y no copia operaciones, celulares ni sesiones
-de 4200. El acceso por correo está preparado para ese entorno; los correos reales
-se configurarán al preparar la nube. La activación del entorno limpio sigue
-pendiente tras el bloqueo de la revisión automática.
+de 4200. El entorno limpio fue activado y comprobado el 12/12/2026, con los
+volúmenes anteriores conservados. El acceso por correo está preparado; los
+correos reales y SMTP se configurarán al preparar la nube.
 
 ## Pasos (PowerShell, desde `bomerp-backend`)
 

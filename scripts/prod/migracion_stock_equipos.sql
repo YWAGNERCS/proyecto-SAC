@@ -1,7 +1,21 @@
--- Conserva el modo de trabajo de todos los productos existentes.
-DECLARE n NUMBER;
+-- Oracle 23: coincide con Boolean en Producto. No cambia valores de productos.
+WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+DECLARE n NUMBER; tipo VARCHAR2(30);
 BEGIN
   SELECT COUNT(*) INTO n FROM USER_TAB_COLUMNS WHERE TABLE_NAME='PRODUCTOS' AND COLUMN_NAME='CONTROL_STOCK';
-  IF n=0 THEN EXECUTE IMMEDIATE 'ALTER TABLE PRODUCTOS ADD (CONTROL_STOCK NUMBER(1))'; END IF;
+  IF n=0 THEN
+    EXECUTE IMMEDIATE 'ALTER TABLE PRODUCTOS ADD (CONTROL_STOCK BOOLEAN)';
+  ELSE
+    SELECT data_type INTO tipo FROM user_tab_columns WHERE table_name='PRODUCTOS' AND column_name='CONTROL_STOCK';
+    IF tipo='NUMBER' THEN
+      EXECUTE IMMEDIATE 'SELECT COUNT(*) FROM PRODUCTOS WHERE CONTROL_STOCK IS NOT NULL' INTO n;
+      IF n>0 THEN
+        RAISE_APPLICATION_ERROR(-20043,'CONTROL_STOCK antiguo contiene datos: requiere conversión revisada con respaldo; no se modifica automáticamente.');
+      END IF;
+      EXECUTE IMMEDIATE 'ALTER TABLE PRODUCTOS MODIFY (CONTROL_STOCK BOOLEAN)';
+    ELSIF tipo!='BOOLEAN' THEN
+      RAISE_APPLICATION_ERROR(-20043,'Tipo de CONTROL_STOCK no compatible; revisar antes de iniciar.');
+    END IF;
+  END IF;
 END;
 /

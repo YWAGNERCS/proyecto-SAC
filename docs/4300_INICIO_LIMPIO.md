@@ -26,14 +26,42 @@ recuperación ni sesiones de 4200.
   del usuario. Hasta entonces el correo no aparece como alternativa operativa;
   no se copian los correos compartidos de pruebas.
 
-## Activación pendiente de aprobación
+## Instalación nueva comprobada el 12/12/2026
 
-La revisión automática bloqueó la primera acción porque agrupaba el copiado de
-secretos SMTP, el apagado de 4200 y el arranque de producción. No se ejecutó:
-`.env.prod`, los volúmenes y los servicios de producción se conservaron.
-La alternativa prevista no copia credenciales SMTP y mantiene los datos viejos.
+Con la autorización del usuario se activó la alternativa de volúmenes separados,
+sin copiar secretos SMTP ni datos de 4200. La instalación anterior se conserva
+en sus volúmenes originales. La selección nueva quedó guardada en `.env.prod`.
 
-Después de autorizar el cambio de entorno:
+- Oracle usa `sge-jd-prod-inicial-20261212-oracle`.
+- La identidad usa los volúmenes `sge-jd-prod-inicial-20261212-keycloak` y
+  `sge-jd-prod-inicial-20261212-identidad`.
+- El backend arranca como JD_APP con `ddl-auto=validate`, sin permisos DDL.
+- Las API devolvieron cero clientes, productos, categorías, proformas, ventas,
+  compras, órdenes, contratos, equipos, mantenimientos y cobros. El cierre mensual
+  no contiene operaciones. Las cuatro áreas estándar son parámetros iniciales.
+- Solo hay dos cuentas personales: Lisandro (ADMIN) y Lucy (ASISTENTE). Deben
+  cambiar la contraseña inicial y configurar OTP y recuperación. Ninguna tiene
+  celular, recuperación inscrita ni sesiones antiguas. No se copió un correo de prueba.
+- No hay clientes de contraseña directa o flujo implícito habilitados. Las
+  identidades técnicas temporales de la comprobación se eliminaron.
+- 4300 respondió HTTP 200 con CSP y el backend reportó UP. No se crearon ventas
+  ni se enviaron mensajes o comprobantes en este entorno.
+
+El usuario pidió que los correos definitivos se configuren al preparar la nube:
+el SMTP y esos correos siguen pendientes. Esto no es un despliegue público con HTTPS.
+
+Durante la comprobación se corrigieron tres problemas de instalación: lectura
+indebida de DBA_ROLES desde una migración del propietario, permisos que faltaban
+para tablas nuevas y CONTROL_STOCK definido como NUMBER en lugar de BOOLEAN.
+La conversión automática de esa columna solo se permite si no contiene valores;
+con valores antiguos se detiene y exige una conversión revisada con respaldo.
+
+El esquema inicial completo y las migraciones repetibles se verificaron en un
+usuario Oracle temporal independiente, sin privilegios DBA. También se comprobó
+que la conversión de stock rechace datos antiguos sin cambiarlos. El usuario
+temporal se eliminó después de la prueba.
+
+## Repetir la preparación en otra instalación vacía
 
 1. Detener 4200 para no mantener dos Oracle en la laptop.
 2. Aplicar `preparar_base_nueva.py --aplicar`. Comprobar que los tres volúmenes
@@ -60,3 +88,14 @@ Después de autorizar el cambio de entorno:
 Una vez operativo, los nombres elegidos se conservan en `.env.prod`: los
 siguientes arranques usan los mismos datos. Un arranque normal no debe borrar,
 reiniciar contadores ni generar volúmenes nuevos cada vez.
+
+Para comprobar los scripts sin usar tablas de negocio:
+
+```powershell
+python scripts/tests/probar_instalacion_nueva.py --contenedor sge-jd-oracle-prod
+```
+
+La prueba crea únicamente `SGEJD_VALIDACION_INSTALACION` después de verificar
+que no existe, ejecuta allí el esquema y lo elimina al terminar. Si ya existe,
+se detiene sin tocarlo. Los registros de la prueba quedan en
+`target/verificacion-instalacion` y no contienen contraseñas.
