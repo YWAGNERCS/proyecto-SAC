@@ -425,7 +425,7 @@ class FlujoHttpAisladoTest {
         var captor=org.mockito.ArgumentCaptor.forClass(com.bomerp.notificaciones.notificacion.service.NotificadorCorreo.MensajeCorreo.class);
         org.mockito.Mockito.verify(correo,org.mockito.Mockito.times(1)).enviarConAdjuntos(captor.capture());
         assertThat(captor.getValue().html()).contains("&lt;script&gt;").doesNotContain("<script>");
-        assertThat(captor.getValue().html()).contains("cid:logo","PAGO PENDIENTE A JD","Mensaje editado por Lucy:");
+        assertThat(captor.getValue().html()).contains("cid:logo","Saldo pendiente de pago a JD","Mensaje editado por Lucy:");
         assertThat(captor.getValue().asunto()).isEqualTo("Recordatorio revisado");
         datos.put("mensaje","Cambió el mensaje después del intento");
         enviar("POST",ruta,mapper.writeValueAsString(datos),"ADMIN").andExpect(status().isConflict());
