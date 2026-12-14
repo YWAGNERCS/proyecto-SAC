@@ -154,6 +154,9 @@
           <input id="whatsappEmpresa" name="whatsappEmpresa" type="text" class="form-control"
                  placeholder="Ej. 912345678" [(ngModel)]="whatsappEmpresa" [disabled]="guardandoEmpresa()">
           <small class="muted" style="display:block;margin-top:4px;">A este número se abrirá el chat de WhatsApp al hacer clic en el botón del correo.</small>
+          @if (whatsappEmpresa.replaceAll(' ', '').replaceAll('+', '') === '900000000' || whatsappEmpresa.replaceAll(' ', '').replaceAll('+', '') === '51900000000') {
+            <small class="texto-aviso" style="display:block;margin-top:8px;">Número de ejemplo para pruebas. Cámbialo por el WhatsApp de JD antes de enviar cotizaciones a clientes.</small>
+          }
         </div>
         <button type="submit" class="btn btn-primary" [disabled]="guardandoEmpresa() || !configEmpresa()" [class.en-proceso]="guardandoEmpresa()" [attr.aria-busy]="guardandoEmpresa()">
           {{ guardandoEmpresa() ? 'Guardando' : 'Guardar WhatsApp' }}
