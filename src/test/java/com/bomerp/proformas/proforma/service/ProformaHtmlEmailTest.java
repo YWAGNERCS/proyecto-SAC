@@ -47,11 +47,11 @@ class ProformaHtmlEmailTest {
 
         String html = servicio.generarHtmlProforma(proforma);
 
-        assertThat(html).contains("Coordinar aprobación por WhatsApp &gt;");
+        assertThat(html).contains("Responder por WhatsApp", "puede responder a este correo o escribirnos por WhatsApp");
         assertThat(html).contains("cid:whatsapp");
         assertThat(html).contains("https://wa.me/51912345678");
         assertThat(html).contains("background-color: #25D366");
-        assertThat(html).contains("cotizaci%C3%B3n%20N%C2%B0%20105");
+        assertThat(html).contains("Hola%2C%20quiero%20aceptar%20la%20cotizaci%C3%B3n%20N.%C2%BA%20105.");
         assertThat(html).contains("Clinica%20Javier%20Prado");
         assertThat(html).contains("Equipo cotizado","Alcance pactado","Compras &lt;prueba&gt;","No incluye piezas","60 % de adelanto");
         assertThat(html).doesNotContain("<prueba>","Compresor Copeland");
@@ -74,5 +74,17 @@ class ProformaHtmlEmailTest {
         cliente.setNombreORazonSocial("Cliente");
         proforma.setCliente(cliente);
         assertThat(servicio.generarHtmlProforma(proforma)).doesNotContain("wa.me", "cid:whatsapp");
+        assertThat(servicio.generarHtmlProforma(proforma)).contains("puede responder a este correo, indicando el número de cotización");
+    }
+
+    @Test
+    void identificaElNumeroDeEjemploYElMensajeSoloAbreUnChat() {
+        var empresa = new EmpresaProperties("JD", "20521632268", "Lima", null, "900000000", null, null);
+        var servicio = new ProformaService(null, null, null, null, null, null, null, null, null, null, empresa);
+        var proforma = new Proforma();proforma.setId(82L);proforma.setMoneda(Proforma.Moneda.SOLES);
+        String html = servicio.generarHtmlProforma(proforma);
+        assertThat(html).contains("https://wa.me/51900000000?text=", "Responder por WhatsApp", "Número de ejemplo para pruebas");
+        assertThat(proforma.getEstado()).isNotEqualTo(Proforma.EstadoProforma.ACEPTADA);
+        assertThat(html).doesNotContain("/aceptar", "onclick=", "<script");
     }
 }

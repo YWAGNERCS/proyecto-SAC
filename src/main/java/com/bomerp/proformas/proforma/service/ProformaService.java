@@ -391,12 +391,19 @@ public class ProformaService {
         sb.append("<tr><td style='color: #ffffff; font-weight: bold; font-size: 18px; padding: 10px 0;'>Total de la cotización</td><td style='text-align: right; color: #ffffff; font-weight: bold; font-size: 18px;'>").append(proforma.getMoneda()).append(" ").append(proforma.calcularTotal()).append("</td></tr>");
         sb.append("</table>");
         
-        String enlaceWhatsApp = construirEnlaceWhatsApp(proforma);
+        String telefonoWhatsApp = whatsappEmpresa();
+        String enlaceWhatsApp = construirEnlaceWhatsApp(proforma, telefonoWhatsApp);
         sb.append("<div style='margin-top: 40px; background-color: #2b2b2b; padding: 20px; border-radius: 8px; border: 1px solid #444;'>");
         sb.append("<h4 style='color: #ffffff; margin-top: 0;'>Aprobación</h4>");
-        sb.append("<p style='color: #cccccc; font-size: 14px;'>Para aceptar esta cotización, puede responder a este correo.</p>");
+        sb.append("<p style='color: #cccccc; font-size: 14px;'>Para aceptar esta cotización, puede responder a este correo");
+        if (enlaceWhatsApp != null) sb.append(" o escribirnos por WhatsApp");
+        sb.append(", indicando el número de cotización.</p>");
         if (enlaceWhatsApp != null) {
-            sb.append("<a href='").append(enlaceWhatsApp).append("' target='_blank' rel='noopener noreferrer' style='display: inline-block; background-color: #25D366; color: #ffffff; text-decoration: none; padding: 12px 22px; border-radius: 6px; font-weight: bold; font-size: 15px; margin-top: 10px;'><img src='cid:whatsapp' alt='WhatsApp' width='20' height='20' style='vertical-align: middle; margin-right: 8px; border: 0;' />Coordinar aprobación por WhatsApp &gt;</a>");
+            sb.append("<a href='").append(enlaceWhatsApp).append("' target='_blank' rel='noopener noreferrer' style='display: inline-block; background-color: #25D366; color: #ffffff; text-decoration: none; padding: 12px 22px; border-radius: 6px; font-weight: bold; font-size: 15px; margin-top: 10px;'><img src='cid:whatsapp' alt='' width='20' height='20' style='vertical-align: middle; margin-right: 8px; border: 0;' />Responder por WhatsApp</a>");
+            String numero = telefonoWhatsApp.replaceAll("\\D", "");
+            if (numero.equals("900000000") || numero.equals("51900000000")) {
+                sb.append("<p style='color: #cccccc; font-size: 12px;'>Número de ejemplo para pruebas. No es el WhatsApp oficial de JD.</p>");
+            }
         }
         sb.append("</div>");
         
@@ -406,18 +413,25 @@ public class ProformaService {
     }
 
     String construirEnlaceWhatsApp(Proforma proforma) {
-        String tel = (configuracionEmpresaService != null)
+        return construirEnlaceWhatsApp(proforma, whatsappEmpresa());
+    }
+
+    private String whatsappEmpresa() {
+        return (configuracionEmpresaService != null)
                 ? configuracionEmpresaService.obtener().whatsapp()
                 : (empresa != null ? empresa.telefono() : null);
+    }
+
+    private String construirEnlaceWhatsApp(Proforma proforma, String tel) {
         if (tel == null || tel.isBlank()) return null;
         String digitos = tel.replaceAll("\\D", "");
         if (digitos.isBlank()) return null;
         String numero = digitos.length() == 9 ? "51" + digitos : digitos;
         String clienteNombre = (proforma.getCliente() != null && proforma.getCliente().getNombreORazonSocial() != null)
                 ? proforma.getCliente().getNombreORazonSocial() : "";
-        String mensaje = "Hola, deseo coordinar la aprobación de la cotización N° " + proforma.getId()
-                + (clienteNombre.isBlank() ? "" : " (" + clienteNombre + ")")
-                + " por un total de " + proforma.getMoneda() + " " + proforma.calcularTotal() + ".";
+        String mensaje = "Hola, quiero aceptar la cotización N.º " + proforma.getId() + "."
+                + (clienteNombre.isBlank() ? "" : " Soy " + clienteNombre + ".")
+                + " Total: " + proforma.getMoneda() + " " + proforma.calcularTotal() + ".";
         return "https://wa.me/" + numero + "?text="
                 + java.net.URLEncoder.encode(mensaje, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
     }
