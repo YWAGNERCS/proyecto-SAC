@@ -1,3 +1,5 @@
+import { TarjetaMovilComponent } from '../../../core/layout/tarjeta-movil';
+import { OrdenMovilComponent } from '../../../core/layout/orden-movil';
 import { FiltroDatos, esDatoPrueba, incluyeDatos } from '../../../core/datos/datos-prueba';
 import { Component, OnInit, signal, inject, computed } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -19,7 +21,7 @@ const CAMPOS_ORDEN: CamposOrden<Cliente> = {
 @Component({
   selector: 'app-cliente-list',
   standalone: true,
-  imports: [CommonModule, RouterLink, OrdenComponent],
+  imports: [TarjetaMovilComponent, OrdenMovilComponent,CommonModule, RouterLink, OrdenComponent],
   templateUrl: './cliente-list.html',
   styleUrl: './cliente-list.css',
 })

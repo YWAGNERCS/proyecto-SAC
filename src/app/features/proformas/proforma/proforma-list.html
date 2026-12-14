@@ -1,4 +1,4 @@
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3 cabecera-adaptable">
   <div>
     <h2 class="mb-0" style="font-weight: 700;">Cotizaciones</h2>
     <p style="color: var(--text-muted); margin: 4px 0 0 0; font-size: 0.9rem;">
@@ -26,7 +26,25 @@
 }
 
 <div class="card">
-  <div class="table-responsive">
+
+  <app-orden-movil [orden]="orden()" (cambiar)="ordenar($event)" [opciones]="[{campo:'id',texto:'Cotización'},{campo:'cliente',texto:'Cliente'},{campo:'fecha',texto:'Fecha'},{campo:'estado',texto:'Estado'},{campo:'total',texto:'Total'}]" />
+  <div class="lista-tarjetas-movil" aria-label="Cotizaciones en celular">
+    @for (c of proformas(); track c.id) {
+      <app-tarjeta-movil [titulo]="c.clienteNombre || c.cliente?.nombreORazonSocial || 'Cliente #' + c.id" [referencia]="'Cotización #' + c.id" [fecha]="c.fechaEmision" [tieneAcciones]="c.estado === 'PENDIENTE' || c.estado === 'ACEPTADA' || (c.estado === 'CONVERTIDA' && !!c.ventaId)">
+        <span movil-importe>{{ c.total | currency: (c.moneda === 'SOLES' ? 'PEN ' : 'USD ') }}</span>
+        <div movil-estado class="estados-movil"><app-estado grupo="proforma" [valor]="c.estado" /></div>
+        <div movil-detalle><h3 class="titulo-detalle-movil">Correo al cliente</h3>
+              @let envio = estadoCorreo(c,correoEnCurso()===c.id);
+              <span class="badge" [class]="envio.clase" [title]="envio.detalle">{{envio.texto}}</span>
+              @if(c.ultimoIntentoCorreo){<small class="muted" style="display:block">Último intento: {{c.ultimoIntentoCorreo | date:'dd/MM/yyyy HH:mm'}}</small>}
+              @if(c.ultimoDestinatarioCorreo){<small class="muted" style="display:block;overflow-wrap:anywhere">A: {{c.ultimoDestinatarioCorreo}}</small>}
+            </div>
+        <button movil-principal type="button" class="btn btn-sm btn-secondary" (click)="verPdf(c.id)">Ver PDF</button>
+        <div movil-acciones class="acciones-tarjeta-movil"><ng-container *ngTemplateOutlet="accionesCotizacion; context: { $implicit: c, compacto: true }" /></div>
+      </app-tarjeta-movil>
+    } @empty { <p class="vacio">No se encontraron cotizaciones registradas.</p> }
+  </div>
+  <div class="table-responsive tabla-solo-escritorio">
     <table class="table">
       <thead>
         <tr>
@@ -69,33 +87,7 @@
             <td style="text-align: right; font-weight: 700; color: var(--text-main);">
               {{ c.total | currency: (c.moneda === 'SOLES' ? 'PEN ' : 'USD ') }}
             </td>
-            <td class="text-center">
-              <div class="d-flex justify-content-center gap-1" style="flex-wrap: wrap; gap: 4px;">
-                <button class="btn btn-sm btn-outline-secondary" (click)="verPdf(c.id)" title="Ver el PDF de la cotización (el mismo que se adjunta al correo)">PDF</button>
-                @if (c.estado === 'PENDIENTE') {
-                  <button class="btn btn-sm btn-secondary" (click)="enviar(c)" [disabled]="accionEnCurso() !== null || correoEnCurso() !== null" [title]="c.enviadoCorreo ? 'Volver a enviar la cotización por correo' : 'Enviar la cotización por correo'" [class.en-proceso]="correoEnCurso()===c.id" [attr.aria-busy]="correoEnCurso()===c.id">
-                    <app-icono nombre="enviar" [tamano]="14" /> {{ correoEnCurso()===c.id ? 'Enviando' : (c.enviadoCorreo ? 'Reenviar por correo' : 'Enviar por correo') }}
-                  </button>
-                  <button class="btn btn-sm btn-primary" (click)="aceptar(c.id)" [disabled]="accionEnCurso() === c.id" title="Marcar como aceptada" aria-label="Aceptar">
-                    <app-icono nombre="aceptar" [tamano]="14" /> Aceptar
-                  </button>
-                  <button class="btn btn-sm btn-outline-secondary" (click)="rechazar(c)" [disabled]="accionEnCurso() === c.id" title="Marcar como rechazada" aria-label="Rechazar">
-                    <app-icono nombre="rechazar" [tamano]="14" /> Rechazar
-                  </button>
-                }
-                @if (c.estado === 'CONVERTIDA' && c.ventaId) {
-                  <a [routerLink]="['/ventas',c.ventaId]" class="btn btn-sm btn-outline-secondary" title="Ver el detalle de esta venta">Ver venta #{{ c.ventaId }}</a>
-                }
-                @if (c.estado === 'ACEPTADA') {
-                  <button class="btn btn-sm btn-primary" (click)="abrirConversion(c)" title="Convertir en venta">
-                    <app-icono nombre="ventas" [tamano]="14" /> Convertir en venta
-                  </button>
-                  <button class="btn btn-sm btn-outline-secondary" (click)="rechazar(c)" [disabled]="accionEnCurso() === c.id" title="El cliente se echó atrás: marcar como rechazada" aria-label="Rechazar">
-                    <app-icono nombre="rechazar" [tamano]="14" /> Rechazar
-                  </button>
-                }
-              </div>
-            </td>
+            <td class="text-center"><ng-container *ngTemplateOutlet="accionesCotizacion; context: { $implicit: c }" /></td>
           </tr>
         } @empty {
           <tr>
@@ -114,7 +106,7 @@
 <!-- ── Diálogo: convertir proforma en venta ─────────────── -->
 @if (aConvertir(); as p) {
   <div class="dialogo-fondo" (click)="cerrarConversion()" [attr.inert]="revisionEmision() ? '' : null" [attr.aria-hidden]="revisionEmision() ? 'true' : null">
-    <div class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloConversion" (click)="$event.stopPropagation()">
+    <div class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloConversion" tabindex="-1" appDialogoFoco [bloqueado]="convirtiendo()" (cerrar)="cerrarConversion()" (click)="$event.stopPropagation()">
       <h3 id="tituloConversion" style="margin: 0 0 4px 0; font-weight: 700;">Convertir cotización #{{ p.id }} en venta</h3>
       <p style="color: var(--text-muted); margin: 0 0 16px 0; font-size: 0.9rem;">
         Se guarda la venta y se descuenta el stock. El comprobante se emitirá después, cuando lo confirmes.
@@ -206,3 +198,32 @@
   <app-revision-emision [soloRegistro]="true" [datos]="revision" [ocupado]="convirtiendo()" [error]="errorConversion()" [incierto]="resultadoIncierto()"
     (confirmado)="confirmarEmision()" (cancelado)="cerrarRevision()" />
 }
+
+<ng-template #accionesCotizacion let-c let-compacto="compacto">
+              <div class="d-flex justify-content-center gap-1" style="flex-wrap: wrap; gap: 4px;">
+                @if (!compacto) { <button class="btn btn-sm btn-outline-secondary" (click)="verPdf(c.id)" title="Ver el PDF de la cotización (el mismo que se adjunta al correo)">PDF</button> }
+                @if (c.estado === 'PENDIENTE') {
+                  <button class="btn btn-sm btn-secondary" (click)="enviar(c)" [disabled]="accionEnCurso() !== null || correoEnCurso() !== null" [title]="c.enviadoCorreo ? 'Volver a enviar la cotización por correo' : 'Enviar la cotización por correo'" [class.en-proceso]="correoEnCurso()===c.id" [attr.aria-busy]="correoEnCurso()===c.id">
+                    <app-icono nombre="enviar" [tamano]="14" /> {{ correoEnCurso()===c.id ? 'Enviando' : (c.enviadoCorreo ? 'Reenviar por correo' : 'Enviar por correo') }}
+                  </button>
+                  <button class="btn btn-sm btn-primary" (click)="aceptar(c.id)" [disabled]="accionEnCurso() === c.id" title="Marcar como aceptada" aria-label="Aceptar">
+                    <app-icono nombre="aceptar" [tamano]="14" /> Aceptar
+                  </button>
+                  <button class="btn btn-sm btn-outline-secondary" (click)="rechazar(c)" [disabled]="accionEnCurso() === c.id" title="Marcar como rechazada" aria-label="Rechazar">
+                    <app-icono nombre="rechazar" [tamano]="14" /> Rechazar
+                  </button>
+                }
+                @if (c.estado === 'CONVERTIDA' && c.ventaId) {
+                  <a [routerLink]="['/ventas',c.ventaId]" class="btn btn-sm btn-outline-secondary" title="Ver el detalle de esta venta">Ver venta #{{ c.ventaId }}</a>
+                }
+                @if (c.estado === 'ACEPTADA') {
+                  <button class="btn btn-sm btn-primary" (click)="abrirConversion(c)" title="Convertir en venta">
+                    <app-icono nombre="ventas" [tamano]="14" /> Convertir en venta
+                  </button>
+                  <button class="btn btn-sm btn-outline-secondary" (click)="rechazar(c)" [disabled]="accionEnCurso() === c.id" title="El cliente se echó atrás: marcar como rechazada" aria-label="Rechazar">
+                    <app-icono nombre="rechazar" [tamano]="14" /> Rechazar
+                  </button>
+                }
+              </div>
+
+</ng-template>

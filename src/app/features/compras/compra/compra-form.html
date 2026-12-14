@@ -8,7 +8,7 @@
             <app-icono nombre="alerta" /> {{ errorMessage() }}
         </div>
 
-        <form [formGroup]="form" (ngSubmit)="guardar()">
+        <form [appCambiosSinGuardar]="hayCambiosSinGuardar()" [formGroup]="form" (ngSubmit)="guardar()">
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label class="form-label" for="proveedorSelect">
@@ -104,7 +104,7 @@
                 </div>
             </div>
 
-            <table class="table" *ngIf="detalles.length > 0" style="margin-top: 15px;">
+            <table class="table formulario-tarjetas" *ngIf="detalles.length > 0" style="margin-top: 15px;">
                 <thead>
                     <tr>
                         <th>Producto</th>
@@ -116,17 +116,17 @@
                 </thead>
                 <tbody>
                     <tr *ngFor="let d of detalles.controls; let i = index">
-                        <td>
+                        <td data-label="Producto">
                             <strong>{{ getNombreProducto(d.controls.productoId.value) }}</strong>
                         </td>
-                        <td class="text-center">{{ d.controls.cantidad.value }}</td>
-                        <td style="text-align: right;">
+                        <td data-label="Cantidad" class="text-center">{{ d.controls.cantidad.value }}</td>
+                        <td data-label="Precio con IGV" style="text-align: right;">
                             {{ d.controls.precioUnitarioCompra.value | currency: prefijoMoneda() }}
                         </td>
-                        <td style="text-align: right; font-weight: 600;">
+                        <td data-label="Subtotal" style="text-align: right; font-weight: 600;">
                             {{ d.controls.cantidad.value * d.controls.precioUnitarioCompra.value | currency: prefijoMoneda() }}
                         </td>
-                        <td class="text-center">
+                        <td data-label="Acciones" class="text-center">
                             <button type="button" class="btn btn-sm btn-danger" (click)="eliminarDetalle(i)">
                                 Quitar
                             </button>

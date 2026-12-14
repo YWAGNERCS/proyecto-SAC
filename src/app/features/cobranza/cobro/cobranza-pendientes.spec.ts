@@ -86,6 +86,36 @@ describe('Pago a JD y constancias por acreditar', () => {
 });
 
 describe('Cuotas cubiertas y constancia pendiente', () => {
+  it('en las tarjetas mantiene visible la detracción pendiente y abre su registro, sin pedir otro pago a JD', async () => {
+    const {fixture, pagina} = await preparar();
+    const tarjeta = fixture.nativeElement.querySelector('.lista-celular .movimiento-celular') as HTMLElement;
+    const cabecera = tarjeta.querySelector('header')!;
+    expect(cabecera.textContent).toContain('Cliente de prueba');
+    expect(cabecera.textContent).toContain('354.00');
+    expect(tarjeta.querySelector('.estado-celular')?.textContent).toContain('Detracción pendiente');
+    expect(tarjeta.querySelector('details')?.open).toBe(false);
+    expect(tarjeta.querySelector('details')?.textContent).toContain('Pago a JD cubierto');
+    const pago = Array.from(tarjeta.querySelectorAll('button')).find(b => b.textContent?.includes('Registrar pago a JD'))!;
+    expect(pago.disabled).toBe(true);
+    const abrir = vi.spyOn(pagina, 'abrirCobro').mockImplementation(() => {});
+    Array.from(tarjeta.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Detracción')!.click();
+    expect(abrir).toHaveBeenCalledWith(soloConstancia, true);
+  });
+
+  it('filtra las tarjetas y conserva los montos en dólares y el depósito BN en soles', async () => {
+    const {fixture, pagina} = await preparar([soloConstancia, {...soloConstancia,
+      ventaId: 892, clienteNombre: 'Cliente en dólares', moneda: 'DOLARES',
+      saldo: 118, netoPorCobrar: 103.84, deduccionPendiente: 14.16, montoDetraccionSoles: 52,
+    }]);
+    pagina.busqueda.set('Cliente en dólares');
+    await fixture.whenStable();
+    const tarjetas = fixture.nativeElement.querySelectorAll('.lista-celular .movimiento-celular');
+    expect(tarjetas).toHaveLength(1);
+    expect(tarjetas[0].querySelector('header').textContent).toContain('US$ 118.00');
+    expect(tarjetas[0].querySelector('.desglose-celular').textContent).toContain('US$ 103.84');
+    expect(tarjetas[0].textContent).toContain('Depósito BN del comprobante: S/ 52.00');
+  });
+
   it('explica que la cuota a JD está cubierta y que falta la constancia de la venta', async () => {
     const {fixture} = await preparar();
     const tabla = fixture.nativeElement.querySelector('tbody') as HTMLElement;

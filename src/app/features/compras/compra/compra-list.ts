@@ -1,3 +1,5 @@
+import { TarjetaMovilComponent } from '../../../core/layout/tarjeta-movil';
+import { OrdenMovilComponent } from '../../../core/layout/orden-movil';
 import { fechaVencida } from '../../../core/layout/estado';
 import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
@@ -17,7 +19,7 @@ import { Orden, OrdenComponent, ordenParaServidor } from '../../../core/layout/o
 @Component({
   selector: 'app-compra-list',
   standalone: true,
-  imports: [EstadoEtiquetaComponent,SelectBuscableDirective, PaginadorComponent, OrdenComponent, IconoComponent, CommonModule, RouterLink, FormsModule],
+  imports: [TarjetaMovilComponent, OrdenMovilComponent,EstadoEtiquetaComponent,SelectBuscableDirective, PaginadorComponent, OrdenComponent, IconoComponent, CommonModule, RouterLink, FormsModule],
   templateUrl: './compra-list.html'
 })
 export class CompraListComponent implements OnInit {

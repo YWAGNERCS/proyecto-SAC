@@ -8,7 +8,7 @@
             <app-icono nombre="alerta" /> {{ errorMessage() }}
         </div>
 
-        <form [formGroup]="form" (ngSubmit)="guardar()">
+        <form [appCambiosSinGuardar]="hayCambiosSinGuardar()" [formGroup]="form" (ngSubmit)="guardar()">
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label class="form-label" for="clienteSelect">
@@ -130,7 +130,7 @@
             }
 
 
-            <table class="table" *ngIf="items.length > 0" style="margin-top: 15px;">
+            <table class="table formulario-tarjetas" *ngIf="items.length > 0" style="margin-top: 15px;">
                 <thead>
                     <tr>
                         <th>Producto</th>
@@ -142,7 +142,7 @@
                 </thead>
                 <tbody formArrayName="items">
                     <tr *ngFor="let item of items.controls; let i = index" [formGroupName]="i">
-                        <td>
+                        <td data-label="Producto">
                             <strong>{{ getNombreProducto(item.controls.productoId.value) }}</strong>
                             <details class="linea-comercial">
                                 <summary>Descripción del producto</summary>
@@ -156,8 +156,8 @@
                                 </div>
                             }
                         </td>
-                        <td class="text-center">{{ item.controls.cantidad.value }}</td>
-                        <td class="text-end">
+                        <td data-label="Cantidad" class="text-center">{{ item.controls.cantidad.value }}</td>
+                        <td data-label="Precio unitario" class="text-end">
                             @if (precioLinea(i) !== null) {
                                 {{ simbolo() }} {{ precioLinea(i) | number: '1.2-2' }}
                                 @if (precioEditado(i)) {
@@ -173,13 +173,13 @@
                                 }
                             } @else { <span class="error-text">falta T.C.</span> }
                         </td>
-                        <td class="text-center">
+                        <td data-label="Descuento" class="text-center">
                             <input type="number" class="form-control text-center" min="0" [max]="topeDescuento()" step="0.5"
                                    formControlName="descuentoPorcentaje"
                                    [attr.aria-label]="'Descuento de ' + getNombreProducto(item.controls.productoId.value)"
                                    [class.is-invalid]="item.controls.descuentoPorcentaje.invalid">
                         </td>
-                        <td class="text-center">
+                        <td data-label="Acciones" class="text-center">
                             <button type="button" class="btn btn-sm btn-danger" (click)="eliminarItem(i)">
                                 Quitar
                             </button>
@@ -216,7 +216,7 @@
 }
 
 @if (creandoCliente()) {
-    <div class="dialogo-fondo" (click)="creandoCliente.set(false)">
+    <div class="dialogo-fondo" (click)="cerrarClienteDialogo()">
         <app-cliente-form [enDialogo]="true" (guardado)="clienteCreado($event)" (cancelado)="creandoCliente.set(false)"
                           (click)="$event.stopPropagation()" />
     </div>

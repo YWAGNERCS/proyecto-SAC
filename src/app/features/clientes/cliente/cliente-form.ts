@@ -1,3 +1,5 @@
+import { DialogoFocoDirective } from '../../../core/layout/dialogo-foco';
+import { CambiosSinGuardarDirective, confirmarSalidaConCambios } from '../../../core/layout/cambios-sin-guardar';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -12,10 +14,13 @@ type Tipo = Cliente['tipo'];
 
 @Component({
   selector: 'app-cliente-form',
-  imports: [ IconoComponent, ReactiveFormsModule, RouterLink, SedesClienteComponent],
+  imports: [DialogoFocoDirective,CambiosSinGuardarDirective, IconoComponent, ReactiveFormsModule, RouterLink, SedesClienteComponent],
   templateUrl: './cliente-form.html',
 })
 export class ClienteFormComponent {
+  private formularioGuardado = false;
+  hayCambiosSinGuardar(): boolean { return !this.formularioGuardado && (this.form.dirty); }
+
   /**
    * Dentro de un diálogo (p. ej. "Nuevo cliente" en Nueva venta): al guardar avisa con `guardado`
    * en vez de ir a la lista de clientes, y "Cancelar" avisa con `cancelado`.
@@ -150,6 +155,8 @@ export class ClienteFormComponent {
     this.yaRegistrado.set(null);
   }
 
+  cancelarDialogo(): void { if (!this.loading() && confirmarSalidaConCambios(this.hayCambiosSinGuardar())) this.cancelado.emit(); }
+
   guardar(): void {
     if (this.loading() || this.buscando()) return;
     this.error.set(null);
@@ -172,7 +179,7 @@ export class ClienteFormComponent {
     const peticion = id ? this.clienteService.actualizar(id, cliente) : this.clienteService.crear(cliente);
     this.loading.set(true);
     peticion.subscribe({
-      next: (c) => (this.enDialogo() ? this.guardado.emit(c) : this.router.navigate(['/clientes'])),
+      next: (c) => { this.formularioGuardado = true; this.enDialogo() ? this.guardado.emit(c) : this.router.navigate(['/clientes']); },
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);
         // 400: datos inválidos (documento, correo) · 409: RUC/DNI ya registrado

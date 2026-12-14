@@ -3,7 +3,7 @@
   <a class="btn btn-secondary" routerLink="/servicios/agenda-mantenimientos" >Calendario de visitas</a>
   <a class="btn btn-secondary" routerLink="/servicios/agenda">Agenda de técnicos</a>
 </nav>
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3 cabecera-adaptable">
   <div>
     <h2 class="mb-0" style="font-weight: 700;">Mantenimientos</h2>
     <p style="color: var(--text-muted); margin: 4px 0 0 0; font-size: 0.9rem;">
@@ -67,7 +67,57 @@
 
 <!-- ── Agenda ───────────────────────────────────────────── -->
 <div class="card">
-  <div class="table-responsive">
+
+  <app-orden-movil [orden]="orden()" (cambiar)="orden.set($event)" [opciones]="[{campo:'fecha',texto:'Fecha'},{campo:'cliente',texto:'Cliente'},{campo:'equipos',texto:'Equipos'},{campo:'origen',texto:'Origen'},{campo:'estado',texto:'Estado'}]" />
+  <div class="lista-tarjetas-movil" aria-label="Mantenimientos en celular">
+    @if (loading()) { <p class="vacio" role="status">Cargando…</p> }
+    @for (m of mantenimientosVisibles(); track m.id) {
+      <app-tarjeta-movil [titulo]="m.clienteNombre" [referencia]="'Visita #' + m.id" [fecha]="m.fechaProgramada" [tieneAcciones]="m.estado === 'PENDIENTE'">
+        <div movil-estado class="estados-movil"><app-estado grupo="mantenimiento" [valor]="m.estado" [dias]="m.diasParaFecha" />@if (textoDias(m)) { <span class="badge" [class]="claseDias(m)">{{ textoDias(m) }}</span> }</div>
+        <div movil-detalle>
+              <strong>{{ m.clienteNombre }}</strong>
+              @if (m.sedeNombre) { <div class="muted">Sede {{ m.sedeNombre }}</div> }
+              <div class="contacto">
+                @if (m.clienteTelefono) {
+                  <a [href]="'tel:' + m.clienteTelefono"><app-icono nombre="telefono" [tamano]="14" /> {{ m.clienteTelefono }}</a>
+                  @if (whatsapp(m); as wa) {
+                    <a [href]="wa" target="_blank" rel="noopener">WhatsApp</a>
+                  }
+                } @else {
+                  <span class="muted">Sin teléfono · <a [routerLink]="['/clientes', m.clienteId, 'editar']">completar</a></span>
+                }
+              </div>
+              @if (m.clienteDireccion) { <div class="muted">{{ m.clienteDireccion }}</div> }
+              @if (m.notas) { <div class="notas">{{ m.notas }}</div> }
+            <p>Equipo: {{ m.equipos || 'Sin equipo indicado' }}</p>@if(m.tecnico) { <p>Técnico: {{ m.tecnico }}</p> }@if(m.fechaRealizada) { <p>Realizado: {{ m.fechaRealizada }}</p> }
+          <div>
+              @switch (m.origen) {
+                @case ('EQUIPO') { <span class="badge">Equipo</span> }
+                @case ('CONTRATO') { <span class="badge">Contrato #{{ m.contratoId }}</span> }
+                @default { <span class="badge">Venta #{{ m.ventaId }}</span><div class="muted">{{ m.fechaVenta }}</div> }
+              }
+            </div>
+        </div>
+        @if(m.ordenTrabajoId) { <a movil-principal class="btn btn-secondary" [routerLink]="['/servicios/ordenes',m.ordenTrabajoId]">Ver orden</a> }
+        <div movil-acciones class="acciones-tarjeta-movil">
+              @if (m.estado === 'PENDIENTE') {
+                <div class="acciones">
+                  @if (!m.ordenTrabajoId) {
+                    <a class="btn btn-sm btn-primary" [routerLink]="['/servicios/ordenes/nueva']"
+                       [queryParams]="{ mantenimientoId: m.id, clienteId: m.clienteId, fecha: m.fechaProgramada }"
+                       title="Programar la visita con técnico: al cerrar la orden queda realizada">Orden</a>
+                    <button class="btn btn-sm btn-secondary" (click)="abrir(m, 'REALIZADO')"><app-icono nombre="aceptar" [tamano]="14" /> Realizado</button>
+                  }
+                  <button class="btn btn-sm btn-secondary" (click)="abrir(m, 'REPROGRAMAR')">Reprogramar</button>
+                </div>
+              } @else {
+                <span class="muted">—</span>
+              }
+            </div>
+      </app-tarjeta-movil>
+    } @empty { @if (!loading()) { <p class="vacio">No hay mantenimientos con los filtros seleccionados.</p> } }
+  </div>
+  <div class="table-responsive tabla-solo-escritorio">
     <table class="table">
       <thead>
         <tr>
@@ -160,7 +210,7 @@
 <!-- ── Diálogo: realizado / reprogramar ─────────────────── -->
 @if (seleccionado(); as m) {
   <div class="dialogo-fondo" (click)="cerrar()">
-    <div class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloMant" (click)="$event.stopPropagation()">
+    <div class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloMant" tabindex="-1" appDialogoFoco [bloqueado]="guardando()" (cerrar)="cerrar()" (click)="$event.stopPropagation()">
       <h3 id="tituloMant" style="margin: 0 0 4px 0; font-weight: 700;">
         {{ accion() === 'REALIZADO' ? 'Registrar visita realizada' : 'Reprogramar mantenimiento' }}
       </h3>

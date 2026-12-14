@@ -1,3 +1,4 @@
+import { CambiosSinGuardarDirective } from '../../../core/layout/cambios-sin-guardar';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
@@ -14,11 +15,14 @@ import { IconoComponent } from '../../../core/layout/icono';
 
 @Component({
   selector: 'app-producto-form',
-  imports: [SelectBuscableDirective, IconoComponent, ReactiveFormsModule, RouterLink, DecimalPipe],
+  imports: [CambiosSinGuardarDirective,SelectBuscableDirective, IconoComponent, ReactiveFormsModule, RouterLink, DecimalPipe],
   templateUrl: './producto-form.html',
   styleUrl: './producto-form.css',
 })
 export class ProductoForm {
+  private formularioGuardado = false;
+  hayCambiosSinGuardar(): boolean { return !this.formularioGuardado && (this.form.dirty || this.nuevaArea.dirty); }
+
   private readonly fb = inject(FormBuilder);
   private readonly productoService = inject(ProductoService);
   private readonly categoriaService = inject(CategoriaService);
@@ -147,6 +151,7 @@ export class ProductoForm {
       next: area => {
         this.areas.update(actuales => [...actuales, area].sort((a, b) => a.nombre.localeCompare(b.nombre)));
         this.form.controls.areaId.setValue(area.id);
+        this.form.controls.areaId.markAsDirty();
         this.nuevaArea.reset();
         this.mostrarNuevaArea.set(false);
         this.creandoArea.set(false);
@@ -207,7 +212,7 @@ export class ProductoForm {
     const peticion = id ? this.productoService.actualizar(id, request) : this.productoService.crear(request);
     this.loading.set(true);
     peticion.subscribe({
-      next: () => this.router.navigate(['/catalogo/productos']),
+      next: () => { this.formularioGuardado = true; this.router.navigate(['/catalogo/productos']); },
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);
         this.error.set(this.mensajeDeError(err));

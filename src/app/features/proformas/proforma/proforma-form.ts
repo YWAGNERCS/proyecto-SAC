@@ -1,3 +1,4 @@
+import { CambiosSinGuardarDirective, confirmarSalidaConCambios } from '../../../core/layout/cambios-sin-guardar';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { SelectorDetraccionComponent } from '../../ventas/tributos/selector-detraccion';
@@ -36,11 +37,16 @@ type ItemForm = FormGroup<{
 @Component({
   selector: 'app-proforma-form',
   standalone: true,
-  imports: [SelectorDetraccionComponent, SelectBuscableDirective, IconoComponent, CommonModule, ReactiveFormsModule, RouterLink, ClienteFormComponent, EditarPrecioComponent],
+  imports: [CambiosSinGuardarDirective,SelectorDetraccionComponent, SelectBuscableDirective, IconoComponent, CommonModule, ReactiveFormsModule, RouterLink, ClienteFormComponent, EditarPrecioComponent],
   templateUrl: './proforma-form.html',
   styleUrl: './proforma-form.css'
 })
 export class ProformaFormComponent implements OnInit {
+  readonly clienteDialogo = viewChild(ClienteFormComponent);
+  cerrarClienteDialogo(): void { if (confirmarSalidaConCambios(!!this.clienteDialogo()?.hayCambiosSinGuardar())) this.creandoCliente.set(false); }
+  private formularioGuardado = false;
+  hayCambiosSinGuardar(): boolean { return !this.formularioGuardado && (this.trabajoContratado() !== 'SOLO_BIENES' || this.detraccion() !== 'NO_SUJETO' || this.form.dirty || !!this.form.controls.cotizacion.controls.firmaImagen.value || this.items.length > 0 || this.nuevoItem.dirty || !!this.clienteDialogo()?.hayCambiosSinGuardar()); }
+
   readonly trabajoContratado=signal<import('../../ventas/tributos/selector-detraccion').TrabajoContratado>('SOLO_BIENES');
   readonly detraccion = signal<import('../../catalogo/producto/producto.model').ClasificacionDetraccion | null>('NO_SUJETO');
   readonly selectorDetraccion = viewChild(SelectorDetraccionComponent);
@@ -270,6 +276,7 @@ export class ProformaFormComponent implements OnInit {
       this.clientes.update((lista) => [...lista, c].sort((a, b) => a.nombreORazonSocial.localeCompare(b.nombreORazonSocial)));
     }
     this.form.controls.clienteId.setValue(c.id ?? null);
+    this.form.controls.clienteId.markAsDirty();
     this.creandoCliente.set(false);
   }
 
@@ -359,6 +366,7 @@ export class ProformaFormComponent implements OnInit {
     this.proformaService.crear(payload).subscribe({
       next: () => {
         this.loading.set(false);
+        this.formularioGuardado = true;
         this.router.navigate(['/proformas']);
       },
       error: (err: HttpErrorResponse) => {

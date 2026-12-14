@@ -1,5 +1,6 @@
+import { CambiosSinGuardarDirective, confirmarSalidaConCambios } from '../../../core/layout/cambios-sin-guardar';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { viewChild, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -25,10 +26,14 @@ type DetalleForm = FormGroup<{
 @Component({
   selector: 'app-compra-form',
   standalone: true,
-  imports: [SelectBuscableDirective, IconoComponent, CommonModule, ReactiveFormsModule, RouterLink, ProveedorFormComponent],
+  imports: [CambiosSinGuardarDirective,SelectBuscableDirective, IconoComponent, CommonModule, ReactiveFormsModule, RouterLink, ProveedorFormComponent],
   templateUrl: './compra-form.html'
 })
 export class CompraFormComponent implements OnInit {
+  readonly proveedorDialogo = viewChild(ProveedorFormComponent);
+  private formularioGuardado = false;
+  hayCambiosSinGuardar(): boolean { return !this.formularioGuardado && (this.form.dirty || this.detalles.length > 0 || this.nuevoDetalle.dirty || !!this.proveedorDialogo()?.hayCambiosSinGuardar()); }
+
   private fb = inject(FormBuilder);
   private compraService = inject(CompraService);
   private proveedorService = inject(ProveedorService);
@@ -129,6 +134,7 @@ export class CompraFormComponent implements OnInit {
       .sort((a, b) => a.nombreORazonSocial.localeCompare(b.nombreORazonSocial)));
     this.form.controls.proveedorId.setValue(proveedor.id);
     this.form.controls.proveedorId.markAsTouched();
+    this.form.controls.proveedorId.markAsDirty();
     this.creandoProveedor.set(false);
   }
 
@@ -210,6 +216,7 @@ export class CompraFormComponent implements OnInit {
     this.compraService.registrar(payload).subscribe({
       next: () => {
         this.loading.set(false);
+        this.formularioGuardado = true;
         this.router.navigate(['/compras']);
       },
       error: (err: HttpErrorResponse) => {

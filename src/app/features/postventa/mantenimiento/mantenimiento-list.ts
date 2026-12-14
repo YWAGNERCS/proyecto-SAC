@@ -1,3 +1,6 @@
+import { DialogoFocoDirective } from '../../../core/layout/dialogo-foco';
+import { TarjetaMovilComponent } from '../../../core/layout/tarjeta-movil';
+import { OrdenMovilComponent } from '../../../core/layout/orden-movil';
 import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -26,7 +29,7 @@ type Accion = 'REALIZADO' | 'REPROGRAMAR';
 @Component({
   selector: 'app-mantenimiento-list',
   standalone: true,
-  imports: [EstadoEtiquetaComponent,SelectBuscableDirective, IconoComponent, OrdenComponent, CommonModule, FormsModule, RouterLink],
+  imports: [DialogoFocoDirective,TarjetaMovilComponent, OrdenMovilComponent,EstadoEtiquetaComponent,SelectBuscableDirective, IconoComponent, OrdenComponent, CommonModule, FormsModule, RouterLink],
   templateUrl: './mantenimiento-list.html',
   styleUrl: './mantenimiento-list.css',
 })

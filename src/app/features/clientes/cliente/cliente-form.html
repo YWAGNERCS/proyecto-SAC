@@ -1,4 +1,4 @@
-<div class="card card-form" style="--ancho-form: 760px" [class.dialogo]="enDialogo()"
+<div appDialogoFoco [activo]="enDialogo()" [bloqueado]="loading()" (cerrar)="cancelarDialogo()" [attr.role]="enDialogo() ? 'dialog' : null" [attr.aria-modal]="enDialogo() ? 'true' : null" tabindex="-1" class="card card-form" style="--ancho-form: 760px" [class.dialogo]="enDialogo()"
      [attr.role]="enDialogo() ? 'dialog' : null" [attr.aria-modal]="enDialogo() ? 'true' : null">
   <div class="card-header">
     <h2>{{ id() ? 'Editar Cliente' : 'Nuevo Cliente' }}</h2>
@@ -20,7 +20,7 @@
       </div>
     }
 
-    <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <form [appCambiosSinGuardar]="hayCambiosSinGuardar()" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
       <div class="form-group">
         <span class="form-label">Tipo de cliente</span>
         <div class="d-flex gap-3" style="flex-wrap: wrap;">
@@ -82,7 +82,7 @@
 
       <div class="d-flex justify-content-end gap-2 mt-4">
         @if (enDialogo()) {
-          <button type="button" class="btn btn-outline-secondary" (click)="cancelado.emit()">Cancelar</button>
+          <button type="button" class="btn btn-outline-secondary" (click)="cancelarDialogo()">Cancelar</button>
         } @else {
           <a routerLink="/clientes" class="btn btn-outline-secondary">Cancelar</a>
         }

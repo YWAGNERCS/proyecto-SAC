@@ -122,3 +122,12 @@ td:hover .libre,
   margin-top: 10px;
   font-size: 0.82rem;
 }
+.agenda-celular{display:none}
+@media(max-width:760px){
+  .agenda-escritorio{display:none}
+  .agenda-celular{display:grid;gap:12px}
+  .dia-agenda-celular{padding:14px;border:1px solid var(--border-color);border-radius:var(--radius);background:var(--surface);min-width:0}
+  .dia-agenda-celular h2{font-size:.95rem;margin:0 0 12px}
+  .dia-agenda-celular .visita{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;padding:12px;margin-bottom:10px}
+  .dia-agenda-celular .btn{min-height:44px;height:auto;white-space:normal}
+}

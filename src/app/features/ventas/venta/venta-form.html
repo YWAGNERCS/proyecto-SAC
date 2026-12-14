@@ -11,7 +11,7 @@
       <div class="alert alert-danger" role="alert"><app-icono nombre="alerta" /> {{ errorMessage() }}</div>
     }
 
-    <form [formGroup]="form" (ngSubmit)="confirmarYGuardar()" novalidate>
+    <form [appCambiosSinGuardar]="hayCambiosSinGuardar()" [formGroup]="form" (ngSubmit)="confirmarYGuardar()" novalidate>
       <!-- ── Cabecera ─────────────────────────────────────── -->
       <div class="row">
         <div class="col-md-6 mb-3">
@@ -262,7 +262,7 @@
 
 <!-- ── Diálogo: nuevo cliente sin salir de la venta ── -->
 @if (creandoCliente()) {
-  <div class="dialogo-fondo" (click)="creandoCliente.set(false)">
+  <div class="dialogo-fondo" (click)="cerrarClienteDialogo()">
     <app-cliente-form [enDialogo]="true" (guardado)="clienteCreado($event)" (cancelado)="creandoCliente.set(false)"
                       (click)="$event.stopPropagation()" />
   </div>

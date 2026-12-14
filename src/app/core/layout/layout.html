@@ -122,6 +122,7 @@
   }
 
   <main class="main-container">
+    @if (auth.autenticado()) { <app-volver /> }
     <router-outlet></router-outlet>
   </main>
 </div>

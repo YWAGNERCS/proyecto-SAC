@@ -1,0 +1,35 @@
+.lista-celular { display: none; }
+
+@media (max-width: 760px) {
+  .tabla-escritorio { display: none; }
+  .lista-celular { display: grid; gap: 12px; padding: 12px; }
+  .movimiento-celular { min-width: 0; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--surface); overflow-wrap: anywhere; }
+  .movimiento-cabecera { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 16px 14px 10px; }
+  .movimiento-cabecera h2 { margin: 5px 0; font-size: .94rem; line-height: 1.45; font-weight: 600; }
+  .importe-celular { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .importe-celular > span { color: var(--text-muted); font-size: .75rem; }
+  .importe-celular strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+  .estado-celular { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 14px 12px; font-size: .82rem; }
+  .desglose-celular { margin: 0 14px 12px; padding: 12px; background: var(--surface-muted); border-radius: var(--radius-sm); }
+  .desglose-celular .saldo-concepto { flex-direction: row; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
+  .desglose-celular .saldo-total { display: none; }
+  .detalle-celular { border-top: 1px solid var(--border-color); }
+  .detalle-celular summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 10px 14px; box-sizing: border-box; cursor: pointer; color: var(--primary); font-size: .85rem; font-weight: 600; list-style: none; }
+  .detalle-celular summary::-webkit-details-marker { display: none; }
+  .detalle-celular summary::after { content: '+'; font-size: 1.15rem; }
+  .detalle-celular[open] summary::after { content: '−'; }
+  .detalle-celular summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+  .detalle-contenido { padding: 0 14px 14px; font-size: .85rem; line-height: 1.5; }
+  .detalle-contenido p { margin: 8px 0; }
+  .acciones-celular { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--border-color); }
+  .acciones-celular:empty { display: none; }
+  .acciones-celular .btn { min-height: 44px; height: auto; white-space: normal; margin: 0; flex: 1 1 auto; }
+  .barra-tabla { padding: 14px; }
+  .barra-tabla .buscador, .barra-tabla .campo-corto { max-width: none; width: 100%; }
+  .movimiento-celular.cobro-anulado .monto-cobro { text-decoration: line-through; }
+}
+
+@media (max-width: 360px) {
+  .movimiento-cabecera { grid-template-columns: minmax(0, 1fr); }
+  .importe-celular { align-items: flex-start; }
+}

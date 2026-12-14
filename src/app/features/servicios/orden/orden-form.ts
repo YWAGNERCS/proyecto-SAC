@@ -1,3 +1,4 @@
+import { CambiosSinGuardarDirective } from '../../../core/layout/cambios-sin-guardar';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -23,10 +24,13 @@ import { IconoComponent } from '../../../core/layout/icono';
  */
 @Component({
   selector: 'app-orden-form',
-  imports: [SelectBuscableDirective, IconoComponent, ReactiveFormsModule, RouterLink],
+  imports: [CambiosSinGuardarDirective,SelectBuscableDirective, IconoComponent, ReactiveFormsModule, RouterLink],
   templateUrl: './orden-form.html',
 })
 export class OrdenFormComponent {
+  private formularioGuardado = false;
+  hayCambiosSinGuardar(): boolean { return !this.formularioGuardado && (this.form.dirty); }
+
   private readonly fb = inject(FormBuilder);
   private readonly ordenService = inject(OrdenService);
   private readonly clienteService = inject(ClienteService);
@@ -148,7 +152,7 @@ export class OrdenFormComponent {
     this.guardando.set(true);
     this.error.set('');
     (id ? this.ordenService.actualizar(id, orden) : this.ordenService.crear(orden)).subscribe({
-      next: (o) => this.router.navigate(['/servicios/ordenes', o.id]),
+      next: (o) => { this.formularioGuardado = true; this.router.navigate(['/servicios/ordenes', o.id]); },
       error: (err: HttpErrorResponse) => {
         this.guardando.set(false);
         const errores = err.error?.errores as Record<string, string> | undefined;

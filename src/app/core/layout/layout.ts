@@ -5,6 +5,7 @@ import { AuthService } from '../auth/auth.service';
 import { PreferenciasService } from '../services/preferencias-service';
 import { BuscadorComponent } from './buscador';
 import { AlertasComponent } from './alertas';
+import { VolverComponent } from './volver';
 import { GRUPOS, GrupoMenu, ICONOS, grupoDeUrl, iniciales } from './menu';
 
 /**
@@ -18,7 +19,7 @@ import { GRUPOS, GrupoMenu, ICONOS, grupoDeUrl, iniciales } from './menu';
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, BuscadorComponent, AlertasComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, BuscadorComponent, AlertasComponent, VolverComponent],
   templateUrl: './layout.html',
   styleUrl: './layout.css',
 })

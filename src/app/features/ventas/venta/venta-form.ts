@@ -1,3 +1,4 @@
+import { CambiosSinGuardarDirective, confirmarSalidaConCambios } from '../../../core/layout/cambios-sin-guardar';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { SelectorDetraccionComponent } from '../tributos/selector-detraccion';
@@ -37,12 +38,17 @@ function sinProductosRepetidos(control: AbstractControl): ValidationErrors | nul
 @Component({
   selector: 'app-venta-form',
   standalone: true,
-  imports: [SelectBuscableDirective, IconoComponent, CommonModule, ReactiveFormsModule, RouterLink, ClienteFormComponent, RutinaMantenimientoComponent,
+  imports: [CambiosSinGuardarDirective,SelectBuscableDirective, IconoComponent, CommonModule, ReactiveFormsModule, RouterLink, ClienteFormComponent, RutinaMantenimientoComponent,
     EditarPrecioComponent, SelectorDetraccionComponent, RevisionEmisionComponent],
   templateUrl: './venta-form.html',
   styleUrl: './venta-form.css',
 })
 export class VentaFormComponent implements OnInit {
+  readonly clienteDialogo = viewChild(ClienteFormComponent);
+  cerrarClienteDialogo(): void { if (confirmarSalidaConCambios(!!this.clienteDialogo()?.hayCambiosSinGuardar())) this.creandoCliente.set(false); }
+  private formularioGuardado = false;
+  hayCambiosSinGuardar(): boolean { return !this.formularioGuardado && (this.trabajoContratado() !== 'SOLO_BIENES' || this.detraccion() !== 'NO_SUJETO' || this.form.dirty || this.detalles.controls.some(l => l.controls.productoId.value > 0) || this.rutina() !== null || !!this.clienteDialogo()?.hayCambiosSinGuardar()); }
+
   readonly revisionEmision=signal<RevisionEmision|null>(null);
   readonly resultadoIncierto=signal(false);
   private pedidoRevisado:VentaDirectaRequest|null=null;
@@ -367,6 +373,7 @@ export class VentaFormComponent implements OnInit {
       this.clientes.update((lista) => [...lista, c].sort((a, b) => a.nombreORazonSocial.localeCompare(b.nombreORazonSocial)));
     }
     this.form.controls.clienteId.setValue(c.id ?? 0);
+    this.form.controls.clienteId.markAsDirty();
     this.form.controls.clienteId.markAsTouched();
     this.creandoCliente.set(false);
   }
@@ -482,6 +489,7 @@ export class VentaFormComponent implements OnInit {
     this.loading.set(true);
     this.ventaService.registrarVentaDirecta(payload).subscribe({
       next: (venta) => {
+        this.formularioGuardado = true;
         this.loading.set(false);
         this.revisionEmision.set(null);
         this.router.navigate(['/ventas',venta.id],{state:{mensaje:`Venta #${venta.id} registrada. Elija cómo emitir el comprobante: desde SGE-JD o en el portal SUNAT.`}});

@@ -1,5 +1,5 @@
 <div class="fondo" (click)="cerrar()">
-  <section class="card dialogo" [class.historial-lateral]="soloHistorial()" role="dialog" aria-modal="true" aria-labelledby="tituloRecordatorio" (click)="$event.stopPropagation()">
+  <section class="card dialogo" [class.historial-lateral]="soloHistorial()" role="dialog" aria-modal="true" aria-labelledby="tituloRecordatorio" tabindex="-1" appDialogoFoco [bloqueado]="enviando() || incierto()" (cerrar)="cerrar()" (click)="$event.stopPropagation()">
     <div class="cabecera"><h2 id="tituloRecordatorio">{{ soloHistorial()?'Historial de recordatorios':'Recordatorio de pago o constancia' }}</h2><button type="button" class="btn btn-secondary" (click)="cerrar()" [disabled]="enviando()">Cerrar</button></div>
     @if(cargando()){<p role="status">Consultando saldo y contactos…</p>}
     @if(error()){<p class="alert alert-danger" role="alert">{{ error() }}</p>}

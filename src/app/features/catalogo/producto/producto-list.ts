@@ -1,3 +1,5 @@
+import { OrdenMovilComponent } from '../../../core/layout/orden-movil';
+import { TarjetaMovilComponent } from '../../../core/layout/tarjeta-movil';
 import { FiltroDatos, esDatoPrueba, incluyeDatos } from '../../../core/datos/datos-prueba';
 import { ImportarCatalogo } from './importar-catalogo';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
@@ -20,7 +22,7 @@ type FiltroCategoria = 'TODAS' | 'SIN_CATEGORIA' | number;
 
 @Component({
   selector: 'app-producto-list',
-  imports: [ImportarCatalogo, SelectBuscableDirective, IconoComponent, OrdenComponent, RouterLink, FormsModule, DecimalPipe],
+  imports: [OrdenMovilComponent,TarjetaMovilComponent,ImportarCatalogo, SelectBuscableDirective, IconoComponent, OrdenComponent, RouterLink, FormsModule, DecimalPipe],
   templateUrl: './producto-list.html',
 })
 export class ProductoList implements OnInit {
@@ -40,6 +42,7 @@ export class ProductoList implements OnInit {
   protected readonly loading = signal(false);
   protected filtro: FiltroCategoria = 'TODAS';
   datos = signal<FiltroDatos>('TODOS');
+  readonly busqueda = signal('');
   readonly esDatoPrueba = esDatoPrueba;
 
   /** Venta SUNAT de hoy (solo para ordenar por precio; sin él se compara el número tal cual). */
@@ -60,7 +63,9 @@ export class ProductoList implements OnInit {
   /** Con el filtro "sin categoría" se traen todos y se filtra aquí (el backend filtra por id). */
   protected readonly visibles = computed(() =>
     ordenarLista(
-      (this.filtroActual() === 'SIN_CATEGORIA' ? this.productos().filter((p) => !p.categoriaId) : this.productos()).filter(p => incluyeDatos(p.nombre, this.datos())),
+      (this.filtroActual() === 'SIN_CATEGORIA' ? this.productos().filter((p) => !p.categoriaId) : this.productos()).filter(p => incluyeDatos(p.nombre, this.datos()))
+        .filter(p => `${p.nombre} ${p.categoriaNombre ?? ''} ${p.areaNombre ?? ''} ${etiquetaTipo(p)}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+          .includes(this.busqueda().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase())),
       this.orden(),
       this.camposOrden,
     ),

@@ -12,7 +12,7 @@
       <div class="alert alert-info en-proceso" role="status" aria-live="polite" aria-busy="true">Procesando solicitud</div>
     }
 
-    <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <form [appCambiosSinGuardar]="hayCambiosSinGuardar()" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
       <div class="form-group">
         <label class="form-label" for="nombre">Nombre <span style="color: var(--danger);">*</span></label>
         <input id="nombre" type="text" class="form-control" formControlName="nombre"

@@ -1,4 +1,4 @@
-<div class="card card-form" style="--ancho-form: 760px" [class.dialogo]="enDialogo()"
+<div appDialogoFoco [activo]="enDialogo()" [bloqueado]="loading()" (cerrar)="cancelar()" [attr.role]="enDialogo() ? 'dialog' : null" [attr.aria-modal]="enDialogo() ? 'true' : null" tabindex="-1" class="card card-form" style="--ancho-form: 760px" [class.dialogo]="enDialogo()"
      [attr.role]="enDialogo() ? 'dialog' : null" [attr.aria-modal]="enDialogo() ? 'true' : null"
      aria-labelledby="tituloProveedor">
   <div class="card-header">
@@ -22,7 +22,7 @@
       </div>
     }
 
-    <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <form [appCambiosSinGuardar]="hayCambiosSinGuardar()" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
       <div class="form-group">
         <span class="form-label">Tipo de proveedor</span>
         <div class="d-flex gap-3">

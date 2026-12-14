@@ -10,7 +10,7 @@
 }
 
 @if (!esDetalle) {
-  <div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="d-flex justify-content-between align-items-center mb-3 cabecera-adaptable">
   <div>
     <h2 class="mb-0" style="font-weight: 700;">Reporte de Ventas</h2>
     <p style="color: var(--text-muted); margin: 4px 0 0 0; font-size: 0.9rem;">
@@ -75,7 +75,44 @@
 <p class="muted">Pulsa «Ver detalle» para abrir la página de la venta y consultar sus mantenimientos y comprobantes.</p>
 <!-- ── Ventas con su detalle ────────────────────────────── -->
 <div class="card">
-  <div class="table-responsive">
+
+  <app-orden-movil [orden]="orden()" (cambiar)="ordenar($event)" [opciones]="[{campo:'id',texto:'Venta'},{campo:'cliente',texto:'Cliente'},{campo:'fecha',texto:'Fecha'},{campo:'estado',texto:'Estado'},{campo:'total',texto:'Total'}]" />
+  <div class="lista-tarjetas-movil" aria-label="Ventas en celular">
+    @if (loading()) { <p class="vacio" role="status">Cargando…</p> }
+    @for (v of ventasVisibles(); track v.id) {
+      <app-tarjeta-movil [titulo]="v.clienteNombre" [referencia]="'Venta #' + v.id" [fecha]="v.fechaVenta" [tieneAcciones]="tieneAccionesMoviles(v)">
+        <span movil-importe>{{ simbolo(v.moneda) }} {{ importeVigente(v) | number:'1.2-2' }}</span>
+        <div movil-estado class="estados-movil">
+              <span class="badge" [class.badge-info]="v.estado === 'REGISTRADA'" [class.badge-neutral]="v.estado === 'ANULADA'">{{ v.devueltaTotalmente ? 'Devuelta totalmente' : (totalmenteDevuelta(v) ? 'Devolución total por cerrar' : v.estado) }}</span>
+
+              @if (sunat(v); as s) {
+                @if (s.comprobante; as c) {
+                  <div class="sunat-corta"><span class="badge" [class]="claseSunat(c)"
+                       [title]="c.mensaje ?? etiquetaSunat(c)">{{ etiquetaCorta(c) }}</span></div>
+                } @else if (s.porEmitir) {
+                  <div class="sunat-corta"><span class="badge badge-warning" [title]="s.porEmitir">SUNAT: por emitir</span></div>
+                }
+              }
+            <span class="badge" [class]="claseCobro(v)">{{ etiquetaCobro(v) }}</span></div>
+        <div movil-detalle>
+          @if (esDatoPrueba(v.clienteNombre)) { <span class="badge badge-warning">Prueba / ejemplo</span> }
+          @if (v.estado === 'ANULADA' && (v.anuladoPor || v.motivoAnulacion)) { <p>{{ v.fechaAnulacion }} · {{ v.anuladoPor }} · {{ v.motivoAnulacion }}</p> }
+          <dl class="datos-tarjeta-movil"><dt>Origen</dt><dd>
+              @if (v.origenImportacion) { <span class="badge">Importada · {{v.origenImportacion}}</span> } @else if (v.proformaOrigenId) {
+                <span class="badge" style="background-color: var(--primary-light); color: var(--primary);">Cot. #{{ v.proformaOrigenId }}</span>
+              } @else {
+                <span class="badge" style="background-color: var(--suave); color: var(--text-muted);">Directa</span>
+              }
+            </dd><dt>Forma de pago</dt><dd>{{ v.origenImportacion ? 'Saldo histórico' : getTipoPagoLabel(v.tipoPago) }}</dd></dl>
+          @if(v.creditoDevoluciones || v.estado==='ANULADA') { <p>Original: {{ simbolo(v.moneda) }} {{ v.total | number:'1.2-2' }}</p> }
+          @if(v.creditoDevoluciones) { <p>Devuelto: {{ simbolo(v.moneda) }} {{ v.creditoDevoluciones | number:'1.2-2' }}</p> }
+        </div>
+        <a movil-principal class="btn btn-sm btn-secondary" [routerLink]="['/ventas',v.id]">Ver venta</a>
+        <div movil-acciones class="acciones-tarjeta-movil"><ng-container *ngTemplateOutlet="accionesVenta; context: { $implicit: v }" /></div>
+      </app-tarjeta-movil>
+    } @empty { @if (!loading()) { <p class="vacio">No hay ventas con esos filtros.</p> } }
+  </div>
+  <div class="table-responsive tabla-solo-escritorio">
     <table class="table tabla-movil">
       <thead>
         <tr>

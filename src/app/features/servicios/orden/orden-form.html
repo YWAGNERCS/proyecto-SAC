@@ -13,7 +13,7 @@
     @if (error()) {
       <div class="alert alert-danger" role="alert"><app-icono nombre="alerta" /> {{ error() }}</div>
     }
-    <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <form [appCambiosSinGuardar]="hayCambiosSinGuardar()" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
       <div class="row">
         <div class="col-md-6 form-group">
           <label class="form-label" for="tipo">Tipo de trabajo</label>

@@ -1,4 +1,4 @@
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3 cabecera-adaptable">
   <div>
     <h2 class="mb-0" style="font-weight: 700;">Compras</h2>
     <p style="color: var(--text-muted); margin: 4px 0 0 0; font-size: 0.9rem;">
@@ -46,7 +46,22 @@
 }
 
 <div class="card">
-  <div class="table-responsive">
+
+  <app-orden-movil [orden]="orden()" (cambiar)="ordenar($event)" [opciones]="[{campo:'id',texto:'Compra'},{campo:'proveedor',texto:'Proveedor'},{campo:'fecha',texto:'Fecha'},{campo:'factura',texto:'Factura'},{campo:'total',texto:'Total'}]" />
+  <div class="lista-tarjetas-movil" aria-label="Compras en celular">
+    @for (c of compras(); track c.id) {
+      <app-tarjeta-movil [titulo]="c.proveedor?.nombreORazonSocial || 'Proveedor #' + c.id" [referencia]="'Compra #' + c.id" [fecha]="c.fechaCompra" [tieneAcciones]="c.tipoPago === 'CREDITO' && c.estadoPago === 'PENDIENTE'">
+        <span movil-importe>{{ c.total | currency: (c.moneda === 'SOLES' ? 'PEN ' : 'USD ') }}</span>
+        <div movil-estado class="estados-movil"><app-estado grupo="pago" [valor]="c.tipoPago === 'CREDITO' && c.estadoPago === 'PENDIENTE' ? (fechaVencida(c.fechaVencimiento) ? 'ATRASADO' : 'PENDIENTE') : (c.tipoPago === 'CREDITO' ? 'PAGADO' : 'CONTADO')" /></div>
+        <div movil-detalle><dl class="datos-tarjeta-movil"><dt>Factura</dt><dd>{{ c.numeroFactura || 'Sin número' }}</dd><dt>Unidades</dt><dd>{{ getTotalDetalles(c) }}</dd><dt>Subtotal</dt><dd>{{ c.subtotal | number:'1.2-2' }}</dd><dt>IGV</dt><dd>{{ c.igv | number:'1.2-2' }}</dd></dl>
+          @if (c.tipoPago === 'CREDITO' && c.estadoPago === 'PENDIENTE') { <p>Saldo: {{ (c.saldo ?? c.total) | currency:(c.moneda === 'SOLES' ? 'PEN ' : 'USD ') }}</p><p>Vence: {{ c.fechaVencimiento || 'Sin fecha' }}</p> }
+        </div>
+        @if (c.proveedor) { <a movil-principal class="btn btn-secondary" [routerLink]="['/proveedores',c.proveedor.id,'historial']">Ver historial</a> }
+        <div movil-acciones class="acciones-tarjeta-movil"><a class="btn btn-primary" routerLink="/compras/por-pagar">Ver cuenta por pagar</a></div>
+      </app-tarjeta-movil>
+    } @empty { <p class="vacio">No se encontraron compras registradas.</p> }
+  </div>
+  <div class="table-responsive tabla-solo-escritorio">
     <table class="table">
       <thead>
         <tr>

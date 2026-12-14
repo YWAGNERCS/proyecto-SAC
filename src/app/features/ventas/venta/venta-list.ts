@@ -1,3 +1,5 @@
+import { OrdenMovilComponent } from '../../../core/layout/orden-movil';
+import { TarjetaMovilComponent } from '../../../core/layout/tarjeta-movil';
 import { FiltroDatos, esDatoPrueba } from '../../../core/datos/datos-prueba';
 import { ImportarVentas } from './importar-ventas';
 import { EmisionVentaComponent } from './emision-venta';
@@ -54,7 +56,7 @@ interface Agregado {
 @Component({
   selector: 'app-venta-list',
   standalone: true,
-  imports: [EmisionVentaComponent,ImportarVentas,EstadoEtiquetaComponent,ResumenEconomicoComponent, DialogoFocoDirective, PaginadorComponent, OrdenComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
+  imports: [OrdenMovilComponent,TarjetaMovilComponent,EmisionVentaComponent,ImportarVentas,EstadoEtiquetaComponent,ResumenEconomicoComponent, DialogoFocoDirective, PaginadorComponent, OrdenComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
   templateUrl: './venta-list.html',
   styleUrls: ['./venta-list.css', './devolucion-dialogo.css'],
 })
@@ -80,6 +82,14 @@ export class VentaListComponent implements OnInit {
   etiquetaCobro=etiquetaCobro;
   claseCobro=claseCobro;
   importeVigente=importeVigente;
+  tieneAccionesMoviles(v: VentaResponse): boolean {
+    const estado = this.sunat(v);
+    const pdf = !!v.comprobanteId && !estado?.porEmitir && !v.origenImportacion && estado?.comprobante?.estado !== 'PORTAL';
+    const cobrar = v.estado === 'REGISTRADA' && v.estadoPago !== 'PAGADO' && !totalmenteDevuelta(v);
+    const anular = v.estado === 'REGISTRADA' && this.puedeAnular() && !v.origenImportacion
+      && estado?.comprobante?.estado !== 'PORTAL' && (totalmenteDevuelta(v) || !v.creditoDevoluciones);
+    return pdf || cobrar || anular;
+  }
   cantidadConservada=cantidadConservada;
   subtotalConservado=subtotalConservado;
   private readonly route = inject(ActivatedRoute);

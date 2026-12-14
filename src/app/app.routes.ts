@@ -1,3 +1,4 @@
+import { cambiosSinGuardarGuard } from './core/layout/cambios-sin-guardar';
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
 import { permisoGuard, rolGuard } from './core/auth/rol.guard';
@@ -34,6 +35,7 @@ export const routes: Routes = [
       },
       {
         path: 'catalogo/categorias/nueva',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard, permisoGuard('CATALOGO')],
         loadComponent: () =>
           import('./features/catalogo/categoria/categoria-form').then((m) => m.CategoriaForm),
@@ -41,6 +43,7 @@ export const routes: Routes = [
       },
       {
         path: 'catalogo/categorias/:id/editar',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard, permisoGuard('CATALOGO')],
         loadComponent: () =>
           import('./features/catalogo/categoria/categoria-form').then((m) => m.CategoriaForm),
@@ -55,6 +58,7 @@ export const routes: Routes = [
       },
       {
         path: 'catalogo/productos/nuevo',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard, permisoGuard('CATALOGO')],
         loadComponent: () =>
           import('./features/catalogo/producto/producto-form').then((m) => m.ProductoForm),
@@ -62,6 +66,7 @@ export const routes: Routes = [
       },
       {
         path: 'catalogo/productos/:id/editar',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard, permisoGuard('CATALOGO')],
         loadComponent: () =>
           import('./features/catalogo/producto/producto-form').then((m) => m.ProductoForm),
@@ -84,6 +89,7 @@ export const routes: Routes = [
       },
       {
         path: 'proformas/nueva',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/proformas/proforma/proforma-form').then((m) => m.ProformaFormComponent),
@@ -99,6 +105,7 @@ export const routes: Routes = [
       },
       {
         path: 'ventas/nueva',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/ventas/venta/venta-form').then((m) => m.VentaFormComponent),
@@ -149,6 +156,7 @@ export const routes: Routes = [
       },
       {
         path: 'servicios/ordenes/nueva',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard],
         loadComponent: () => import('./features/servicios/orden/orden-form').then((m) => m.OrdenFormComponent),
         title: 'Nueva orden de trabajo — SGE-JD',
@@ -161,6 +169,7 @@ export const routes: Routes = [
       },
       {
         path: 'servicios/ordenes/:id/editar',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard],
         loadComponent: () => import('./features/servicios/orden/orden-form').then((m) => m.OrdenFormComponent),
         title: 'Editar orden de trabajo — SGE-JD',
@@ -205,6 +214,7 @@ export const routes: Routes = [
       },
       {
         path: 'compras/nueva',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/compras/compra/compra-form').then((m) => m.CompraFormComponent),
@@ -220,6 +230,7 @@ export const routes: Routes = [
       },
       {
         path: 'clientes/nuevo',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/clientes/cliente/cliente-form').then((m) => m.ClienteFormComponent),
@@ -227,6 +238,7 @@ export const routes: Routes = [
       },
       {
         path: 'clientes/:id/editar',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/clientes/cliente/cliente-form').then((m) => m.ClienteFormComponent),
@@ -249,6 +261,7 @@ export const routes: Routes = [
       },
       {
         path: 'proveedores/nuevo',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/proveedores/proveedor/proveedor-form').then((m) => m.ProveedorFormComponent),
@@ -256,6 +269,7 @@ export const routes: Routes = [
       },
       {
         path: 'proveedores/:id/editar',
+        canDeactivate: [cambiosSinGuardarGuard],
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/proveedores/proveedor/proveedor-form').then((m) => m.ProveedorFormComponent),

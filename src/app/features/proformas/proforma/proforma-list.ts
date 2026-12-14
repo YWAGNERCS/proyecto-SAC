@@ -1,3 +1,6 @@
+import { DialogoFocoDirective } from '../../../core/layout/dialogo-foco';
+import { OrdenMovilComponent } from '../../../core/layout/orden-movil';
+import { TarjetaMovilComponent } from '../../../core/layout/tarjeta-movil';
 import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
 import { estadoCorreo } from './estado-correo';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
@@ -25,7 +28,7 @@ import { errorFechaVenta, fechaLarga, fechaMinimaVenta, fechaParaEnviar, hoyIso 
 @Component({
   selector: 'app-proforma-list',
   standalone: true,
-  imports: [RevisionEmisionComponent, SelectorDetraccionComponent, EstadoEtiquetaComponent,SelectBuscableDirective, PaginadorComponent, OrdenComponent, RutinaMantenimientoComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
+  imports: [DialogoFocoDirective,OrdenMovilComponent,TarjetaMovilComponent,RevisionEmisionComponent, SelectorDetraccionComponent, EstadoEtiquetaComponent,SelectBuscableDirective, PaginadorComponent, OrdenComponent, RutinaMantenimientoComponent, IconoComponent, CommonModule, FormsModule, RouterLink],
   templateUrl: './proforma-list.html',
   styleUrl: './proforma-list.css'
 })

@@ -26,7 +26,7 @@ interface DiaMes {
   standalone: true,
   imports: [SelectBuscableDirective, CommonModule, FormsModule, RouterLink],
   templateUrl: './agenda-mantenimientos.html',
-  styleUrl: './agenda-mantenimientos.css',
+  styleUrls: ['./agenda-mantenimientos.css', './agenda-mantenimientos-celular.css'],
 })
 export class AgendaMantenimientosComponent {
   private readonly mantenimientoService = inject(MantenimientoService);
@@ -35,6 +35,10 @@ export class AgendaMantenimientosComponent {
 
   /** Fecha de referencia para el mes visible (año y mes). */
   readonly fechaMes = signal(new Date());
+  readonly diaSeleccionado = signal<string | null>(null);
+  readonly diaVisible = computed(() => this.diaSeleccionado()
+    ?? this.mantenimientosEnMes()[0]?.fechaProgramada
+    ?? `${this.fechaMes().getFullYear()}-${String(this.fechaMes().getMonth()+1).padStart(2,'0')}-01`);
 
   readonly mantenimientos = signal<Mantenimiento[]>([]);
   readonly resumen = signal<ResumenPostventa | null>(null);
@@ -177,6 +181,7 @@ export class AgendaMantenimientosComponent {
   }
 
   moverMes(delta: number) {
+    this.diaSeleccionado.set(null);
     const actual = this.fechaMes();
     const nuevo = new Date(actual.getFullYear(), actual.getMonth() + delta, 1);
     this.fechaMes.set(nuevo);
@@ -184,6 +189,7 @@ export class AgendaMantenimientosComponent {
   }
 
   irAHoy() {
+    this.diaSeleccionado.set(this.iso(new Date()));
     this.fechaMes.set(new Date());
     this.cargar();
   }

@@ -17,7 +17,7 @@
       </div>
     }
 
-    <form [formGroup]="form" (ngSubmit)="guardar()">
+    <form [appCambiosSinGuardar]="hayCambiosSinGuardar()" [formGroup]="form" (ngSubmit)="guardar()">
       <div class="form-group">
         <label class="form-label" for="nombre">
           Nombre de la Categoría <span style="color: var(--danger);">*</span>

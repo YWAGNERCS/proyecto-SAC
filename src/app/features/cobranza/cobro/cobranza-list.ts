@@ -1,3 +1,6 @@
+import { DialogoFocoDirective } from '../../../core/layout/dialogo-foco';
+import { OrdenMovilComponent } from '../../../core/layout/orden-movil';
+import { TarjetaMovilComponent } from '../../../core/layout/tarjeta-movil';
 import { EstadoEtiquetaComponent } from '../../../core/layout/estado-etiqueta';
 import { SelectBuscableDirective } from '../../../core/layout/select-buscable';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -64,9 +67,9 @@ const noFutura = (hoy: string): ValidatorFn => (c: AbstractControl): ValidationE
 @Component({
   selector: 'app-cobranza-list',
   standalone: true,
-  imports: [ResumenRecordatoriosComponent,RecordatorioDialogoComponent,EstadoEtiquetaComponent,SelectBuscableDirective, IconoComponent, OrdenComponent, CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [DialogoFocoDirective,OrdenMovilComponent,TarjetaMovilComponent,ResumenRecordatoriosComponent,RecordatorioDialogoComponent,EstadoEtiquetaComponent,SelectBuscableDirective, IconoComponent, OrdenComponent, CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './cobranza-list.html',
-  styleUrls: ['./cobranza-list.css','./cobranza-recordatorios.css'],
+  styleUrls: ['./cobranza-list.css','./cobranza-recordatorios.css','./cobranza-celular.css'],
 })
 export class CobranzaListComponent implements OnInit {
   readonly ventaRecordatorio=signal<number|null>(null);
@@ -98,6 +101,8 @@ export class CobranzaListComponent implements OnInit {
   desde = signal('');
   hasta = signal('');
   metodo = signal<MetodoPago | ''>('');
+  readonly busquedaHistorial = signal('');
+  readonly estadoHistorial = signal('');
   clientes = signal<Cliente[]>([]);
   cuentas = signal<CuentaPorCobrar[]>([]);
   cobros = signal<Cobro[]>([]);
@@ -192,7 +197,9 @@ export class CobranzaListComponent implements OnInit {
   readonly cobrosFiltrados = computed(() =>
     ordenarLista(this.cobros().filter((c) =>
       (!this.desde() || c.fecha >= this.desde()) && (!this.hasta() || c.fecha <= this.hasta())
-      && (!this.metodo() || c.metodoPago === this.metodo())), this.ordenCobros(), ORDEN_COBROS));
+      && (!this.metodo() || c.metodoPago === this.metodo())
+      && (!this.estadoHistorial() || c.estado === this.estadoHistorial())
+      && `${c.id} ${c.clienteNombre} ${c.referencia ?? ''} ${c.abonos.map(a => a.ventaId).join(' ')}`.toLowerCase().includes(this.busquedaHistorial().trim().toLowerCase())), this.ordenCobros(), ORDEN_COBROS));
 
   readonly totalHistorial = computed(() => {
     const suma = (m: MonedaCobro) => this.cobrosFiltrados().filter((c) => c.moneda === m && c.estado !== 'ANULADO')
@@ -301,6 +308,8 @@ export class CobranzaListComponent implements OnInit {
   }
 
   limpiarFiltrosHistorial() {
+    this.busquedaHistorial.set('');
+    this.estadoHistorial.set('');
     this.desde.set('');
     this.hasta.set('');
     this.metodo.set('');

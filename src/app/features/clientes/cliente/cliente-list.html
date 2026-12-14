@@ -1,4 +1,4 @@
-<div class="page-header">
+<div class="page-header cabecera-adaptable">
   <div>
     <h1 class="page-title">Clientes</h1>
     <p class="page-sub">Directorio de clientes registrados</p>
@@ -30,7 +30,21 @@
 } @else if (clientesFiltrados.length === 0) {
   <div class="empty-state">No se encontraron clientes.</div>
 } @else {
-  <div class="table-wrapper">
+
+  <app-orden-movil [orden]="orden()" (cambiar)="orden.set($event)" [opciones]="[{campo:'id',texto:'Número'},{campo:'nombre',texto:'Nombre'},{campo:'tipo',texto:'Tipo'},{campo:'documento',texto:'Documento'}]" />
+  <div class="lista-tarjetas-movil" aria-label="clientes en celular">
+    @for (p of clientesFiltrados; track p.id) {
+      <app-tarjeta-movil [titulo]="p.nombreORazonSocial" [referencia]="'Cliente #' + p.id">
+        <span movil-estado class="badge">{{ p.tipo === 'EMPRESA' ? 'Empresa' : p.tipo === 'PERSONA_NATURAL' ? 'Persona natural' : 'Persona con negocio' }}</span>
+        <div movil-detalle><dl class="datos-tarjeta-movil"><dt>Documento</dt><dd>{{ p.ruc || p.dni || 'Sin documento' }}</dd><dt>Teléfono</dt><dd>{{ p.telefono || 'Sin teléfono' }}</dd><dt>Correo</dt><dd>{{ p.correo || 'Sin correo' }}</dd></dl></div>
+        <a movil-principal class="btn btn-secondary" [routerLink]="['/clientes',p.id,'historial']">Ver historial</a>
+        <div movil-acciones class="acciones-tarjeta-movil"><a class="btn btn-secondary" [routerLink]="['/clientes',p.id,'editar']">Editar</a>
+          @if (puedeEliminar()) { <button type="button" class="btn btn-danger" (click)="eliminar(p)">Eliminar</button> }
+        </div>
+      </app-tarjeta-movil>
+    }
+  </div>
+  <div class="table-wrapper tabla-solo-escritorio">
     <table class="data-table tabla-movil">
       <thead>
         <tr>

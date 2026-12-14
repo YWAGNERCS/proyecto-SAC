@@ -1,0 +1,18 @@
+.mes-celular{display:none}
+@media(max-width:760px){
+  .calendario-escritorio,.ayuda-escritorio{display:none}
+  .mes-celular{display:block}
+  .mes-compacto{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding:8px;border:1px solid var(--border-color);border-radius:var(--radius);background:var(--surface)}
+  .nombre-dia{text-align:center;font-size:.75rem;color:var(--text-muted);padding:8px 0}
+  .mes-compacto button{min-width:0;min-height:54px;display:grid;place-content:center;gap:3px;border:1px solid var(--border-color);border-radius:6px;background:var(--surface);color:var(--text-main);font:inherit;cursor:pointer}
+  .mes-compacto button:disabled{opacity:.35;cursor:default}
+  .mes-compacto button[aria-pressed=true]{background:var(--primary);color:var(--sobre-primary);border-color:var(--primary)}
+  .mes-compacto button.hoy{outline:2px solid var(--primary);outline-offset:1px}
+  .mes-compacto button:focus-visible{outline:3px solid var(--primary);outline-offset:1px}
+  .mes-compacto small{font-size:.65rem}
+  .titulo-dia-celular{font-size:1rem;margin:20px 0 12px}
+  .visita-dia-celular{padding:14px;border:1px solid var(--border-color);border-radius:var(--radius);background:var(--surface);margin-bottom:12px;overflow-wrap:anywhere}
+  .visita-dia-celular p{margin:8px 0}
+  .visita-dia-celular .btn{margin-top:10px;min-height:44px;height:auto;white-space:normal}
+  .cliente-filtro{min-width:0;width:100%}
+}

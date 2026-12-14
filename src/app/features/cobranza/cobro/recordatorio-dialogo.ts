@@ -1,3 +1,4 @@
+import { DialogoFocoDirective } from '../../../core/layout/dialogo-foco';
 import { Component, DestroyRef, OnChanges, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -8,7 +9,7 @@ import { CobranzaService } from './cobranza-service';
 import { BorradorRecordatorio, ResultadoRecordatorio, estadoRecordatorio } from './recordatorio-cobranza';
 
 type Canal='WHATSAPP'|'CORREO';
-@Component({selector:'app-recordatorio-cobranza',imports:[CommonModule,FormsModule,RouterLink],
+@Component({selector:'app-recordatorio-cobranza',imports:[DialogoFocoDirective,CommonModule,FormsModule,RouterLink],
   templateUrl:'./recordatorio-dialogo.html',styleUrl:'./recordatorio-dialogo.css'})
 export class RecordatorioDialogoComponent implements OnChanges {
   readonly ventaId=input.required<number>();readonly soloHistorial=input(false);

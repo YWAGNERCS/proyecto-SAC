@@ -67,8 +67,30 @@
   <div class="alert alert-danger">{{ error() }}</div>
 }
 
-<p id="ayuda-calendario" class="ayuda-calendario">Desliza el calendario horizontalmente para ver todos los días. También puedes usar las flechas del teclado al enfocarlo.</p>
-<section class="tarjeta-calendario">
+<section class="mes-celular" aria-label="Calendario mensual en celular">
+  <p class="ayuda-calendario">Toca un día para ver sus visitas completas debajo del calendario.</p>
+  <div class="mes-compacto">
+    @for (nombre of nombresDiasSemana; track nombre) { <span class="nombre-dia">{{ nombre }}</span> }
+    @for (d of diasCuadricula(); track d.fecha) {
+      <button type="button" [disabled]="!d.esMesActual" [class.hoy]="d.hoy" [attr.aria-pressed]="d.fecha === diaVisible()"
+        [attr.aria-label]="d.fecha + ': ' + visitasDelDia(d.fecha).length + ' visitas'" (click)="diaSeleccionado.set(d.fecha)">
+        <strong>{{ d.numero }}</strong><small>{{ visitasDelDia(d.fecha).length ? visitasDelDia(d.fecha).length + ' vis.' : '—' }}</small>
+      </button>
+    }
+  </div>
+  <h2 class="titulo-dia-celular">Visitas del {{ diaVisible() | date:'dd/MM/yyyy' }}</h2>
+  @for (m of visitasDelDia(diaVisible()); track m.id) {
+    <article class="visita-dia-celular">
+      <strong>{{ m.clienteNombre }}</strong><p>{{ m.equipos || 'Mantenimiento' }}</p>
+      <span class="badge" [class]="claseEstado(m.estado)">{{ m.estado }}</span>
+      @if (m.tecnico) { <p>Técnico: {{ m.tecnico }}</p> }
+      @if (m.ordenTrabajoId) { <a class="btn btn-secondary" [routerLink]="['/servicios/ordenes',m.ordenTrabajoId]">Ver orden #{{ m.ordenTrabajoId }}</a> }
+      @else if (m.estado === 'PENDIENTE') { <button type="button" class="btn btn-primary" (click)="designarTecnico(m)">Designar técnico</button> }
+    </article>
+  } @empty { <p class="muted">No hay visitas programadas para este día.</p> }
+</section>
+<p id="ayuda-calendario" class="ayuda-calendario ayuda-escritorio">Desliza el calendario horizontalmente para ver todos los días. También puedes usar las flechas del teclado al enfocarlo.</p>
+<section class="tarjeta-calendario calendario-escritorio">
   <div class="calendario-mes" tabindex="0" role="region" aria-label="Días del calendario" aria-describedby="ayuda-calendario">
     <!-- Fila de nombres de días de la semana -->
     <div class="cabecera-dias-semana">

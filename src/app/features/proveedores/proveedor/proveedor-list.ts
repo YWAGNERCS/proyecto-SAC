@@ -1,3 +1,5 @@
+import { TarjetaMovilComponent } from '../../../core/layout/tarjeta-movil';
+import { OrdenMovilComponent } from '../../../core/layout/orden-movil';
 import { Component, OnInit, signal, inject, computed } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CommonModule } from '@angular/common';
@@ -18,7 +20,7 @@ const CAMPOS_ORDEN: CamposOrden<Proveedor> = {
 @Component({
   selector: 'app-proveedor-list',
   standalone: true,
-  imports: [CommonModule, RouterLink, OrdenComponent],
+  imports: [TarjetaMovilComponent, OrdenMovilComponent,CommonModule, RouterLink, OrdenComponent],
   templateUrl: './proveedor-list.html',
   styleUrl: './proveedor-list.css',
 })

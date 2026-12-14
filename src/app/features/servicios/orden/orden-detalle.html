@@ -13,7 +13,6 @@
       <p class="page-sub">{{ etiquetaTipo(o.tipo) }} · {{ o.clienteNombre }}@if (o.sedeNombre) { · sede {{ o.sedeNombre }} }</p>
     </div>
     <div class="d-flex gap-2">
-      <a routerLink="/servicios/ordenes" class="btn btn-outline-secondary">Volver</a>
       @if (o.estado === 'PROGRAMADA') {
         @if (puedeServicios()) { <button type="button" class="btn btn-outline-secondary" (click)="abrirCancelar()">Cancelar orden</button> }
         <a [routerLink]="['/servicios/ordenes', o.id, 'editar']" class="btn btn-secondary">Editar</a>

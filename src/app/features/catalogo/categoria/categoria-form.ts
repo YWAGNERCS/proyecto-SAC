@@ -1,3 +1,4 @@
+import { CambiosSinGuardarDirective } from '../../../core/layout/cambios-sin-guardar';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -6,10 +7,13 @@ import { IconoComponent } from '../../../core/layout/icono';
 
 @Component({
   selector: 'app-categoria-form',
-  imports: [IconoComponent, ReactiveFormsModule],
+  imports: [CambiosSinGuardarDirective,IconoComponent, ReactiveFormsModule],
   templateUrl: './categoria-form.html',
 })
 export class CategoriaForm {
+  private formularioGuardado = false;
+  hayCambiosSinGuardar(): boolean { return !this.formularioGuardado && (this.form.dirty); }
+
   private readonly fb = inject(FormBuilder);
   private readonly categoriaService = inject(CategoriaService);
   private readonly route = inject(ActivatedRoute);
@@ -63,7 +67,7 @@ export class CategoriaForm {
 
     this.loading.set(true);
     peticion.subscribe({
-      next: () => this.router.navigate(['/catalogo/categorias']),
+      next: () => { this.formularioGuardado = true; this.router.navigate(['/catalogo/categorias']); },
       error: () => {
         this.error.set('No se pudo guardar la categoría.');
         this.loading.set(false);

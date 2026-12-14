@@ -127,7 +127,85 @@
         <input type="checkbox" [ngModel]="soloVencidas()" (ngModelChange)="soloVencidas.set($event)"> Solo vencidas
       </label>
     </div>
-    <div class="table-responsive">
+
+    <app-orden-movil [orden]="ordenCuentas()" (cambiar)="ordenCuentas.set($event)" [opciones]="[{campo:'venta',texto:'Venta'},{campo:'cliente',texto:'Cliente'},{campo:'vence',texto:'Vencimiento'},{campo:'cobrado',texto:'Aplicado al saldo'},{campo:'saldo',texto:'Saldo'}]" />
+    <section class="lista-celular" aria-label="Ventas pendientes">
+      @if (loading()) { <p class="vacio" role="status">Cargando…</p> }
+      @for (c of cuentasFiltradas(); track c.ventaId) {
+        <article class="movimiento-celular">
+          <header class="movimiento-cabecera">
+            <div><span class="muted">Venta #{{ c.ventaId }}</span><h2>{{ c.clienteNombre }}</h2>
+              @if (c.comprobante) { <span class="muted">{{ c.comprobante }}</span> }
+            </div>
+            <div class="importe-celular"><span>Saldo total</span><strong>{{ simbolo(c.moneda) }} {{ c.saldo | number:'1.2-2' }}</strong></div>
+          </header>
+          <div class="estado-celular">
+            @if (c.netoPorCobrar <= 0 && c.deduccionPendiente > 0) {
+              <span class="constancia-estado">{{ c.tipoDeduccion === 'DETRACCION' ? 'Detracción' : 'Retención' }} pendiente</span>
+            } @else { <app-estado grupo="pago" [valor]="c.diasAtraso > 0 ? 'ATRASADO' : 'PENDIENTE'" /> }
+            <span class="muted">Vence: {{ c.fechaLimitePago ?? 'Sin fecha' }}</span>
+          </div>
+          <div class="desglose-celular">
+                <div class="saldo-concepto"><span>Pago a JD</span><strong>{{ simbolo(c.moneda) }} {{ c.netoPorCobrar | number: '1.2-2' }}</strong></div>
+                @if (c.deduccionPendiente > 0) {
+                  <div class="saldo-concepto saldo-constancia"><span>{{ c.tipoDeduccion === 'DETRACCION' ? 'Detracción' : 'Retención' }} por acreditar</span><strong>{{ simbolo(c.moneda) }} {{ c.deduccionPendiente | number: '1.2-2' }}</strong></div>
+                  @if (c.tipoDeduccion === 'DETRACCION' && c.moneda === 'DOLARES' && c.montoDetraccionSoles != null) {
+                    <div class="muted">Depósito BN del comprobante: S/ {{ c.montoDetraccionSoles | number: '1.2-2' }}</div>
+                  }
+                }
+                <div class="saldo-total muted">Saldo total: {{ simbolo(c.moneda) }} {{ c.saldo | number:'1.2-2' }}</div>
+              </div>
+          <details class="detalle-celular">
+            <summary>Ver cuotas y detalle</summary>
+            <div class="detalle-contenido">
+              <p class="muted">Venta del {{ c.fechaVenta }}@if (c.diasAtraso > 0) { · {{ c.diasAtraso }} día(s) de atraso }</p>
+
+                <div class="avance" role="img" [attr.aria-label]="'Aplicado al saldo ' + (avance(c) | number: '1.0-0') + ' % (incluye constancias)'">
+                  <div class="avance-barra" [style.width.%]="avance(c)"></div>
+                </div>
+                <div class="muted num">{{ simbolo(c.moneda) }} {{ c.cobrado | number: '1.2-2' }} de {{ c.total | number: '1.2-2' }}</div>
+                <small class="muted">Incluye pagos y constancias registradas.</small>
+                @for(q of c.cuotas; track q.numero){
+                  <div class="cuota-resumen">
+                    <small>Cuota {{ q.numero }} · {{ q.vencimiento }}</small>
+                    @if (c.tipoDeduccion !== 'NINGUNA') {
+                      <small>Pago a JD pendiente: {{ simbolo(c.moneda) }} {{ q.pendiente | number:'1.2-2' }}</small>
+                      @if (q.pendiente <= 0) { <span class="cuota-cubierta">Pago a JD cubierto</span> }
+                      @else { <app-estado grupo="pago" [valor]="q.estado" /> }
+                    } @else {
+                      <small>Pendiente: {{ simbolo(c.moneda) }} {{ q.pendiente | number:'1.2-2' }}</small>
+                      <app-estado grupo="pago" [valor]="q.estado" />
+                    }
+                  </div>
+                }
+                @if (c.deduccionPendiente > 0 && c.netoPorCobrar <= 0) {
+                  <p class="constancia-pendiente">El pago a JD está cubierto. La venta sigue pendiente por la constancia de {{ nombreDeduccion(c) }}.</p>
+                }
+                @if (c.creditoDevoluciones) { <small>Notas de crédito: {{ c.creditoDevoluciones | number: '1.2-2' }} {{ c.moneda }}</small> }
+
+
+              <app-resumen-recordatorios [ventaId]="c.ventaId" [registros]="ultimosRecordatorios()[c.ventaId]??[]"
+                [cargando]="cargandoRecordatorios()" [error]="errorRecordatorios()" (historial)="abrirRecordatorio(c.ventaId,true)" />
+
+            </div>
+          </details>
+          <footer class="acciones-celular">
+                <button type="button" class="btn btn-sm btn-secondary" (click)="abrirRecordatorio(c.ventaId)"
+                  title="Elegir WhatsApp, correo o ambos y revisar los mensajes">Recordar</button>
+                @if (c.deduccionPendiente > 0) {
+                  <button class="btn btn-sm btn-secondary" (click)="abrirCobro(c, true)"
+                          [title]="c.tipoDeduccion === 'DETRACCION' ? 'Registrar la constancia de depósito de la detracción' : 'Registrar el comprobante de retención'">
+                    {{ c.tipoDeduccion === 'DETRACCION' ? 'Detracción' : 'Retención' }}</button>
+                }
+                <button class="btn btn-sm btn-primary" (click)="abrirCobro(c)" [disabled]="c.netoPorCobrar <= 0"
+                        [title]="c.netoPorCobrar <= 0 ? 'El pago a JD está cubierto. Falta acreditar la constancia.' : 'Registrar dinero recibido directamente por JD'">Registrar pago a JD</button>
+              </footer>
+        </article>
+      } @empty {
+        @if (!loading()) { <p class="vacio">{{ cuentas().length === 0 ? 'No hay pagos ni constancias pendientes.' : 'Ninguna cuenta coincide con el filtro.' }}</p> }
+      }
+    </section>
+    <div class="table-responsive tabla-escritorio">
       <table class="table tabla-movil">
         <thead>
           <tr>
@@ -223,6 +301,10 @@
 } @else if (vista() === 'HISTORIAL') {
   <div class="card">
     <div class="barra-tabla">
+      <input type="search" class="form-control buscador" aria-label="Buscar cobro, cliente, venta o referencia" placeholder="Buscar cobro, cliente, venta o referencia" [ngModel]="busquedaHistorial()" (ngModelChange)="busquedaHistorial.set($event)">
+      <label class="campo-corto"><span class="form-label">Estado del cobro</span>
+        <select class="form-select" [ngModel]="estadoHistorial()" (ngModelChange)="estadoHistorial.set($event)"><option value="">Todos</option><option value="VIGENTE">Vigentes</option><option value="ANULADO">Anulados</option></select>
+      </label>
       <div class="campo-corto">
         <label class="form-label" for="hDesde">Desde</label>
         <input id="hDesde" type="date" class="form-control" [max]="hoy" [ngModel]="desde()" (ngModelChange)="desde.set($event)">
@@ -238,7 +320,7 @@
           @for (m of metodosHistorial(); track m.valor) { <option [value]="m.valor">{{ m.etiqueta }}</option> }
         </select>
       </div>
-      @if (desde() || hasta() || metodo()) {
+      @if (desde() || hasta() || metodo() || busquedaHistorial() || estadoHistorial()) {
         <button type="button" class="btn btn-outline-secondary" (click)="limpiarFiltrosHistorial()">Limpiar</button>
       }
       <div class="total-periodo">
@@ -247,7 +329,30 @@
           @if (totalHistorial().dolares > 0) { · US$ {{ totalHistorial().dolares | number: '1.2-2' }} }</strong>
       </div>
     </div>
-    <div class="table-responsive">
+
+
+    <app-orden-movil [orden]="ordenCobros()" (cambiar)="ordenCobros.set($event)" [opciones]="[{campo:'id',texto:'Cobro'},{campo:'fecha',texto:'Fecha'},{campo:'cliente',texto:'Cliente'},{campo:'metodo',texto:'Método'},{campo:'monto',texto:'Monto'}]" />
+    <section class="lista-celular" aria-label="Historial de cobros">
+      @if (loading()) { <p class="vacio" role="status">Cargando…</p> }
+      @for (c of cobrosFiltrados(); track c.id; let i = $index) {
+        @if (i === 0 || cobrosFiltrados()[i - 1].fecha !== c.fecha) { <h3 class="fecha-grupo-movil">{{ c.fecha | date:'dd/MM/yyyy' }}</h3> }
+        <app-tarjeta-movil [titulo]="c.clienteNombre" [referencia]="'Cobro #' + c.id" [tieneAcciones]="c.estado === 'VIGENTE' && puedeAnularCobros()">
+          <span movil-importe [class.cobro-anulado]="c.estado === 'ANULADO'"><strong class="monto-cobro">{{ simbolo(c.moneda) }} {{ c.montoTotal | number:'1.2-2' }}</strong></span>
+          <div movil-estado class="estados-movil"><app-estado grupo="movimiento" [valor]="c.estado" /><span>{{ etiquetaMetodo(c.metodoPago) }}</span></div>
+          <div movil-detalle>
+            @if (c.registradoPor) { <p>Registrado por {{ c.registradoPor }}</p> }
+            @if (c.referencia) { <p>Referencia: {{ c.referencia }}</p> }
+            @if (c.notas) { <p>{{ c.notas }}</p> }
+            @if (c.estado === 'ANULADO') { <p>{{ c.fechaAnulacion }} por {{ c.anuladoPor }}: {{ c.motivoAnulacion }}</p> }
+            @for (a of c.abonos; track a.ventaId) { <p>Venta #{{ a.ventaId }}: {{ simbolo(c.moneda) }} {{ a.monto | number:'1.2-2' }}</p> }
+          </div>
+          <div movil-acciones class="acciones-tarjeta-movil">
+            @if (c.estado === 'VIGENTE' && puedeAnularCobros()) { <button type="button" class="btn btn-secondary" (click)="abrirAnulacion(c)">Anular cobro</button> }
+          </div>
+        </app-tarjeta-movil>
+      } @empty { @if (!loading()) { <p class="vacio">{{ cobros().length === 0 ? 'Aún no hay cobros registrados.' : 'Ningún cobro coincide con el filtro.' }}</p> } }
+    </section>
+    <div class="table-responsive tabla-escritorio">
       <table class="table">
         <thead>
           <tr>
@@ -304,7 +409,36 @@
   </div>
 } @else {
   <div class="card">
-    <div class="table-responsive">
+
+    <app-orden-movil [orden]="ordenDevoluciones()" (cambiar)="ordenDevoluciones.set($event)" [opciones]="[{campo:'venta',texto:'Venta'},{campo:'cliente',texto:'Cliente'},{campo:'anulada',texto:'Fecha'},{campo:'monto',texto:'Monto'},{campo:'estado',texto:'Estado'}]" />
+    <section class="lista-celular" aria-label="Devoluciones">
+      @if (loading()) { <p class="vacio" role="status">Cargando…</p> }
+      @for (d of devolucionesVisibles(); track d.id) {
+        <article class="movimiento-celular">
+          <header class="movimiento-cabecera">
+            <div><span class="muted">Venta #{{ d.ventaId }}</span><h2>{{ d.clienteNombre }}</h2></div>
+            <div class="importe-celular"><span>Reembolso</span><strong>{{ simbolo(d.moneda) }} {{ d.monto | number:'1.2-2' }}</strong></div>
+          </header>
+          <div class="estado-celular"><app-estado grupo="reembolso" [valor]="d.estado" /></div>
+          <details class="detalle-celular"><summary>Ver detalle de la devolución</summary><div class="detalle-contenido">
+            <p>Generada el {{ d.fechaAnulacion }}</p>
+            @if (d.notas) { <p>{{ d.notas }}</p> }
+            @if (d.estado === 'DEVUELTA') { <p>Devuelta el {{ d.fechaDevolucion }} · {{ etiquetaMetodo(d.metodoPago ?? '') }}</p> }
+            @if (d.referencia) { <p>Referencia: {{ d.referencia }}</p> }
+          </div></details>
+          <footer class="acciones-celular">
+                @if (d.estado === 'PENDIENTE' && puedeDevolver()) {
+                  <button class="btn btn-sm btn-primary" (click)="abrirDevolucion(d)">Registrar devolución</button>
+                } @else if (d.estado === 'PENDIENTE') {
+                  <span class="muted">La registra el administrador</span>
+                }
+              </footer>
+        </article>
+      } @empty {
+        @if (!loading()) { <p class="vacio">No hay reembolsos pendientes ni registrados.</p> }
+      }
+    </section>
+    <div class="table-responsive tabla-escritorio">
       <table class="table">
         <thead>
           <tr>
@@ -357,7 +491,7 @@
 <!-- ── Diálogo: registrar cobro (formulario reactivo: cabecera + FormArray de abonos) ── -->
 @if (dialogo(); as d) {
   <div class="dialogo-fondo" (click)="cerrar()">
-    <form class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloCobro"
+    <form class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloCobro" tabindex="-1" appDialogoFoco [bloqueado]="guardando()" (cerrar)="cerrar()"
           [formGroup]="cobroForm" (ngSubmit)="confirmar()" (click)="$event.stopPropagation()" novalidate>
       <h3 id="tituloCobro" style="margin: 0 0 4px 0; font-weight: 700;">Registrar cobro</h3>
       <p class="muted" style="margin: 0 0 16px 0;">
@@ -444,7 +578,7 @@
 <!-- ── Diálogo: anular un cobro ─────────────────────────── -->
 @if (anulacionAbierta(); as c) {
   <div class="dialogo-fondo" (click)="cerrarAnulacion()">
-    <form class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloAnulacion"
+    <form class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloAnulacion" tabindex="-1" appDialogoFoco [bloqueado]="guardando()" (cerrar)="cerrarAnulacion()"
           (ngSubmit)="confirmarAnulacion()" (click)="$event.stopPropagation()" novalidate>
       <h3 id="tituloAnulacion" style="margin: 0 0 4px 0; font-weight: 600;">Anular el cobro #{{ c.id }}</h3>
       <p class="muted" style="margin: 0 0 16px 0;">
@@ -476,7 +610,7 @@
 <!-- ── Diálogo: registrar devolución ────────────────────── -->
 @if (devolucionAbierta(); as d) {
   <div class="dialogo-fondo" (click)="cerrarDevolucion()">
-    <form class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloDevolucion"
+    <form class="card dialogo" role="dialog" aria-modal="true" aria-labelledby="tituloDevolucion" tabindex="-1" appDialogoFoco [bloqueado]="guardando()" (cerrar)="cerrarDevolucion()"
           [formGroup]="devolucionForm" (ngSubmit)="confirmarDevolucion()" (click)="$event.stopPropagation()" novalidate>
       <h3 id="tituloDevolucion" style="margin: 0 0 4px 0; font-weight: 700;">Registrar devolución</h3>
       <p class="muted" style="margin: 0 0 16px 0;">

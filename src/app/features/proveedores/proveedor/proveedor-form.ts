@@ -1,3 +1,5 @@
+import { DialogoFocoDirective } from '../../../core/layout/dialogo-foco';
+import { CambiosSinGuardarDirective, confirmarSalidaConCambios } from '../../../core/layout/cambios-sin-guardar';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -11,10 +13,13 @@ type Tipo = Proveedor['tipo'];
 
 @Component({
   selector: 'app-proveedor-form',
-  imports: [IconoComponent, ReactiveFormsModule, RouterLink],
+  imports: [DialogoFocoDirective,CambiosSinGuardarDirective,IconoComponent, ReactiveFormsModule, RouterLink],
   templateUrl: './proveedor-form.html',
 })
 export class ProveedorFormComponent {
+  private formularioGuardado = false;
+  hayCambiosSinGuardar(): boolean { return !this.formularioGuardado && (this.form.dirty); }
+
   readonly enDialogo = input(false);
   readonly guardado = output<Proveedor>();
   readonly cancelado = output<void>();
@@ -150,6 +155,7 @@ export class ProveedorFormComponent {
     this.loading.set(true);
     peticion.subscribe({
       next: (proveedor) => {
+        this.formularioGuardado = true;
         this.loading.set(false);
         if (this.enDialogo()) this.guardado.emit(proveedor);
         else this.router.navigate(['/proveedores']);
@@ -167,7 +173,7 @@ export class ProveedorFormComponent {
   }
 
   protected cancelar(): void {
-    if (!this.loading()) this.cancelado.emit();
+    if (!this.loading() && confirmarSalidaConCambios(this.hayCambiosSinGuardar())) this.cancelado.emit();
   }
 
   protected mensajeValidacion(campo: keyof typeof this.form.controls): string {

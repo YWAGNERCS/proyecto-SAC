@@ -16,7 +16,25 @@
 
 @if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
 
-<section class="tarjeta sin-relleno">
+<section class="agenda-celular" aria-label="Agenda semanal en celular">
+  @for (d of dias(); track d.fecha) {
+    <article class="dia-agenda-celular">
+      <h2>{{ d.nombre }} {{ d.fecha }}</h2>
+      @for (t of tecnicos(); track t) {
+        @for (o of visitas(t,d.fecha); track o.id) {
+          <a class="visita" [routerLink]="['/servicios/ordenes',o.id]" [attr.data-estado]="o.estado" [class.cruce]="cruces().has(o.id)">
+            <span class="hora">{{ horario(o) }} · {{ t }}</span><strong>{{ o.clienteNombre }}</strong>
+            <small>{{ etiqueta(o.tipo) }} · Orden #{{ o.id }} · {{ o.estado }}</small>
+          </a>
+        }
+      }
+      @if (!pasado(d)) { <button class="btn btn-secondary" type="button" (click)="programar(null,d)">Programar visita</button> }
+    </article>
+  }
+  @if (cargando()) { <p role="status">Cargando…</p> }
+  @else if (!ordenes().length) { <p>No hay visitas programadas esta semana.</p> }
+</section>
+<section class="tarjeta sin-relleno agenda-escritorio">
   <div class="calendario">
     <table class="semana">
       <thead>
