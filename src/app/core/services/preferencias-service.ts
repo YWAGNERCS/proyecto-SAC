@@ -12,6 +12,7 @@ interface Guardadas {
   periodoTablero?: PeriodoTablero;
   tamanoLetra?: TamanoLetra;
   tema?: Tema;
+  temaIndependiente?: boolean;
 }
 
 /**
@@ -25,7 +26,7 @@ export class PreferenciasService {
 
   readonly periodoTablero = signal<PeriodoTablero>(this.guardadas.periodoTablero ?? 'MES');
   readonly tamanoLetra = signal<TamanoLetra>(this.guardadas.tamanoLetra ?? 'NORMAL');
-  readonly tema = signal<Tema>(this.guardadas.tema ?? 'SISTEMA');
+  readonly tema = signal<Tema>(this.guardadas.tema ?? 'CLARO');
 
   private readonly consultaOscuro = matchMedia('(prefers-color-scheme: dark)');
   private readonly sistemaOscuro = signal(this.consultaOscuro.matches);
@@ -38,10 +39,10 @@ export class PreferenciasService {
     effect(() => {
       // data-theme en <html>: styles.css redefine los colores con [data-theme='oscuro']
       document.documentElement.dataset['theme'] = this.oscuro() ? 'oscuro' : 'claro';
-      document.documentElement.style.colorScheme = this.oscuro() ? 'dark' : 'light';
+      document.documentElement.style.colorScheme = this.oscuro() ? 'dark' : 'only light';
     });
     effect(() => {
-      const datos: Guardadas = { periodoTablero: this.periodoTablero(), tamanoLetra: this.tamanoLetra(), tema: this.tema() };
+      const datos: Guardadas = { periodoTablero: this.periodoTablero(), tamanoLetra: this.tamanoLetra(), tema: this.tema(), temaIndependiente: true };
       try {
         localStorage.setItem(CLAVE, JSON.stringify(datos));
       } catch {
@@ -58,7 +59,9 @@ export class PreferenciasService {
 
   private leer(): Guardadas {
     try {
-      return JSON.parse(localStorage.getItem(CLAVE) ?? '{}') as Guardadas;
+      const datos = JSON.parse(localStorage.getItem(CLAVE) ?? '{}') as Guardadas | null;
+      // Aplicar una vez el nuevo inicio claro también a los navegadores ya usados.
+      return datos?.temaIndependiente ? datos : { ...datos, tema: 'CLARO' };
     } catch {
       return {};
     }

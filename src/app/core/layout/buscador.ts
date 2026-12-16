@@ -46,6 +46,19 @@ export class BuscadorComponent {
   readonly iconoBuscar = ICONOS.buscar;
   readonly texto = signal('');
   readonly abierto = signal(false);
+  readonly movilAbierto = signal(false);
+
+  abrirMovil() {
+    this.movilAbierto.set(true);
+    setTimeout(() => this.campo()?.nativeElement.focus());
+  }
+
+  cerrarMovil() {
+    this.movilAbierto.set(false);
+    this.abierto.set(false);
+    this.campo()?.nativeElement.blur();
+    (this.host.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.buscador-abrir')?.focus();
+  }
   readonly cargando = signal(false);
   readonly seleccion = signal(0);
 
@@ -102,13 +115,16 @@ export class BuscadorComponent {
   atajo(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      this.campo()?.nativeElement.focus();
+      this.abrirMovil();
     }
   }
 
   @HostListener('document:click', ['$event'])
   clicAfuera(e: MouseEvent) {
-    if (!this.host.nativeElement.contains(e.target as Node)) this.abierto.set(false);
+    if (!this.host.nativeElement.contains(e.target as Node)) {
+      this.abierto.set(false);
+      this.movilAbierto.set(false);
+    }
   }
 
   enfocar() {
@@ -146,8 +162,7 @@ export class BuscadorComponent {
       e.preventDefault();
       this.ir(this.resultados()[this.seleccion()]);
     } else if (e.key === 'Escape') {
-      this.abierto.set(false);
-      (e.target as HTMLInputElement).blur();
+      this.cerrarMovil();
     }
   }
 
@@ -155,6 +170,7 @@ export class BuscadorComponent {
     this.router.navigate(r.ruta);
     this.texto.set('');
     this.abierto.set(false);
+    this.movilAbierto.set(false);
     this.campo()?.nativeElement.blur();
   }
 }

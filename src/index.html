@@ -12,9 +12,11 @@
     // Tema antes de que cargue Angular, para no ver un destello claro al abrir en modo oscuro
     // (misma regla que PreferenciasService; si falla, Angular lo aplica igual al iniciar)
     try {
-      var tema = (JSON.parse(localStorage.getItem('sgejd.preferencias') || '{}').tema) || 'SISTEMA';
+      var preferencias = JSON.parse(localStorage.getItem('sgejd.preferencias') || '{}') || {};
+      var tema = preferencias.temaIndependiente ? (preferencias.tema || 'CLARO') : 'CLARO';
       var oscuro = tema === 'OSCURO' || (tema === 'SISTEMA' && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.theme = oscuro ? 'oscuro' : 'claro';
+      document.documentElement.style.colorScheme = oscuro ? 'dark' : 'only light';
     } catch (e) {}
   </script>
 </head>

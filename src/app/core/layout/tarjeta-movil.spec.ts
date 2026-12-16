@@ -3,6 +3,25 @@ import { TarjetaMovilComponent } from './tarjeta-movil';
 import { OrdenMovilComponent } from './orden-movil';
 
 describe('Tarjetas y acciones en celular', () => {
+  it('abre y cierra el detalle con un botón accesible sin abrir el menú de acciones', async () => {
+    const fixture = TestBed.createComponent(TarjetaMovilComponent);
+    fixture.componentRef.setInput('titulo', 'Cliente de prueba');
+    fixture.componentRef.setInput('referencia', 'Venta #102');
+    await fixture.whenStable();
+    const raiz = fixture.nativeElement as HTMLElement;
+    const boton = raiz.querySelector<HTMLButtonElement>('.boton-detalle')!;
+    const contenido = raiz.querySelector<HTMLElement>('.contenido')!;
+    expect(boton.getAttribute('aria-controls')).toBe(contenido.id);
+    expect(contenido.hidden).toBe(true);
+    boton.click(); await fixture.whenStable();
+    expect(boton.textContent).toContain('Ocultar detalle');
+    expect(boton.getAttribute('aria-expanded')).toBe('true');
+    expect(contenido.hidden).toBe(false);
+    expect(raiz.querySelector('details[open]')).toBeNull();
+    boton.click(); await fixture.whenStable();
+    expect(boton.textContent).toContain('Ver detalle');
+    expect(contenido.hidden).toBe(true);
+  });
   it('conserva el nombre completo y cierra las acciones con Escape o al tocar fuera', async () => {
     const fixture = TestBed.createComponent(TarjetaMovilComponent);
     const titulo = 'Cliente con un nombre largo que debe leerse completo en el celular';

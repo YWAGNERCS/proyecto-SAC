@@ -1,94 +1,109 @@
 @if (auth.autenticado()) {
-<!-- ── Saludo, rango de fechas y acción principal ── -->
-<div class="cabecera">
-  <h1 class="saludo">{{ saludo() }}, <span>{{ primerNombre() }}</span></h1>
-  <div class="cabecera-acciones">
+<header class="cabecera">
+  <div><p class="fecha-hoy">{{ fechaHoy }}</p><h1 class="saludo">{{ saludo() }}, <span>{{ primerNombre() }}</span></h1></div>
+  <nav class="accesos" aria-label="Crear un registro">
+    <a routerLink="/proformas/nueva" class="btn btn-secondary">+ Nueva cotización</a>
+    <a routerLink="/ventas/nueva" class="btn btn-primary">+ Nueva venta</a>
+    <a routerLink="/servicios/ordenes/nueva" class="btn btn-secondary">+ Nueva orden</a>
+  </nav>
+</header>
+@if (error()) {
+  <div class="alert alert-danger" role="alert">No se pudo actualizar el inicio. Reintenta para consultar los importes y servicios.
+    <button type="button" class="btn btn-secondary" (click)="cargar()">Reintentar</button></div>
+}
+@if (cargando()) {
+  <div class="estado-consulta" role="status" aria-busy="true">Consultando pendientes, servicios y movimientos…</div>
+} @else if (!error()) {
+<div class="tablero">
+  <section class="tarjeta zona-atencion" aria-labelledby="titulo-atencion">
+    <div class="tarjeta-cabecera"><div><p class="sobre-titulo">Para atender</p><h2 id="titulo-atencion">Lo que requiere atención</h2></div><app-icono nombre="alerta" /></div>
+    <div class="atenciones">
+      <a class="atencion vencida" [class.sin-pendientes]="pagosVencidos() === 0" routerLink="/cobranza" [queryParams]="{vencidas: 1}">
+        <div><strong>Pagos vencidos</strong><small>Cuotas y pagos que ya vencieron</small></div><span class="contador">{{ pagosVencidos() }}</span>
+      </a>
+      <a class="atencion deduccion" [class.sin-pendientes]="deduccionesPendientes() === 0" routerLink="/cobranza" [queryParams]="{pendiente: 'CONSTANCIA'}">
+        <div><strong>Detracciones y retenciones</strong><small>Pendientes de acreditar con su constancia</small></div><span class="contador">{{ deduccionesPendientes() }}</span>
+      </a>
+      <a class="atencion facturacion" [class.sin-pendientes]="!porEmitir() && !enviosPorRevisar()" routerLink="/ventas">
+        <div><strong>Comprobantes por revisar</strong><small>{{ porEmitir() }} por emitir
+          @if (cargandoFacturacion()) { · Consultando envíos… }
+          @else if (errorFacturacion()) { · No se pudieron consultar los envíos }
+          @else { · {{ enviosPorRevisar() }} con envío pendiente o error }
+        </small></div><span class="contador">{{ cargandoFacturacion() || errorFacturacion() ? '—' : porEmitir() + enviosPorRevisar() }}</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="tarjeta zona-servicios" aria-labelledby="titulo-servicios">
+    <div class="tarjeta-cabecera"><div><p class="sobre-titulo">La jornada de hoy</p><h2 id="titulo-servicios">Servicios de hoy</h2></div><span class="cantidad">{{ serviciosHoy().length }}</span></div>
+    @if (errorMantenimientos()) {
+      <p class="aviso-parcial" role="status">No se pudieron consultar los mantenimientos. Puedes revisarlos en la agenda.</p>
+    }
+    <div class="servicios">
+      @for (s of serviciosHoy().slice(0, 5); track s.clave) {
+        <a class="servicio" [routerLink]="s.ruta">
+          <span class="hora">{{ s.hora || 'Sin hora' }}</span>
+          <div><span class="tipo-servicio">{{ s.tipo }}</span><strong>{{ s.cliente }}</strong><small>{{ s.tecnico }}</small></div>
+          <span class="flecha" aria-hidden="true">→</span>
+        </a>
+      } @empty {
+        @if (!errorMantenimientos()) { <div class="vacio-jornada"><app-icono nombre="contratos" [tamano]="28" /><strong>No hay servicios programados para hoy</strong><p>Las instalaciones, visitas y mantenimientos aparecerán aquí.</p></div> }
+      }
+    </div>
+    @if (serviciosHoy().length > 5) { <p class="nota">Hay {{ serviciosHoy().length - 5 }} servicios más en la agenda.</p> }
+    <a routerLink="/servicios/agenda" class="btn btn-secondary enlace-agenda">Abrir agenda de técnicos <span aria-hidden="true">→</span></a>
+  </section>
+
+  <section class="tarjeta zona-cobrar" aria-labelledby="titulo-cobrar">
+    <div class="tarjeta-cabecera"><div><p class="sobre-titulo">Cobranza actual</p><h2 id="titulo-cobrar">Dinero por cobrar</h2></div><a routerLink="/cobranza" class="enlace-texto">Ver cobranza →</a></div>
+    <a class="saldo saldo-jd" routerLink="/cobranza" [queryParams]="{pendiente: 'PAGO_JD'}">
+      <span>Pago pendiente a JD</span><strong>S/ {{ porCobrar().pagoSoles | number:'1.2-2' }}</strong>
+      @if (porCobrar().pagoDolares > 0) { <strong class="segunda-moneda">US$ {{ porCobrar().pagoDolares | number:'1.2-2' }}</strong> }
+      <small>Dinero que el cliente debe pagar directamente a JD.</small>
+    </a>
+    <a class="saldo saldo-deduccion" routerLink="/cobranza" [queryParams]="{pendiente: 'CONSTANCIA'}">
+      <span>Detracciones y retenciones pendientes</span><strong>S/ {{ porCobrar().constanciasSoles | number:'1.2-2' }}</strong>
+      @if (porCobrar().constanciasDolares > 0) { <strong class="segunda-moneda">US$ {{ porCobrar().constanciasDolares | number:'1.2-2' }}</strong> }
+      <small>Se acreditan con constancias; no son dinero recibido directamente por JD.</small>
+    </a>
+    <p class="nota">{{ porCobrar().cuentas }} ventas con saldo o constancias pendientes. Las monedas se muestran por separado.</p>
+  </section>
+
+  <section class="tarjeta zona-resumen" aria-labelledby="titulo-resumen">
+    <div class="tarjeta-cabecera"><div><p class="sobre-titulo">Ventas y cobros</p><h2 id="titulo-resumen">Resumen del periodo</h2></div></div>
     <div class="rango">
-      <button type="button" class="pildora" (click)="selectorAbierto.set(!selectorAbierto())" [attr.aria-expanded]="selectorAbierto()"
-              aria-label="Elegir el periodo del tablero">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="iconos.contratos" /></svg>
-        {{ textoRango() }}
-        <svg class="flechita" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      <button type="button" class="selector-periodo" (click)="selectorAbierto.set(!selectorAbierto())" [attr.aria-expanded]="selectorAbierto()" aria-label="Elegir el periodo del resumen">
+        <app-icono nombre="contratos" /> {{ textoRango() }} <span aria-hidden="true">⌄</span>
       </button>
       @if (selectorAbierto()) {
-        <div class="rango-panel" role="dialog" aria-label="Periodo">
-          @for (p of presets; track p.valor) {
-            <button type="button" class="rango-opcion" [class.activo]="preset() === p.valor" (click)="elegirPreset(p.valor)">{{ p.etiqueta }}</button>
-          }
+        <div class="rango-panel" role="dialog" aria-label="Periodo del resumen">
+          @for (p of presets; track p.valor) { <button type="button" class="rango-opcion" [class.activo]="preset() === p.valor" (click)="elegirPreset(p.valor)">{{ p.etiqueta }}</button> }
           <div class="rango-fechas">
             <label>Desde<input type="date" class="form-control" [value]="desde()" [max]="hasta()" (change)="fijarFecha('desde', $any($event.target).value)"></label>
-            <label>Hasta<input type="date" class="form-control" [value]="hasta()" (change)="fijarFecha('hasta', $any($event.target).value)"></label>
+            <label>Hasta<input type="date" class="form-control" [value]="hasta()" [min]="desde()" (change)="fijarFecha('hasta', $any($event.target).value)"></label>
           </div>
         </div>
       }
     </div>
-    <a routerLink="/servicios/ordenes/nueva" class="pildora">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="iconos.nuevo" /></svg> Nueva orden
-    </a>
-    <a routerLink="/ventas/nueva" class="btn btn-primary">
-      <svg viewBox="0 0 24 24" aria-hidden="true" class="icono-btn"><path [attr.d]="iconos.nuevo" /></svg> Nueva venta
-    </a>
-  </div>
-</div>
-
-@if (error()) {
-  <div class="alert alert-danger">No se pudieron completar los indicadores del tablero.
-    <button type="button" class="btn btn-sm btn-secondary" (click)="cargar()">Reintentar</button></div>
-}
-
-@if (cargando()) {
-  <div class="estado-consulta" role="status" aria-busy="true">Consultando indicadores del tablero…</div>
-} @else if (!error()) {
-<div class="tablero">
-
-  <!-- Ventas del periodo: la tarjeta verde -->
-  <section class="tarjeta zona-ventas">
-    <div class="tarjeta-cabecera">
-      <div><h2>Ventas del periodo</h2><p>Sin anuladas, en soles</p></div>
-      <a routerLink="/ventas" class="ir" aria-label="Ir a Ventas"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.flecha" /></svg></a>
+    <div class="resumen-cifras">
+      <a routerLink="/ventas" class="cifra-periodo ventas-periodo"><span>Total vendido</span><strong>S/ {{ resumenPeriodo().ventasSoles | number:'1.2-2' }}</strong><strong class="segunda-moneda">US$ {{ resumenPeriodo().ventasDolares | number:'1.2-2' }}</strong><small>{{ resumenPeriodo().cantidad }} ventas vigentes · con IGV</small></a>
+      <a routerLink="/cobranza" class="cifra-periodo cobros-periodo"><span>Cobros registrados</span><strong>S/ {{ resumenPeriodo().cobrosSoles | number:'1.2-2' }}</strong><strong class="segunda-moneda">US$ {{ resumenPeriodo().cobrosDolares | number:'1.2-2' }}</strong><small>Pagos registrados en Cobranza</small></a>
     </div>
-    <div class="destacada">
-      <div class="destacada-fila">
-        <span class="destacada-marca">JD Refrigeración</span>
-        <span class="destacada-icono" aria-hidden="true"><app-icono nombre="copo" [tamano]="18" /></span>
-      </div>
-      <span class="destacada-etiqueta">{{ ventasPeriodo().cantidad }} {{ ventasPeriodo().cantidad === 1 ? 'venta' : 'ventas' }}</span>
-      <strong class="cifra cifra-destacada">S/ {{ partes(ventasPeriodo().total).entero }}<span>{{ partes(ventasPeriodo().total).decimales }}</span></strong>
-      <div class="destacada-fila destacada-pie">
-        <span>Promedio por venta S/ {{ ventasPeriodo().ticket | number: '1.0-0' }}</span>
-        @if (variacion(ventasPeriodo().variacion); as v) { <span class="destacada-variacion">{{ v }} vs. periodo anterior</span> }
-      </div>
-    </div>
-    @if (ventasPeriodo().dolares > 0) {
-      <p class="nota">Incluye US$ {{ ventasPeriodo().dolares | number: '1.2-2' }} convertidos al tipo de cambio de cada venta.</p>
-    }
+    <p class="nota">Los cobros no incluyen detracciones ni retenciones. El periodo se aplica a este resumen.</p>
   </section>
 
-  <!-- Cobrado en la semana -->
-  <section class="tarjeta zona-semana">
-    <div>
-      <p class="mini-titulo">Cobrado en los últimos 7 días</p>
-      <strong class="cifra">+S/ {{ partes(cobradoSemana().total).entero }}<span>{{ partes(cobradoSemana().total).decimales }}</span></strong>
+  <section class="tarjeta zona-movimientos" aria-labelledby="titulo-movimientos">
+    <div class="tarjeta-cabecera"><div><p class="sobre-titulo">Actividad reciente</p><h2 id="titulo-movimientos">Últimos movimientos</h2></div><div class="enlaces-movimientos"><a routerLink="/ventas">Ventas →</a><a routerLink="/cobranza">Cobros →</a></div></div>
+    <div class="movimientos">
+      @for (m of movimientosRecientes(); track m.clave) {
+        <a class="movimiento" [routerLink]="m.ruta"><div><small>{{ m.tipo }} · {{ m.fecha }}</small><strong>{{ m.cliente }}</strong></div><span>{{ simbolo(m.moneda) }} {{ m.monto | number:'1.2-2' }} <span aria-hidden="true">→</span></span></a>
+      } @empty { <p class="vacio">Todavía no hay ventas ni cobros registrados.</p> }
     </div>
-    @if (variacion(cobradoSemana().variacion); as v) {
-      <span class="variacion" [class.negativa]="(cobradoSemana().variacion ?? 0) < 0">{{ v }}</span>
-    }
   </section>
 
-  <!-- Ventas por mes o por año -->
-  <section class="tarjeta zona-barras">
-    <div class="tarjeta-cabecera">
-      <div class="titulo-con-icono">
-        <span class="icono-caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.comercial" /></svg></span>
-        <div><h2>Ventas por {{ modoBarras() === 'MENSUAL' ? 'mes' : 'año' }}</h2><p>En soles, sin anuladas</p></div>
-      </div>
-      <div class="d-flex gap-2 align-items-center">
-        <div class="interruptor" role="group" aria-label="Agrupar ventas">
-          <button type="button" [class.activo]="modoBarras() === 'MENSUAL'" (click)="modoBarras.set('MENSUAL')">Mensual</button>
-          <button type="button" [class.activo]="modoBarras() === 'ANUAL'" (click)="modoBarras.set('ANUAL')">Anual</button>
-        </div>
-        <a routerLink="/ventas" class="ir" aria-label="Ir al reporte de ventas"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.flecha" /></svg></a>
-      </div>
+  <section class="tarjeta zona-barras" aria-labelledby="titulo-barras">
+    <div class="tarjeta-cabecera"><div><p class="sobre-titulo">Evolución</p><h2 id="titulo-barras">Ventas por {{ modoBarras() === 'MENSUAL' ? 'mes' : 'año' }}</h2><p>Equivalente en soles, con el tipo de cambio de cada venta.</p></div>
+      <div class="interruptor" role="group" aria-label="Agrupar ventas"><button type="button" [class.activo]="modoBarras() === 'MENSUAL'" (click)="modoBarras.set('MENSUAL')">Mensual</button><button type="button" [class.activo]="modoBarras() === 'ANUAL'" (click)="modoBarras.set('ANUAL')">Anual</button></div>
     </div>
     <div class="grafico" role="img"
          [attr.aria-label]="descripcionBarras()">
@@ -111,114 +126,10 @@
         }
       </div>
     </div>
-  </section>
-
-  <!-- Por cobrar y curva de cobros -->
-  <section class="tarjeta zona-cobrar">
-    <div class="tarjeta-cabecera">
-      <div><h2>Pagos y constancias pendientes</h2><p>{{ porCobrar().cuentas }} {{ porCobrar().cuentas === 1 ? 'venta a crédito' : 'ventas a crédito' }}</p></div>
-      <a routerLink="/cobranza" class="ir" aria-label="Ir a Cobranza"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.flecha" /></svg></a>
-    </div>
-    <div class="pagos">
-      <a routerLink="/cobranza" [queryParams]="{ pendiente: 'PAGO_JD' }">
-        <span>Pago pendiente a JD</span><strong>S/ {{ porCobrar().pagoSoles | number:'1.2-2' }}</strong>
-        @if (porCobrar().pagoDolares > 0) { <strong>US$ {{ porCobrar().pagoDolares | number:'1.2-2' }}</strong> }
-        <small>Dinero por recibir directamente.</small>
-      </a>
-      <a routerLink="/cobranza" [queryParams]="{ pendiente: 'CONSTANCIA' }">
-        <span>Constancias por acreditar</span><strong>S/ {{ porCobrar().constanciasSoles | number:'1.2-2' }}</strong>
-        @if (porCobrar().constanciasDolares > 0) { <strong>US$ {{ porCobrar().constanciasDolares | number:'1.2-2' }}</strong> }
-        <small>Detracciones y retenciones pendientes.</small>
-      </a>
-    </div>
-    <svg class="curva" viewBox="0 0 300 110" preserveAspectRatio="none" role="img" aria-label="Cobrado por semana en las últimas 10 semanas">
-      <defs>
-        <linearGradient id="relleno-curva" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#00B4D7" stop-opacity="0.28" />
-          <stop offset="100%" stop-color="#00B4D7" stop-opacity="0" />
-        </linearGradient>
-      </defs>
-      <path [attr.d]="curva().area" fill="url(#relleno-curva)" />
-      <path [attr.d]="curva().linea" fill="none" stroke="#0078B7" stroke-width="2.2" vector-effect="non-scaling-stroke" />
-    </svg>
-    <p class="nota centrado">Cobrado por semana · últimas 10 semanas</p>
-    <div class="acciones-tarjeta">
-      <a routerLink="/cobranza" class="btn btn-primary">Revisar pendientes</a>
-      <a routerLink="/cobranza" [queryParams]="{ vencidas: 1 }" class="pildora">Ver vencidas</a>
-    </div>
-  </section>
-
-  <!-- Últimos cobros -->
-  <section class="tarjeta zona-historial">
-    <div class="tarjeta-cabecera">
-      <div><h2>Últimos cobros</h2><p>Pagos recibidos más recientes</p></div>
-      <a routerLink="/cobranza" class="ir" aria-label="Ir al historial de cobros"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.flecha" /></svg></a>
-    </div>
-    <div class="table-responsive">
-      <table class="tabla-suave">
-        <thead><tr><th>Cliente</th><th>Fecha</th><th>Método</th><th>Estado</th><th class="text-end">Monto</th></tr></thead>
-        <tbody>
-          @for (c of ultimosCobros(); track c.id) {
-            <tr>
-              <td>
-                <div class="persona">
-                  <span class="avatar-mini" [style.background]="tonoAvatar(c.clienteNombre)" aria-hidden="true">{{ iniciales(c.clienteNombre) }}</span>
-                  <span><strong>{{ c.clienteNombre }}</strong><small>Cobro #{{ c.id }}{{ c.registradoPor ? ' · ' + c.registradoPor : '' }}</small></span>
-                </div>
-              </td>
-              <td class="sin-salto">{{ c.fecha }}</td>
-              <td>{{ etiquetaMetodo(c.metodoPago) }}</td>
-              <td><span class="estado" [class.estado-anulado]="c.estado === 'ANULADO'">{{ c.estado === 'ANULADO' ? 'Anulado' : 'Recibido' }}</span></td>
-              <td class="text-end sin-salto"><strong>{{ simbolo(c.moneda) }} {{ c.montoTotal | number: '1.2-2' }}</strong></td>
-            </tr>
-          } @empty {
-            <tr><td colspan="5" class="vacio">{{ cargando() ? 'Cargando…' : 'Todavía no hay cobros.' }}</td></tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- Crédito vencido y órdenes de hoy -->
-  <section class="tarjeta zona-vencido">
-    <div class="titulo-con-icono">
-      <span class="icono-caja" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.cobranza" /></svg></span>
-      <div><h2>Saldo total vencido</h2><p>{{ porCobrar().vencidas ? 'La más atrasada: ' + porCobrar().masAtrasada + ' día(s)' : 'Ninguna cuenta vencida' }}</p></div>
-    </div>
-    <div class="vencido-cifra">
-      <strong class="cifra cifra-grande">S/ {{ partes(porCobrar().vencidoSoles).entero }}<span>{{ partes(porCobrar().vencidoSoles).decimales }}</span></strong>
-      <span class="variacion" [class.negativa]="porCobrar().vencidas > 0">{{ porCobrar().vencidas }} {{ porCobrar().vencidas === 1 ? 'cuenta' : 'cuentas' }}</span>
-    </div>
-    @if (porCobrar().vencidoDolares > 0) { <p class="nota">Además, US$ {{ porCobrar().vencidoDolares | number:'1.2-2' }} vencidos.</p> }
-    <p class="nota">Incluye pagos a JD y constancias vencidas. Las monedas se muestran por separado.</p>
-
-    <a routerLink="/servicios/ordenes" class="subtarjeta">
-      <div class="tarjeta-cabecera">
-        <div><h3>Órdenes de trabajo hoy</h3>
-          <p>{{ ordenesHoy().length ? ordenesHoy().length + (ordenesHoy().length === 1 ? ' orden programada' : ' órdenes programadas') : 'Sin órdenes para hoy' }}</p></div>
-        <span class="ir" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="iconos.flecha" /></svg></span>
-      </div>
-      @if (tecnicosHoy().length) {
-        <div class="avatares" [attr.aria-label]="'Técnicos: ' + tecnicosHoy().join(', ')">
-          @for (t of tecnicosHoy().slice(0, 4); track t) {
-            <span class="avatar-tecnico" [style.background]="tonoAvatar(t)" [title]="t">{{ iniciales(t) }}</span>
-          }
-          @if (tecnicosHoy().length > 4) { <span class="avatar-tecnico avatar-mas">+{{ tecnicosHoy().length - 4 }}</span> }
-        </div>
-      } @else {
-        <p class="nota" style="margin: 0;">Programe una visita desde Postventa o con "Nueva orden".</p>
-      }
-    </a>
+    <p class="nota">El gráfico termina en {{ hasta() }}. Los pendientes y los servicios de hoy mantienen sus fechas actuales.</p>
   </section>
 </div>
 }
-
 } @else {
-<!-- ── Sin sesión: bienvenida ── -->
-<section class="bienvenida">
-  <span class="bienvenida-icono" aria-hidden="true"><app-icono nombre="copo" [tamano]="30" /></span>
-  <h1>Bienvenido a SGE-JD</h1>
-  <p>Sistema de Gestión Empresarial de JD Refrigeración: cotizaciones, ventas, cobranza, servicios técnicos y postventa en un solo lugar.</p>
-  <button type="button" class="btn btn-primary" (click)="auth.iniciarLogin('/')">Iniciar sesión</button>
-</section>
+<section class="bienvenida"><h1>Bienvenido a SGE-JD</h1><p>Ventas, cobranza y servicios de JD Refrigeración.</p><button type="button" class="btn btn-primary" (click)="auth.iniciarLogin('/')">Iniciar sesión</button></section>
 }

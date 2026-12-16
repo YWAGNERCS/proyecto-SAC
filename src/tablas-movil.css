@@ -1,0 +1,31 @@
+.guia-tabla-movil { display: none; scroll-margin-top: 84px; }
+@media (max-width: 760px) {
+  .guia-tabla-movil:not([hidden]) {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center;
+    gap: 8px; padding: 8px 12px; background: var(--primary-light); color: var(--text-main);
+    border-bottom: 1px solid var(--border-color); font-size: .8rem;
+  }
+  .guia-tabla-movil button { min-width: 44px; min-height: 44px; border: 1px solid var(--border-strong);
+    border-radius: 10px; background: var(--surface); color: var(--primary); font-size: 1.3rem; cursor: pointer; }
+  .guia-tabla-movil button:disabled { opacity: .4; cursor: default; }
+  .tabla-vertical-movil { overflow: visible !important; }
+  .tabla-vertical-movil table { display: block; width: 100% !important; min-width: 0 !important; }
+  .tabla-vertical-movil thead { display: block; }
+  .tabla-vertical-movil thead:not(:has(app-orden)) { display: none; }
+  .tabla-vertical-movil thead tr { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+  .tabla-vertical-movil thead tr::before { content: 'Ordenar por'; width: 100%; color: var(--text-muted); font-size: .8rem; }
+  .tabla-vertical-movil thead th { display: block; width: auto !important; min-width: 0 !important; padding: 0; border: 0; }
+  .tabla-vertical-movil thead th:not(:has(app-orden)) { display: none; }
+  .tabla-vertical-movil app-orden .orden-columna { min-height: 44px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--surface); }
+  .tabla-vertical-movil tbody { display: grid; gap: 12px; padding: 12px; }
+  .tabla-vertical-movil tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+    padding: 14px; background: var(--surface); border: 1px solid var(--border-color); border-radius: 12px; }
+  .tabla-vertical-movil tbody td { display: block; padding: 0 !important; width: auto !important; min-width: 0 !important;
+    border: 0; text-align: left !important; white-space: normal !important; overflow-wrap: anywhere; }
+  .tabla-vertical-movil td:first-child, .tabla-vertical-movil .dato-amplio,
+  .tabla-vertical-movil td[colspan], .tabla-vertical-movil td:has(.btn) { grid-column: 1 / -1; }
+  .tabla-vertical-movil td[data-label]::before { content: attr(data-label); display: block;
+    color: var(--text-muted); font-size: .75rem; font-weight: 600; margin-bottom: 4px; }
+  .tabla-vertical-movil td[colspan]::before { display: none; }
+  .tabla-vertical-movil td .btn { min-height: 44px; margin: 4px 4px 0 0 !important; }
+}

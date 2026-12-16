@@ -12,6 +12,10 @@ import { Cobro, CuentaPorCobrar, METODOS_PAGO } from '../../features/cobranza/co
 import { OrdenService } from '../../features/servicios/orden/orden-service';
 import { OrdenTrabajo, etiquetaTipo } from '../../features/servicios/orden/orden.model';
 import { IconoComponent } from '../../core/layout/icono';
+import { FacturacionService, EstadoSunatVenta } from '../services/facturacion-service';
+import { MantenimientoService } from '../../features/postventa/mantenimiento/mantenimiento-service';
+import { Mantenimiento } from '../../features/postventa/mantenimiento/mantenimiento.model';
+import { importeVigente } from '../../features/ventas/venta/importes-venta';
 
 type Preset = 'MES' | 'MES_ANTERIOR' | 'TREINTA' | 'TRIMESTRE' | 'ANIO' | 'PERSONALIZADO';
 type ModoBarras = 'MENSUAL' | 'ANUAL';
@@ -35,23 +39,23 @@ const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'O
 
 /**
  * Inicio. Sin sesión es pública y ofrece iniciar sesión en Keycloak.
- * Con sesión es el tablero (referencia "Quixotic") con datos reales de JD, filtrado por un rango de fechas:
- * ventas del periodo y su variación, cobrado en la semana, ventas por mes o por año, lo que queda por
- * cobrar con la curva de cobros, crédito vencido, últimos cobros y órdenes de trabajo de hoy.
- * Solo lee, con los mismos endpoints de cada pantalla. Los montos en dólares se pasan a soles con el
- * tipo de cambio de su venta para poder sumarlos.
+ * Con sesión prioriza los pendientes actuales y los servicios de hoy. El resumen separa monedas
+ * y permite elegir un periodo; el gráfico histórico muestra equivalentes en soles.
+ * Solo consulta los mismos endpoints de las pantallas de ventas, cobranza, facturación y servicios.
  */
 @Component({
   selector: 'app-inicio',
   imports: [IconoComponent, RouterLink, DecimalPipe],
   templateUrl: './inicio.html',
-  styleUrl: './inicio.css',
+  styleUrls: ['./inicio.css', './inicio-grafico.css', './inicio-movil.css'],
 })
 export class Inicio {
   readonly auth = inject(AuthService);
   private readonly ventaService = inject(VentaService);
   private readonly cobranzaService = inject(CobranzaService);
   private readonly ordenService = inject(OrdenService);
+  private readonly mantenimientoService = inject(MantenimientoService);
+  private readonly facturacionService = inject(FacturacionService);
   private readonly host = inject(ElementRef<HTMLElement>);
 
   readonly iconos = ICONOS;
@@ -65,6 +69,12 @@ export class Inicio {
   private readonly cobros = signal<Cobro[]>([]);
   private readonly cuentas = signal<CuentaPorCobrar[]>([]);
   private readonly ordenes = signal<OrdenTrabajo[]>([]);
+  private readonly mantenimientos = signal<Mantenimiento[]>([]);
+  private readonly estadosSunat = signal<EstadoSunatVenta[]>([]);
+  readonly cargandoFacturacion = signal(false);
+  readonly errorFacturacion = signal(false);
+  readonly errorMantenimientos = signal(false);
+  readonly fechaHoy = new Date().toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
 
   private readonly hoyIso = iso(new Date());
 
@@ -99,7 +109,7 @@ export class Inicio {
   }
 
   private totalVenta(v: VentaResponse): number {
-    return this.aSoles(Number(v.total), v.moneda, Number(v.tipoCambio));
+    return this.aSoles(importeVigente(v), v.moneda, Number(v.tipoCambio));
   }
 
   private vigentesEntre(desde: string, hasta: string) {
@@ -237,6 +247,54 @@ export class Inicio {
   readonly ordenesHoy = computed(() => this.ordenes().filter((o) => o.fechaProgramada === this.hoyIso));
   readonly tecnicosHoy = computed(() => [...new Set(this.ordenesHoy().map((o) => o.tecnico))]);
 
+  /** Los pendientes son actuales; no dependen del periodo del resumen. */
+  readonly pagosVencidos = computed(() => this.cuentas().reduce((total, cuenta) => {
+    const cuotas = cuenta.cuotas?.filter(c => Number(c.pendiente) > 0);
+    return total + (cuotas?.length ? cuotas.filter(c => c.vencimiento < this.hoyIso).length
+      : cuenta.diasAtraso > 0 && Number(cuenta.netoPorCobrar) > 0 ? 1 : 0);
+  }, 0));
+  readonly deduccionesPendientes = computed(() => this.cuentas().filter(c => Number(c.deduccionPendiente) > 0).length);
+  readonly porEmitir = computed(() => this.ventas().filter(v => v.estado === 'REGISTRADA' && !v.comprobanteId && !v.origenImportacion).length);
+  readonly enviosPorRevisar = computed(() => this.estadosSunat().filter(e =>
+    [e.comprobante, e.notaCredito, ...(e.notasCredito ?? [])].some(d => d &&
+      (d.estado === 'RECHAZADO' || d.estado === 'PENDIENTE' || d.fueraDePlazo))).length);
+
+  readonly serviciosHoy = computed(() => {
+    const ordenes = this.ordenesHoy().filter(o => o.estado === 'PROGRAMADA');
+    const ids = new Set(ordenes.map(o => o.id));
+    return [
+      ...ordenes.map(o => ({ clave: 'orden-' + o.id, tipo: etiquetaTipo(o.tipo), cliente: o.clienteNombre,
+        hora: o.horaInicio || '', tecnico: o.tecnico || 'Sin técnico asignado', ruta: '/servicios/ordenes/' + o.id })),
+      ...this.mantenimientos().filter(m => m.fechaProgramada === this.hoyIso
+        && (m.estado === 'PENDIENTE' || m.estado === 'VENCIDO') && !ids.has(m.ordenTrabajoId ?? -1))
+        .map(m => ({ clave: 'visita-' + m.id, tipo: 'Mantenimiento', cliente: m.clienteNombre,
+          hora: '', tecnico: m.tecnico || 'Sin técnico asignado',
+          ruta: m.ordenTrabajoId ? '/servicios/ordenes/' + m.ordenTrabajoId : '/servicios/agenda-mantenimientos' })),
+    ].sort((a, b) => (a.hora || '99:99').localeCompare(b.hora || '99:99'));
+  });
+
+  readonly resumenPeriodo = computed(() => {
+    const ventas = this.vigentesEntre(this.desde(), this.hasta()).filter(v => !v.devueltaTotalmente);
+    const cobros = this.cobros().filter(c => c.estado !== 'ANULADO' && c.metodoPago !== 'DETRACCION'
+      && c.metodoPago !== 'RETENCION' && c.fecha >= this.desde() && c.fecha <= this.hasta());
+    return {
+      cantidad: ventas.length,
+      ventasSoles: ventas.filter(v => v.moneda === 'SOLES').reduce((s, v) => s + importeVigente(v), 0),
+      ventasDolares: ventas.filter(v => v.moneda === 'DOLARES').reduce((s, v) => s + importeVigente(v), 0),
+      cobrosSoles: cobros.filter(c => c.moneda === 'SOLES').reduce((s, c) => s + Number(c.montoTotal), 0),
+      cobrosDolares: cobros.filter(c => c.moneda === 'DOLARES').reduce((s, c) => s + Number(c.montoTotal), 0),
+    };
+  });
+
+  readonly movimientosRecientes = computed(() => [
+    ...this.ventas().filter(v => v.estado === 'REGISTRADA').map(v => ({ clave: 'venta-' + v.id,
+      tipo: 'Venta #' + v.id, fecha: v.fechaVenta, cliente: v.clienteNombre,
+      monto: importeVigente(v), moneda: v.moneda, ruta: '/ventas/' + v.id })),
+    ...this.cobros().filter(c => c.estado !== 'ANULADO' && c.metodoPago !== 'DETRACCION' && c.metodoPago !== 'RETENCION')
+      .map(c => ({ clave: 'cobro-' + c.id, tipo: 'Cobro #' + c.id, fecha: c.fecha,
+        cliente: c.clienteNombre, monto: Number(c.montoTotal), moneda: c.moneda, ruta: '/cobranza' })),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 6));
+
   constructor() {
     // El tablero se carga al tener sesión (también si la sesión llega después, al volver de Keycloak)
     effect(() => {
@@ -247,6 +305,9 @@ export class Inicio {
   cargar(): void {
     this.cargando.set(true);
     this.error.set(false);
+    this.errorFacturacion.set(false);
+    this.errorMantenimientos.set(false);
+    this.cargandoFacturacion.set(true);
     let fallas = 0;
     const seguro = <T>(obs: Observable<T>, vacio: T) => obs.pipe(catchError(() => { fallas++; return of(vacio); }));
     forkJoin({
@@ -254,13 +315,23 @@ export class Inicio {
       cobros: seguro(this.cobranzaService.historial(), [] as Cobro[]),
       cuentas: seguro(this.cobranzaService.porCobrar(), [] as CuentaPorCobrar[]),
       ordenes: seguro(this.ordenService.listar({ estado: 'PROGRAMADA', desde: this.hoyIso, hasta: this.hoyIso }), [] as OrdenTrabajo[]),
+      visitas: this.mantenimientoService.listarRango(this.hoyIso, this.hoyIso).pipe(catchError(() => {
+        this.errorMantenimientos.set(true); return of([] as Mantenimiento[]);
+      })),
     }).subscribe((r) => {
       this.ventas.set(r.ventas);
       this.cobros.set(r.cobros);
       this.cuentas.set(r.cuentas);
       this.ordenes.set(r.ordenes);
+      this.mantenimientos.set(r.visitas);
       this.error.set(fallas > 0);
       this.cargando.set(false);
+      const ids = r.ventas.filter(v => v.estado === 'REGISTRADA' && !!v.comprobanteId && !v.origenImportacion).map(v => v.id);
+      const consultas = [];
+      for (let i = 0; i < ids.length; i += 200) consultas.push(this.facturacionService.estados(ids.slice(i, i + 200)));
+      (consultas.length ? forkJoin(consultas) : of([] as EstadoSunatVenta[][])).pipe(catchError(() => {
+        this.errorFacturacion.set(true); return of([] as EstadoSunatVenta[][]);
+      })).subscribe(estados => { this.estadosSunat.set(estados.flat()); this.cargandoFacturacion.set(false); });
     });
   }
 

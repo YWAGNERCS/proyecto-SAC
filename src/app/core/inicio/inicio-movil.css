@@ -1,0 +1,34 @@
+@media (max-width:1000px) {
+  .cabecera { align-items:flex-start; }
+  .accesos { width:100%; }
+  .resumen-cifras { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:700px) {
+  .tablero { grid-template-columns:minmax(0,1fr); gap:16px; }
+  .zona-movimientos,.zona-barras { grid-column:auto; }
+  .cabecera { gap:14px; margin:0 0 18px; }
+  .saludo { font-size:clamp(1.4rem,5.5vw,1.8rem); overflow-wrap:anywhere; }
+  .fecha-hoy { font-size:.76rem; }
+  .accesos { display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:8px; }
+  .accesos .btn { min-width:0; white-space:normal; line-height:1.3; font-size:.78rem; padding:10px 6px; height:auto; text-align:center; }
+  .tablero .tarjeta { padding:16px; border-radius:16px; }
+  .tablero .tarjeta h2 { font-size:1.05rem; }
+  .atencion { padding:12px; gap:10px; }
+  .atencion strong { font-size:.87rem; }
+  .atencion small { font-size:.75rem; }
+  .resumen-cifras { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .cifra-periodo { padding:12px; }
+  .cifra-periodo strong { font-size:clamp(1.2rem,5.2vw,1.6rem); }
+  .movimiento { gap:10px; }
+  .movimiento>span { font-size:.88rem; }
+  .zona-barras .tarjeta-cabecera { flex-wrap:wrap; }
+  .grafico { height:220px; gap:8px; }
+  .grafico-barras { gap:10px; }
+  .barra-globo { padding:3px 6px; font-size:.65rem; }
+  .enlace-agenda { margin-top:16px; }
+}
+@media (max-width:360px) {
+  .resumen-cifras { grid-template-columns:minmax(0,1fr); }
+  .movimiento { grid-template-columns:minmax(0,1fr); gap:6px; }
+  .movimiento>span { justify-self:start; }
+}

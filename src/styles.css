@@ -1,9 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@300;400;500;600&display=swap');
+@import './tablas-movil.css';
 
 /* SGE-JD: superficies neutras y acento azul de JD. Los colores de estado tienen
    un significado estable: verde completado, ámbar pendiente, rojo error y gris inactivo.
    Las etiquetas de texto identifican el estado también sin depender del color. */
 :root {
+  color-scheme: only light;
   --primary: #1E4F78;
   --primary-hover: #153A59;
   --primary-light: #EAF1FA;
@@ -179,6 +181,10 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+}
+
+@media (max-width: 1100px) {
+  body:has(.menu-abierto) { overflow: hidden; }
 }
 
 h1, h2, h3, h4 {

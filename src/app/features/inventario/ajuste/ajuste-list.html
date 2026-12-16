@@ -31,7 +31,7 @@
       <input id="fHasta" type="date" class="form-control" [(ngModel)]="filtro.hasta" (change)="buscar()" /></div>
   </div>
   @if (error()) { <div class="alert alert-danger margen">{{ error() }}</div> }
-  <div class="table-responsive">
+  <div class="table-responsive tabla-vertical-movil">
     <table class="tabla-suave">
       <thead><tr><th><app-orden campo="fecha" primero="desc" [orden]="orden()" (cambiar)="orden.set($event)">Fecha</app-orden></th><th><app-orden campo="material" [orden]="orden()" (cambiar)="orden.set($event)">Producto con stock</app-orden></th><th><app-orden campo="motivo" [orden]="orden()" (cambiar)="orden.set($event)">Motivo</app-orden></th><th class="text-end"><app-orden campo="movimiento" primero="desc" [orden]="orden()" (cambiar)="orden.set($event)">Movimiento</app-orden></th>
         <th class="text-end"><app-orden campo="stock" [orden]="orden()" (cambiar)="orden.set($event)">Stock</app-orden></th><th>Observación</th><th><app-orden campo="registro" [orden]="orden()" (cambiar)="orden.set($event)">Registró</app-orden></th></tr></thead>

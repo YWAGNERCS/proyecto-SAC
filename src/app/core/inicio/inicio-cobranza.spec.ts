@@ -7,6 +7,8 @@ import { PreferenciasService } from '../services/preferencias-service';
 import { VentaService } from '../../features/ventas/venta/venta-service';
 import { CobranzaService } from '../../features/cobranza/cobro/cobranza-service';
 import { OrdenService } from '../../features/servicios/orden/orden-service';
+import { MantenimientoService } from '../../features/postventa/mantenimiento/mantenimiento-service';
+import { FacturacionService } from '../services/facturacion-service';
 
 describe('Pendientes de cobranza en Inicio', () => {
   it('separa pagos y constancias por moneda y excluye las constancias de últimos pagos recibidos', async () => {
@@ -15,6 +17,8 @@ describe('Pendientes de cobranza en Inicio', () => {
       {provide:PreferenciasService,useValue:{periodoTablero:()=> 'MES'}},
       {provide:VentaService,useValue:{listar:()=>of([])}},
       {provide:OrdenService,useValue:{listar:()=>of([])}},
+      {provide:MantenimientoService,useValue:{listarRango:()=>of([])}},
+      {provide:FacturacionService,useValue:{estados:()=>of([])}},
       {provide:CobranzaService,useValue:{porCobrar:()=>of([
         {ventaId:1,moneda:'SOLES',saldo:354,netoPorCobrar:0,deduccionPendiente:354,diasAtraso:0},
         {ventaId:2,moneda:'DOLARES',saldo:118,netoPorCobrar:103.84,deduccionPendiente:14.16,diasAtraso:5},

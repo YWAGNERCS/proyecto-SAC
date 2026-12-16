@@ -45,7 +45,7 @@
       @if (h.registros.length === 0) {
         <p class="muted vacio">{{ hayFiltro() ? 'Nada con esos filtros.' : 'Todavía no hay cambios registrados.' }}</p>
       } @else {
-        <div class="tabla-desplazable">
+        <div class="tabla-desplazable tabla-vertical-movil">
           <table class="tabla-suave">
             <thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Módulo</th><th>Acción</th><th>Resultado</th></tr></thead>
             <tbody>
@@ -90,7 +90,7 @@
       @if (lista.length === 0) {
         <p class="muted vacio">No hay inicios de sesión registrados en los últimos 7 días.</p>
       } @else {
-        <div class="tabla-desplazable">
+        <div class="tabla-desplazable tabla-vertical-movil">
           <table class="tabla-suave">
             <thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Evento</th><th>IP</th></tr></thead>
             <tbody>

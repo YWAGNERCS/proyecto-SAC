@@ -104,6 +104,7 @@
         <strong>Menú principal</strong>
         <button type="button" class="menu-cerrar" (click)="menuAbierto.set(false)">Cerrar menú</button>
       </div>
+      <div class="menu-cuerpo">
       @for (g of grupos; track g.id) {
         <p class="menu-titulo">{{ g.titulo }}</p>
         @for (op of visibles(g); track op.ruta) {
@@ -118,10 +119,12 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="iconos.engranaje" /></svg>
         <span>Configuración</span>
       </a>
+      </div>
+      <p class="menu-ayuda">Desliza para ver todas las secciones</p>
     </nav>
   }
 
-  <main class="main-container">
+  <main class="main-container" appTablasAdaptables>
     @if (auth.autenticado()) { <app-volver /> }
     <router-outlet></router-outlet>
   </main>

@@ -5,6 +5,8 @@
   width: 300px;
 }
 
+.buscador-abrir, .buscador-cerrar { display: none; }
+
 .buscador-icono {
   position: absolute;
   left: 14px;
@@ -151,4 +153,22 @@
   .buscador-panel {
     min-width: 0;
   }
+}
+
+@media (max-width: 640px) {
+  :host { display: block; flex: 0 0 44px; }
+  .buscador-abrir { display: inline-flex; width: 44px; height: 44px; }
+  .buscador { display: none; }
+  .buscador.movil-abierto {
+    display: flex; position: fixed; top: 64px; left: 0; right: 0;
+    width: auto; padding: 8px; gap: 8px; background: var(--surface);
+    border: 1px solid var(--border-color); border-radius: 12px;
+    box-shadow: var(--sombra-panel);
+  }
+  .buscador-icono { left: 20px; }
+  .buscador-campo { min-width: 0; height: 44px; padding: 0 8px 0 36px; font-size: 16px; }
+  .buscador-cerrar { display: block; min-height: 44px; padding: 0 10px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--surface-muted); color: var(--text-main); font: inherit; }
+  .buscador-panel { top: 100%; max-height: calc(100dvh - 160px); overflow-y: auto; overscroll-behavior: contain; }
+  .buscador-item { min-height: 48px; }
+  .buscador-item-texto strong { white-space: normal; overflow-wrap: anywhere; }
 }

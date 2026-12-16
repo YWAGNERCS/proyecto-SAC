@@ -1,19 +1,24 @@
-import { Component, ElementRef, HostListener, inject, input } from '@angular/core';
+import { Component, ElementRef, HostListener, inject, input, signal } from '@angular/core';
+
+let secuenciaDetalle = 0;
 
 /** Presentación móvil compartida. Los datos y permisos siguen perteneciendo a cada pantalla. */
 @Component({
   selector: 'app-tarjeta-movil',
   template: `
     <article class="tarjeta">
-      <details class="detalle">
-        <summary [attr.aria-label]="'Ver detalle de ' + referencia() + ', ' + titulo()">
+      <div class="resumen">
           <span class="referencia">{{ referencia() }}@if (fecha()) { · {{ fecha() }} }</span>
           <span class="cabecera"><strong class="titulo">{{ titulo() }}</strong><span class="importe"><ng-content select="[movil-importe]" /></span></span>
-          <span class="estado"><ng-content select="[movil-estado]" /><span class="indicador" aria-hidden="true">⌄</span></span>
-          <span class="ayuda">Ver detalle</span>
-        </summary>
-        <div class="contenido"><ng-content select="[movil-detalle]" /></div>
-      </details>
+          <span class="estado"><ng-content select="[movil-estado]" /></span>
+      </div>
+      <button type="button" class="boton-detalle" (click)="detalleAbierto.update(alternar)"
+              [attr.aria-expanded]="detalleAbierto()" [attr.aria-controls]="idDetalle"
+              [attr.aria-label]="(detalleAbierto() ? 'Ocultar detalle de ' : 'Ver detalle de ') + referencia()">
+        {{ detalleAbierto() ? 'Ocultar detalle' : 'Ver detalle' }}
+        <svg viewBox="0 0 24 24" aria-hidden="true" [class.abierto]="detalleAbierto()"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      <div class="contenido" [id]="idDetalle" [hidden]="!detalleAbierto()"><ng-content select="[movil-detalle]" /></div>
       <footer>
         <ng-content select="[movil-principal]" />
         @if (tieneAcciones()) { <details class="otras-acciones" name="acciones-tarjetas-movil">
@@ -29,6 +34,9 @@ export class TarjetaMovilComponent {
   readonly referencia = input.required<string>();
   readonly fecha = input<string | null | undefined>();
   readonly tieneAcciones = input(true);
+  readonly detalleAbierto = signal(false);
+  readonly idDetalle = 'detalle-tarjeta-' + ++secuenciaDetalle;
+  readonly alternar = (abierto: boolean) => !abierto;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   @HostListener('document:click', ['$event'])
