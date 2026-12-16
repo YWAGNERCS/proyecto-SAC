@@ -33,6 +33,7 @@ function Apagar([string]$nombre, [scriptblock]$filtro) {
 }
 
 Write-Host '=== Apagando SGE-JD ===' -ForegroundColor Yellow
+& (Join-Path $PSScriptRoot 'lan/detener_proxy.ps1') -Simular:$Simular
 # Ventanas que abre iniciar_sgejd.bat, o el proceso suelto si se arrancó a mano
 Apagar 'Frontend' { ($_.Name -eq 'powershell.exe' -and $_.CommandLine -match "SGE-JD · Frontend") -or
                     ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'bomerp-frontend.*ng\.js.*serve') }

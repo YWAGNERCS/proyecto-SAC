@@ -1,4 +1,5 @@
 :root {
+  color-scheme: only light;
   --jd-ink: #102c43;
   --jd-blue: #285f86;
   --jd-muted: #5b7083;
@@ -39,21 +40,13 @@ body#keycloak-bg { margin: 0; min-width: 320px; }
   justify-content: space-between;
   gap: 44px;
   padding: 44px;
-  background: linear-gradient(150deg, #153d59, #245c7e);
+  background: linear-gradient(180deg, #081f3026 0%, #102c43d9 48%, #102c43 100%),
+    url('../img/jd-portada.png') center / cover no-repeat, #102c43;
   color: #fff;
   overflow: hidden;
 }
 .jd-brand::after {
-  content: "";
-  position: absolute;
-  width: 340px;
-  height: 340px;
-  border: 1px solid #ffffff16;
-  border-radius: 50%;
-  right: -220px;
-  bottom: -120px;
-  box-shadow: 0 0 0 48px #ffffff05, 0 0 0 96px #ffffff04;
-  pointer-events: none;
+  display: none;
 }
 .jd-logo { background: #fff; padding: 14px 18px; border-radius: 12px; align-self: flex-start; }
 .jd-logo img { display: block; width: 244px; max-width: 100%; height: auto; }
@@ -101,17 +94,45 @@ a:hover { color: #173d59; text-decoration: underline; }
 .pf-v5-c-login__main-footer:empty { display: none; }
 .pf-v5-c-login__main-footer-band { margin: 0; padding: 18px 0 0; background: transparent; border-top: 1px solid #e0e9ef; }
 .kc-feedback-text { overflow-wrap: anywhere; }
+#kc-select-try-another-way-form { margin-top: 16px; }
+#try-another-way {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid #b8cddd;
+  border-radius: 12px;
+  background: #f4f8fb;
+  color: var(--jd-blue);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+}
+#try-another-way:hover { background: #e8f1f7; }
 @media (max-width: 760px) {
-  .pf-v5-c-login { padding: 24px 16px; }
-  .pf-v5-c-login__container { grid-template-columns: 1fr; max-width: 480px; border-radius: 22px; }
-  .jd-brand { padding: 24px 28px; gap: 0; }
+  .pf-v5-c-login { padding: 12px; align-items: flex-start; }
+  .pf-v5-c-login__container { grid-template-columns: 1fr; max-width: 480px; border-radius: 16px; }
+  .jd-brand { padding: 16px 20px; gap: 0; min-height: 124px; justify-content: flex-end;
+    background: linear-gradient(90deg, #102c4333, #102c430d),
+      url('../img/jd-portada.png') center 42% / cover no-repeat, #102c43; }
   .jd-logo { padding: 8px 12px; }
-  .jd-logo img { width: 208px; }
+  .jd-logo img { width: 156px; }
   .jd-brand-copy, .jd-brand-footer { display: none; }
-  .pf-v5-c-login__main { padding: 32px 28px; }
-  #kc-page-title { font-size: 26px; }
+  .pf-v5-c-login__main { padding: 20px; }
+  .pf-v5-c-login__main-header { margin-bottom: 20px; }
+  .pf-v5-c-login__main-header-utilities { margin-top: 10px; }
+  .jd-form-eyebrow { margin-bottom: 8px; }
+  #kc-page-title { font-size: 24px; }
+  .pf-v5-c-form { --pf-v5-c-form--GridGap: 16px; }
+  .pf-v5-c-form-control > :is(input,select,textarea) { font-size: 16px; }
+  .pf-v5-c-input-group { min-width: 0; }
+  .pf-v5-c-login__main-footer { margin-top: 12px; }
 }
 @media (max-width: 380px) {
   .pf-v5-c-login { padding: 12px; }
-  .pf-v5-c-login__main, .jd-brand { padding: 24px 20px; }
+  .pf-v5-c-login__main { padding: 18px 16px; }
+  .jd-brand { padding: 12px 16px; min-height: 112px; }
 }

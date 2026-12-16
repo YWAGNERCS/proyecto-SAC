@@ -52,3 +52,4 @@ bd2/salidas/
 *.log
 __pycache__/
 *.py[cod]
+.lan/
